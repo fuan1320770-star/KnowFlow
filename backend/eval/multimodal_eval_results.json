@@ -1,45 +1,65 @@
 {
   "summary": {
     "queries": 5,
-    "image_vector_hit@3": 0.0,
+    "image_vector_hit@3": 1.0,
     "image_rerank_hit@3": 0.0,
-    "multimodal_available": false,
-    "rerank_available": true
+    "multimodal_available": true,
+    "rerank_available": false
   },
   "results": [
     {
       "id": "mm_001",
-      "vector_hit": false,
+      "vector_hit": true,
       "rerank_hit": false,
-      "vector_top_images": [],
+      "vector_top_images": [
+        "multimodal_retrieval_arch.png",
+        "rag_pipeline.png",
+        "langgraph_workflow.png"
+      ],
       "rerank_top_images": []
     },
     {
       "id": "mm_002",
-      "vector_hit": false,
+      "vector_hit": true,
       "rerank_hit": false,
-      "vector_top_images": [],
+      "vector_top_images": [
+        "multimodal_retrieval_arch.png",
+        "langgraph_workflow.png",
+        "rag_pipeline.png"
+      ],
       "rerank_top_images": []
     },
     {
       "id": "mm_003",
-      "vector_hit": false,
+      "vector_hit": true,
       "rerank_hit": false,
-      "vector_top_images": [],
+      "vector_top_images": [
+        "sqlite_schema_error.png",
+        "table_header_error.png",
+        "embedding_space.png"
+      ],
       "rerank_top_images": []
     },
     {
       "id": "mm_004",
-      "vector_hit": false,
+      "vector_hit": true,
       "rerank_hit": false,
-      "vector_top_images": [],
+      "vector_top_images": [
+        "pdf_parse_flow.png",
+        "multimodal_retrieval_arch.png",
+        "table_header_error.png"
+      ],
       "rerank_top_images": []
     },
     {
       "id": "mm_005",
-      "vector_hit": false,
+      "vector_hit": true,
       "rerank_hit": false,
-      "vector_top_images": [],
+      "vector_top_images": [
+        "multimodal_retrieval_arch.png",
+        "cross_encoder_rerank.png",
+        "embedding_space.png"
+      ],
       "rerank_top_images": []
     }
   ]

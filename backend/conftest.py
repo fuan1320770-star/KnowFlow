@@ -255,6 +255,10 @@ def mock_dispatcher():
         "section": {"id": "s1", "title": "简介", "content": "这是简介内容"}
     }
     dispatcher.edit_section.return_value = {"content": "编辑后的内容"}
+    dispatcher.revise_article.return_value = {
+        "sections": [{"id": "s1", "title": "简介", "content": "按建议修改后的内容"}],
+        "instructions": "增加示例",
+    }
     dispatcher.enhance_section.return_value = {"content": "增强后的内容"}
     dispatcher.generate_code.return_value = {"code_block": {"code": "print('hi')"}}
     dispatcher.generate_image.return_value = {"image": {"url": "http://img.png"}}

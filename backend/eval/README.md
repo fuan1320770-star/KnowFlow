@@ -14,7 +14,7 @@ retrieval stack against the 15-document corpus.
 2. Import the corpus with stable `doc_id` values:
 
    ```powershell
-   .\backend\.venv\Scripts\python.exe backend/eval/import_eval_corpus.py d:\Chrome\rag_blog_eval_corpus_15_docs.zip
+   .\backend\.venv\Scripts\python.exe backend/eval/import_eval_corpus.py d:\Chrome\rag_blog_eval_corpus_15_docs.zip --reset-chroma
    ```
 
 3. Export the actual chunk layout produced by the parser:
@@ -40,6 +40,7 @@ retrieval stack against the 15-document corpus.
 
    ```powershell
    .\backend\.venv\Scripts\python.exe backend/eval/run_gold_retrieval_eval.py
+   .\backend\.venv\Scripts\python.exe backend/eval/run_gold_retrieval_eval.py --use-cross-encoder --candidate-k 24 --output backend/eval/gold_retrieval_eval_rerank_results.json
    ```
 
 7. Run multimodal smoke evaluation:
@@ -69,3 +70,5 @@ retrieval stack against the 15-document corpus.
   $env:DOCUMENT_EMBEDDING_PROVIDER = "local_hash"
   $env:DOCUMENT_VECTOR_STORE = "sqlite"
   ```
+- When changing embedding models or dimensions, re-import with `--reset-chroma`
+  so old collections do not retain an incompatible vector dimension.

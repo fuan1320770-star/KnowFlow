@@ -167,6 +167,23 @@ def import_corpus(corpus_root: Path, real_images_dir: Path | None = None) -> Dic
     }
 
 
+def _reset_chroma_collections() -> None:
+    vector_store = get_document_vector_store_service()
+    client = vector_store._get_client()
+    for collection_name in (
+        vector_store.chunk_collection_name,
+        vector_store.document_collection_name,
+        vector_store.image_collection_name,
+    ):
+        try:
+            client.delete_collection(collection_name)
+        except Exception:
+            pass
+    vector_store._chunk_collection = None
+    vector_store._document_collection = None
+    vector_store._image_collection = None
+
+
 def _extract_corpus(zip_path: Path) -> Path:
     temp_dir = Path(tempfile.mkdtemp(prefix="rag_eval_corpus_"))
     with zipfile.ZipFile(zip_path) as archive:
@@ -186,6 +203,11 @@ def main() -> None:
         default=Path(__file__).with_name("images"),
         help="Directory containing real bitmap assets matching the placeholder names",
     )
+    parser.add_argument(
+        "--reset-chroma",
+        action="store_true",
+        help="Delete and recreate eval Chroma collections before import; required when embedding dimensions change",
+    )
     args = parser.parse_args()
 
     os.environ.setdefault("DOCUMENT_EMBEDDING_PROVIDER", "local_hash")
@@ -196,6 +218,9 @@ def main() -> None:
         corpus_path = _extract_corpus(corpus_path)
     if not (corpus_path / "corpus_manifest.json").exists():
         raise FileNotFoundError(f"Missing corpus_manifest.json under {corpus_path}")
+
+    if args.reset_chroma:
+        _reset_chroma_collections()
 
     result = import_corpus(corpus_path, real_images_dir=args.images_dir)
     print(json.dumps(result, ensure_ascii=False))

@@ -26,6 +26,8 @@ Nginx → Flask 后端 → /api/chat/* 对话式写作 API
 FEISHU_APP_ID=cli_xxxxxxxxxx
 FEISHU_APP_SECRET=xxxxxxxxxxxxxxxxxx
 FEISHU_VERIFICATION_TOKEN=xxxxxxxxxx
+FEISHU_PUBLISH_PLATFORM=csdn
+FEISHU_PUBLISH_COOKIES_FILE=secrets/csdn-cookies.json
 
 # 2. 启动后端
 cd backend && python app.py
@@ -86,6 +88,55 @@ FEISHU_APP_ID=xxx FEISHU_APP_SECRET=xxx docker compose up -d
 7. 版本管理与发布 → 创建版本 → 发布
 8. 在飞书群中添加机器人
 
+> 当前 Webhook 使用 Verification Token 校验。若飞书后台开启了事件加密，
+> 还需要增加加密报文解密支持；本地首次接入建议先不要开启 Encrypt Key。
+
+## 审核与发布配置
+
+生成完成后，机器人只会进入 `awaiting_review`，不会自动发布。用户可以多轮发送
+修改建议，只有明确发送 `确认发布` 后才会操作外部平台。
+
+发布支持 `csdn`、`zhihu`、`juejin` 和 `xiaohongshu`，默认平台由以下变量决定：
+
+```bash
+FEISHU_PUBLISH_PLATFORM=csdn
+```
+
+发布器使用平台登录 Cookie。推荐把 Cookie 放在 `backend/secrets/` 下的本地 JSON
+文件中，并确保该文件不会提交到 Git：
+
+```json
+[
+  {
+    "name": "cookie_name",
+    "value": "cookie_value",
+    "domain": ".csdn.net",
+    "path": "/"
+  }
+]
+```
+
+然后配置：
+
+```bash
+FEISHU_PUBLISH_COOKIES_FILE=secrets/csdn-cookies.json
+```
+
+也可以使用 `FEISHU_PUBLISH_COOKIES_JSON` 直接填写 JSON；Cookie 等同登录凭据，
+禁止提交到仓库或发送到聊天中。
+
+首次启用自动发布需要安装 Chromium：
+
+```bash
+python -m playwright install chromium
+```
+
+如果本机已经安装 Google Chrome，也可以跳过下载并配置：
+
+```bash
+PUBLISH_BROWSER_CHANNEL=chrome
+```
+
 ## 飞书指令
 
 | 指令 | 功能 |
@@ -96,7 +147,11 @@ FEISHU_APP_ID=xxx FEISHU_APP_SECRET=xxx docker compose up -d
 | `大纲` | 生成文章大纲 |
 | `写作` | 开始一键生成 |
 | `预览` | 预览文章 |
-| `发布` | 发布文章 |
+| `修改 <建议>` | Agent 按建议逐章修改并再次送审 |
+| 审核阶段直接发送自然语言 | 自动作为修改建议处理 |
+| `发布` | 显示外部发布确认提示，不执行发布 |
+| `确认发布` | 发布到默认平台 |
+| `确认发布到掘金` | 发布到指定平台，也支持 CSDN、知乎、小红书 |
 | `状态` | 查看当前进度 |
 | `列表` | 查看所有文章 |
 | `帮助` | 显示帮助 |

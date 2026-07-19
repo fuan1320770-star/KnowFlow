@@ -116,6 +116,13 @@ npm run dev
 | `NANO_BANANA_API_KEY` | 图像生成服务密钥 |
 | `TRACE_ENABLED` | 是否启用 Langfuse 链路追踪 |
 
+### API key 保护
+
+- 真实密钥只放在本地 `backend/.env` 或部署平台的密钥管理中
+- 仓库只提交 `backend/.env.example`，其中保留占位符，不保存真实值
+- 生产环境必须显式设置 `SECRET_KEY`
+- 如果密钥曾经被误提交，应立即吊销并重新生成，而不是只删除文件
+
 ## 项目结构
 
 ```text

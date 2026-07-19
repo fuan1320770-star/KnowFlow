@@ -11,10 +11,22 @@ BASE_DIR = os.path.dirname(_current_file)
 PROJECT_ROOT = os.path.dirname(BASE_DIR)
 
 
+def _load_secret_key() -> str:
+    """Load the Flask secret key and reject unsafe production defaults."""
+    secret_key = os.getenv("SECRET_KEY", "").strip()
+    flask_env = os.getenv("FLASK_ENV", "development").lower()
+
+    if secret_key:
+        return secret_key
+    if flask_env == "production":
+        raise RuntimeError("SECRET_KEY must be set when FLASK_ENV=production")
+    return "dev-only-change-me"
+
+
 class Config:
     """基础配置"""
     # Flask 配置
-    SECRET_KEY = os.getenv('SECRET_KEY', 'banana-blog-secret-key')
+    SECRET_KEY = _load_secret_key()
     
     # 文件存储配置
     UPLOAD_FOLDER = os.path.join(BASE_DIR, 'uploads')

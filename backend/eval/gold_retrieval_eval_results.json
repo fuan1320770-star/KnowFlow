@@ -5,38 +5,38 @@
     "negative_queries": 5,
     "documents": 15,
     "chunks": 197,
-    "document_hit@5": 0.3478,
-    "chunk_hit@5": 0.4696,
-    "mrr": 0.3575,
+    "document_hit@5": 0.6174,
+    "chunk_hit@5": 0.5913,
+    "mrr": 0.523,
     "no_answer_label_accuracy": 1.0,
     "by_category": {
       "code": {
         "queries": 20,
         "positive_queries": 20,
-        "document_hit@5": 0.3,
+        "document_hit@5": 0.8,
         "chunk_hit@5": 1.0,
-        "mrr": 0.7667
+        "mrr": 0.925
       },
       "document_recall": {
         "queries": 10,
         "positive_queries": 10,
-        "document_hit@5": 0.2,
-        "chunk_hit@5": 0.1,
-        "mrr": 0.025
+        "document_hit@5": 1.0,
+        "chunk_hit@5": 0.8,
+        "mrr": 0.7333
       },
       "generation_topic": {
         "queries": 5,
         "positive_queries": 5,
-        "document_hit@5": 0.8,
+        "document_hit@5": 1.0,
         "chunk_hit@5": 0.6,
-        "mrr": 0.3667
+        "mrr": 0.4667
       },
       "image": {
         "queries": 15,
         "positive_queries": 15,
         "document_hit@5": 0.3333,
         "chunk_hit@5": 0.2,
-        "mrr": 0.1222
+        "mrr": 0.1022
       },
       "no_answer": {
         "queries": 5,
@@ -48,23 +48,23 @@
       "parent_child": {
         "queries": 15,
         "positive_queries": 15,
-        "document_hit@5": 0.6667,
-        "chunk_hit@5": 0.6667,
-        "mrr": 0.6667
+        "document_hit@5": 0.8,
+        "chunk_hit@5": 0.8,
+        "mrr": 0.8
       },
       "table": {
         "queries": 15,
         "positive_queries": 15,
         "document_hit@5": 0.3333,
-        "chunk_hit@5": 0.1333,
-        "mrr": 0.1
+        "chunk_hit@5": 0.2,
+        "mrr": 0.0967
       },
       "text": {
         "queries": 35,
         "positive_queries": 35,
-        "document_hit@5": 0.2286,
-        "chunk_hit@5": 0.4286,
-        "mrr": 0.2962
+        "document_hit@5": 0.5143,
+        "chunk_hit@5": 0.5429,
+        "mrr": 0.4857
       }
     }
   },
@@ -73,22 +73,22 @@
       "id": "eval_001",
       "category": "text",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_pdf_markdown_parser",
-        "doc_markdown_chunking_strategy",
+        "doc_chroma_vector_store",
+        "doc_embedding_retrieval",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_cross_encoder_rerank"
+        "doc_pdf_markdown_parser",
+        "doc_hnsw_indexing"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_chroma_vector_store_1",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_pdf_markdown_parser_18",
+        "chunk_doc_chroma_vector_store_5",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_pdf_markdown_parser_7"
+        "chunk_doc_chroma_vector_store_19"
       ]
     },
     {
@@ -102,15 +102,15 @@
         "doc_chroma_vector_store",
         "doc_hnsw_indexing",
         "doc_embedding_retrieval",
-        "doc_multimodal_retrieval",
-        "doc_sqlite_chunk_storage"
+        "doc_rag_retrieval_pipeline",
+        "doc_bm25_sparse_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_chroma_vector_store_3",
-        "chunk_doc_chroma_vector_store_14",
-        "chunk_doc_chroma_vector_store_11",
         "chunk_doc_chroma_vector_store_7",
-        "chunk_doc_hnsw_indexing_3"
+        "chunk_doc_chroma_vector_store_14",
+        "chunk_doc_chroma_vector_store_1",
+        "chunk_doc_rag_retrieval_pipeline_7"
       ]
     },
     {
@@ -121,18 +121,18 @@
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
+        "doc_rag_retrieval_pipeline",
         "doc_markdown_chunking_strategy",
         "doc_pdf_markdown_parser",
-        "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_table_chunking_qa"
+        "doc_embedding_retrieval",
+        "doc_cross_encoder_rerank"
       ],
       "top_chunks": [
-        "chunk_doc_sqlite_chunk_storage_5",
-        "chunk_doc_rag_retrieval_pipeline_5",
+        "chunk_doc_table_chunking_qa_5",
         "chunk_doc_rag_retrieval_pipeline_7",
+        "chunk_doc_pdf_markdown_parser_5",
         "chunk_doc_bm25_sparse_retrieval_5",
-        "chunk_doc_cross_encoder_rerank_5"
+        "chunk_doc_markdown_chunking_strategy_5"
       ]
     },
     {
@@ -141,42 +141,42 @@
       "negative_case": false,
       "document_hit": true,
       "chunk_hit": true,
-      "first_relevant_rank": 4,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
-        "doc_sqlite_chunk_storage",
+        "doc_chroma_vector_store",
         "doc_rag_retrieval_pipeline",
-        "doc_chroma_vector_store"
+        "doc_bm25_sparse_retrieval",
+        "doc_multimodal_retrieval",
+        "doc_markdown_chunking_strategy"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_14",
-        "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_chroma_vector_store_14",
         "chunk_doc_chroma_vector_store_7",
-        "chunk_doc_table_chunking_qa_14"
+        "chunk_doc_rag_retrieval_pipeline_7",
+        "chunk_doc_chroma_vector_store_12",
+        "chunk_doc_chroma_vector_store_3",
+        "chunk_doc_cross_encoder_rerank_7"
       ]
     },
     {
       "id": "eval_005",
       "category": "text",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
-      "first_relevant_rank": 2,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
+        "doc_hnsw_indexing",
+        "doc_chroma_vector_store",
+        "doc_embedding_retrieval",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_bm25_sparse_retrieval"
+        "doc_table_chunking_qa"
       ],
       "top_chunks": [
-        "chunk_doc_rag_retrieval_pipeline_7",
         "chunk_doc_chroma_vector_store_9",
+        "chunk_doc_rag_retrieval_pipeline_7",
+        "chunk_doc_hnsw_indexing_14",
         "chunk_doc_bm25_sparse_retrieval_5",
-        "chunk_doc_pdf_markdown_parser_14",
-        "chunk_doc_bm25_sparse_retrieval_9"
+        "chunk_doc_hnsw_indexing_15"
       ]
     },
     {
@@ -188,17 +188,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_table_chunking_qa",
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline"
+        "doc_rag_evaluation_metrics",
+        "doc_markdown_chunking_strategy"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_11",
+        "chunk_doc_rag_retrieval_pipeline_13",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_cross_encoder_rerank_11",
+        "chunk_doc_multimodal_retrieval_11",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_rag_retrieval_pipeline_13"
+        "chunk_doc_table_chunking_qa_11"
       ]
     },
     {
@@ -209,18 +209,18 @@
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
+        "doc_rag_retrieval_pipeline",
         "doc_markdown_chunking_strategy",
         "doc_python_ast_chunking",
-        "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_pdf_markdown_parser"
+        "doc_pdf_markdown_parser",
+        "doc_sqlite_chunk_storage"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_rag_retrieval_pipeline_16",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_cross_encoder_rerank_14",
+        "chunk_doc_markdown_chunking_strategy_14",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_rag_retrieval_pipeline_16"
+        "chunk_doc_embedding_retrieval_14"
       ]
     },
     {
@@ -232,17 +232,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_pdf_markdown_parser",
-        "doc_markdown_chunking_strategy",
-        "doc_sqlite_chunk_storage",
+        "doc_multimodal_retrieval",
         "doc_rag_retrieval_pipeline",
-        "doc_cross_encoder_rerank"
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_pdf_markdown_parser_18",
+        "chunk_doc_multimodal_retrieval_11",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_pdf_markdown_parser_9"
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -254,39 +254,39 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
+        "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_python_ast_chunking"
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
       ],
       "top_chunks": [
-        "chunk_doc_markdown_chunking_strategy_19",
         "chunk_doc_rag_retrieval_pipeline_22",
-        "chunk_doc_sqlite_chunk_storage_19",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_pdf_markdown_parser_20"
+        "chunk_doc_cross_encoder_rerank_20",
+        "chunk_doc_markdown_chunking_strategy_19",
+        "chunk_doc_table_chunking_qa_20"
       ]
     },
     {
       "id": "eval_010",
       "category": "text",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_pdf_markdown_parser",
-        "doc_markdown_chunking_strategy",
-        "doc_sqlite_chunk_storage",
+        "doc_rag_evaluation_metrics",
         "doc_rag_retrieval_pipeline",
-        "doc_cross_encoder_rerank"
+        "doc_cross_encoder_rerank",
+        "doc_bm25_sparse_retrieval",
+        "doc_hnsw_indexing"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_rag_evaluation_metrics_1",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_pdf_markdown_parser_18",
+        "chunk_doc_rag_evaluation_metrics_14",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_pdf_markdown_parser_7"
+        "chunk_doc_rag_evaluation_metrics_7"
       ]
     },
     {
@@ -299,15 +299,15 @@
       "top_documents": [
         "doc_rag_evaluation_metrics",
         "doc_rag_retrieval_pipeline",
-        "doc_markdown_chunking_strategy",
-        "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser"
+        "doc_cross_encoder_rerank",
+        "doc_bm25_sparse_retrieval",
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_rag_evaluation_metrics_3",
+        "chunk_doc_rag_evaluation_metrics_13",
         "chunk_doc_rag_evaluation_metrics_9",
         "chunk_doc_rag_evaluation_metrics_16",
-        "chunk_doc_rag_evaluation_metrics_13",
         "chunk_doc_rag_evaluation_metrics_1"
       ]
     },
@@ -319,39 +319,39 @@
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
+        "doc_rag_retrieval_pipeline",
         "doc_markdown_chunking_strategy",
         "doc_pdf_markdown_parser",
-        "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_table_chunking_qa"
+        "doc_embedding_retrieval",
+        "doc_cross_encoder_rerank"
       ],
       "top_chunks": [
-        "chunk_doc_sqlite_chunk_storage_5",
-        "chunk_doc_rag_retrieval_pipeline_5",
+        "chunk_doc_table_chunking_qa_5",
         "chunk_doc_rag_retrieval_pipeline_7",
+        "chunk_doc_pdf_markdown_parser_5",
         "chunk_doc_bm25_sparse_retrieval_5",
-        "chunk_doc_cross_encoder_rerank_5"
+        "chunk_doc_markdown_chunking_strategy_5"
       ]
     },
     {
       "id": "eval_013",
       "category": "text",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 2,
       "top_documents": [
         "doc_rag_retrieval_pipeline",
-        "doc_markdown_chunking_strategy",
-        "doc_chroma_vector_store",
         "doc_bm25_sparse_retrieval",
-        "doc_embedding_retrieval"
+        "doc_rag_evaluation_metrics",
+        "doc_embedding_retrieval",
+        "doc_multimodal_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_rag_retrieval_pipeline_16",
+        "chunk_doc_rag_evaluation_metrics_7",
         "chunk_doc_bm25_sparse_retrieval_9",
-        "chunk_doc_bm25_sparse_retrieval_14",
+        "chunk_doc_bm25_sparse_retrieval_5",
         "chunk_doc_cross_encoder_rerank_7"
       ]
     },
@@ -359,22 +359,22 @@
       "id": "eval_014",
       "category": "text",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
-        "doc_sqlite_chunk_storage",
+        "doc_rag_evaluation_metrics",
+        "doc_table_chunking_qa",
+        "doc_bm25_sparse_retrieval",
         "doc_rag_retrieval_pipeline",
         "doc_cross_encoder_rerank"
       ],
       "top_chunks": [
+        "chunk_doc_rag_evaluation_metrics_9",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_pdf_markdown_parser_14",
-        "chunk_doc_table_chunking_qa_14",
+        "chunk_doc_rag_evaluation_metrics_5",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_rag_retrieval_pipeline_16"
+        "chunk_doc_table_chunking_qa_21"
       ]
     },
     {
@@ -387,38 +387,38 @@
       "top_documents": [
         "doc_rag_evaluation_metrics",
         "doc_rag_retrieval_pipeline",
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
-        "doc_sqlite_chunk_storage"
+        "doc_embedding_retrieval",
+        "doc_table_chunking_qa",
+        "doc_bm25_sparse_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_rag_evaluation_metrics_11",
         "chunk_doc_rag_evaluation_metrics_9",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_rag_evaluation_metrics_16",
-        "chunk_doc_rag_retrieval_pipeline_16"
+        "chunk_doc_rag_evaluation_metrics_3",
+        "chunk_doc_rag_evaluation_metrics_5"
       ]
     },
     {
       "id": "eval_016",
       "category": "text",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
         "doc_table_chunking_qa",
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline"
+        "doc_rag_evaluation_metrics",
+        "doc_markdown_chunking_strategy"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_11",
+        "chunk_doc_rag_retrieval_pipeline_13",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_cross_encoder_rerank_11",
+        "chunk_doc_multimodal_retrieval_11",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_rag_retrieval_pipeline_13"
+        "chunk_doc_table_chunking_qa_11"
       ]
     },
     {
@@ -429,18 +429,18 @@
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
+        "doc_rag_retrieval_pipeline",
         "doc_markdown_chunking_strategy",
         "doc_python_ast_chunking",
-        "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_pdf_markdown_parser"
+        "doc_pdf_markdown_parser",
+        "doc_sqlite_chunk_storage"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_rag_retrieval_pipeline_16",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_cross_encoder_rerank_14",
+        "chunk_doc_markdown_chunking_strategy_14",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_rag_retrieval_pipeline_16"
+        "chunk_doc_embedding_retrieval_14"
       ]
     },
     {
@@ -452,17 +452,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_pdf_markdown_parser",
-        "doc_markdown_chunking_strategy",
-        "doc_sqlite_chunk_storage",
+        "doc_multimodal_retrieval",
         "doc_rag_retrieval_pipeline",
-        "doc_cross_encoder_rerank"
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_pdf_markdown_parser_18",
+        "chunk_doc_multimodal_retrieval_11",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_pdf_markdown_parser_9"
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -474,39 +474,39 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
+        "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_python_ast_chunking"
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
       ],
       "top_chunks": [
-        "chunk_doc_markdown_chunking_strategy_19",
         "chunk_doc_rag_retrieval_pipeline_22",
-        "chunk_doc_sqlite_chunk_storage_19",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_pdf_markdown_parser_20"
+        "chunk_doc_cross_encoder_rerank_20",
+        "chunk_doc_markdown_chunking_strategy_19",
+        "chunk_doc_table_chunking_qa_20"
       ]
     },
     {
       "id": "eval_020",
       "category": "text",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_pdf_markdown_parser",
-        "doc_markdown_chunking_strategy",
+        "doc_hnsw_indexing",
+        "doc_chroma_vector_store",
+        "doc_embedding_retrieval",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_cross_encoder_rerank"
+        "doc_bm25_sparse_retrieval"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_hnsw_indexing_1",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_pdf_markdown_parser_18",
+        "chunk_doc_hnsw_indexing_5",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_pdf_markdown_parser_7"
+        "chunk_doc_hnsw_indexing_21"
       ]
     },
     {
@@ -520,14 +520,14 @@
         "doc_hnsw_indexing",
         "doc_chroma_vector_store",
         "doc_embedding_retrieval",
-        "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline"
+        "doc_bm25_sparse_retrieval",
+        "doc_rag_evaluation_metrics"
       ],
       "top_chunks": [
         "chunk_doc_hnsw_indexing_3",
         "chunk_doc_rag_retrieval_pipeline_7",
         "chunk_doc_hnsw_indexing_14",
-        "chunk_doc_chroma_vector_store_3",
+        "chunk_doc_hnsw_indexing_1",
         "chunk_doc_bm25_sparse_retrieval_9"
       ]
     },
@@ -539,40 +539,40 @@
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
+        "doc_rag_retrieval_pipeline",
         "doc_markdown_chunking_strategy",
         "doc_pdf_markdown_parser",
-        "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_table_chunking_qa"
+        "doc_embedding_retrieval",
+        "doc_cross_encoder_rerank"
       ],
       "top_chunks": [
-        "chunk_doc_sqlite_chunk_storage_5",
-        "chunk_doc_rag_retrieval_pipeline_5",
+        "chunk_doc_table_chunking_qa_5",
         "chunk_doc_rag_retrieval_pipeline_7",
+        "chunk_doc_pdf_markdown_parser_5",
         "chunk_doc_bm25_sparse_retrieval_5",
-        "chunk_doc_cross_encoder_rerank_5"
+        "chunk_doc_markdown_chunking_strategy_5"
       ]
     },
     {
       "id": "eval_023",
       "category": "text",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
-      "first_relevant_rank": 2,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
-        "doc_python_ast_chunking",
+        "doc_hnsw_indexing",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline"
+        "doc_rag_evaluation_metrics",
+        "doc_bm25_sparse_retrieval",
+        "doc_table_chunking_qa"
       ],
       "top_chunks": [
-        "chunk_doc_cross_encoder_rerank_7",
         "chunk_doc_hnsw_indexing_7",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_sqlite_chunk_storage_5",
-        "chunk_doc_pdf_markdown_parser_14"
+        "chunk_doc_hnsw_indexing_9",
+        "chunk_doc_cross_encoder_rerank_7",
+        "chunk_doc_bm25_sparse_retrieval_7"
       ]
     },
     {
@@ -583,18 +583,18 @@
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
-        "doc_python_ast_chunking",
-        "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline"
+        "doc_rag_retrieval_pipeline",
+        "doc_embedding_retrieval",
+        "doc_table_chunking_qa",
+        "doc_bm25_sparse_retrieval",
+        "doc_sqlite_chunk_storage"
       ],
       "top_chunks": [
         "chunk_doc_hnsw_indexing_9",
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_bm25_sparse_retrieval_5",
+        "chunk_doc_embedding_retrieval_21",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_hnsw_indexing_15",
-        "chunk_doc_bm25_sparse_retrieval_5"
+        "chunk_doc_hnsw_indexing_7"
       ]
     },
     {
@@ -606,17 +606,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_table_chunking_qa",
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline"
+        "doc_rag_evaluation_metrics",
+        "doc_markdown_chunking_strategy"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_11",
+        "chunk_doc_rag_retrieval_pipeline_13",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_cross_encoder_rerank_11",
+        "chunk_doc_multimodal_retrieval_11",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_rag_retrieval_pipeline_13"
+        "chunk_doc_table_chunking_qa_11"
       ]
     },
     {
@@ -627,18 +627,18 @@
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
+        "doc_rag_retrieval_pipeline",
         "doc_markdown_chunking_strategy",
         "doc_python_ast_chunking",
-        "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_pdf_markdown_parser"
+        "doc_pdf_markdown_parser",
+        "doc_sqlite_chunk_storage"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_rag_retrieval_pipeline_16",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_cross_encoder_rerank_14",
+        "chunk_doc_markdown_chunking_strategy_14",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_rag_retrieval_pipeline_16"
+        "chunk_doc_embedding_retrieval_14"
       ]
     },
     {
@@ -650,17 +650,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_pdf_markdown_parser",
-        "doc_markdown_chunking_strategy",
-        "doc_sqlite_chunk_storage",
+        "doc_multimodal_retrieval",
         "doc_rag_retrieval_pipeline",
-        "doc_cross_encoder_rerank"
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_pdf_markdown_parser_18",
+        "chunk_doc_multimodal_retrieval_11",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_pdf_markdown_parser_9"
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -672,17 +672,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
+        "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_python_ast_chunking"
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
       ],
       "top_chunks": [
-        "chunk_doc_markdown_chunking_strategy_19",
         "chunk_doc_rag_retrieval_pipeline_22",
-        "chunk_doc_sqlite_chunk_storage_19",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_pdf_markdown_parser_20"
+        "chunk_doc_cross_encoder_rerank_20",
+        "chunk_doc_markdown_chunking_strategy_19",
+        "chunk_doc_table_chunking_qa_20"
       ]
     },
     {
@@ -691,20 +691,20 @@
       "negative_case": false,
       "document_hit": true,
       "chunk_hit": true,
-      "first_relevant_rank": 4,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_pdf_markdown_parser",
-        "doc_markdown_chunking_strategy",
-        "doc_sqlite_chunk_storage",
+        "doc_cross_encoder_rerank",
+        "doc_embedding_retrieval",
         "doc_rag_retrieval_pipeline",
-        "doc_cross_encoder_rerank"
+        "doc_rag_evaluation_metrics",
+        "doc_bm25_sparse_retrieval"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_cross_encoder_rerank_1",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_pdf_markdown_parser_18",
+        "chunk_doc_cross_encoder_rerank_5",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_pdf_markdown_parser_7"
+        "chunk_doc_cross_encoder_rerank_3"
       ]
     },
     {
@@ -716,61 +716,61 @@
       "first_relevant_rank": 1,
       "top_documents": [
         "doc_cross_encoder_rerank",
-        "doc_sqlite_chunk_storage",
         "doc_bm25_sparse_retrieval",
-        "doc_pdf_markdown_parser",
-        "doc_markdown_chunking_strategy"
+        "doc_rag_evaluation_metrics",
+        "doc_embedding_retrieval",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_cross_encoder_rerank_3",
-        "chunk_doc_cross_encoder_rerank_7",
         "chunk_doc_cross_encoder_rerank_14",
-        "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_cross_encoder_rerank_15"
+        "chunk_doc_cross_encoder_rerank_11",
+        "chunk_doc_cross_encoder_rerank_7",
+        "chunk_doc_cross_encoder_rerank_1"
       ]
     },
     {
       "id": "eval_031",
       "category": "text",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": true,
-      "first_relevant_rank": 5,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
       "top_documents": [
+        "doc_rag_retrieval_pipeline",
         "doc_markdown_chunking_strategy",
         "doc_pdf_markdown_parser",
-        "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_table_chunking_qa"
+        "doc_embedding_retrieval",
+        "doc_cross_encoder_rerank"
       ],
       "top_chunks": [
-        "chunk_doc_sqlite_chunk_storage_5",
-        "chunk_doc_rag_retrieval_pipeline_5",
+        "chunk_doc_table_chunking_qa_5",
         "chunk_doc_rag_retrieval_pipeline_7",
+        "chunk_doc_pdf_markdown_parser_5",
         "chunk_doc_bm25_sparse_retrieval_5",
-        "chunk_doc_cross_encoder_rerank_5"
+        "chunk_doc_markdown_chunking_strategy_5"
       ]
     },
     {
       "id": "eval_032",
       "category": "text",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_rag_retrieval_pipeline",
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
         "doc_bm25_sparse_retrieval",
-        "doc_embedding_retrieval"
+        "doc_embedding_retrieval",
+        "doc_rag_evaluation_metrics",
+        "doc_cross_encoder_rerank",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_rag_retrieval_pipeline_7",
         "chunk_doc_bm25_sparse_retrieval_9",
-        "chunk_doc_rag_retrieval_pipeline_16",
-        "chunk_doc_bm25_sparse_retrieval_5"
+        "chunk_doc_embedding_retrieval_9",
+        "chunk_doc_rag_retrieval_pipeline_7",
+        "chunk_doc_embedding_retrieval_7"
       ]
     },
     {
@@ -781,18 +781,18 @@
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
-        "doc_sqlite_chunk_storage",
+        "doc_cross_encoder_rerank",
         "doc_rag_retrieval_pipeline",
-        "doc_cross_encoder_rerank"
+        "doc_bm25_sparse_retrieval",
+        "doc_rag_evaluation_metrics",
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_cross_encoder_rerank_9",
+        "chunk_doc_cross_encoder_rerank_21",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_pdf_markdown_parser_14",
-        "chunk_doc_bm25_sparse_retrieval_7"
+        "chunk_doc_cross_encoder_rerank_15",
+        "chunk_doc_cross_encoder_rerank_7"
       ]
     },
     {
@@ -801,20 +801,20 @@
       "negative_case": false,
       "document_hit": false,
       "chunk_hit": true,
-      "first_relevant_rank": 3,
+      "first_relevant_rank": 4,
       "top_documents": [
         "doc_table_chunking_qa",
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline"
+        "doc_rag_evaluation_metrics",
+        "doc_markdown_chunking_strategy"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_11",
+        "chunk_doc_rag_retrieval_pipeline_13",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_cross_encoder_rerank_11",
+        "chunk_doc_multimodal_retrieval_11",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_rag_retrieval_pipeline_13"
+        "chunk_doc_table_chunking_qa_11"
       ]
     },
     {
@@ -823,20 +823,20 @@
       "negative_case": false,
       "document_hit": false,
       "chunk_hit": true,
-      "first_relevant_rank": 3,
+      "first_relevant_rank": 4,
       "top_documents": [
+        "doc_rag_retrieval_pipeline",
         "doc_markdown_chunking_strategy",
         "doc_python_ast_chunking",
-        "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_pdf_markdown_parser"
+        "doc_pdf_markdown_parser",
+        "doc_sqlite_chunk_storage"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_rag_retrieval_pipeline_16",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_cross_encoder_rerank_14",
+        "chunk_doc_markdown_chunking_strategy_14",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_rag_retrieval_pipeline_16"
+        "chunk_doc_embedding_retrieval_14"
       ]
     },
     {
@@ -845,19 +845,19 @@
       "negative_case": false,
       "document_hit": true,
       "chunk_hit": true,
-      "first_relevant_rank": 3,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_sqlite_chunk_storage",
         "doc_embedding_retrieval",
-        "doc_sse_flask_streaming",
         "doc_chroma_vector_store",
-        "doc_pdf_markdown_parser"
+        "doc_hnsw_indexing",
+        "doc_sqlite_chunk_storage",
+        "doc_multimodal_retrieval"
       ],
       "top_chunks": [
-        "chunk_doc_sse_flask_streaming_7",
-        "chunk_doc_sqlite_chunk_storage_3",
         "chunk_doc_chroma_vector_store_15",
-        "chunk_doc_embedding_retrieval_3",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_embedding_retrieval_16",
+        "chunk_doc_embedding_retrieval_15",
         "chunk_doc_sqlite_chunk_storage_7"
       ]
     },
@@ -865,65 +865,65 @@
       "id": "eval_037",
       "category": "code",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_sse_flask_streaming",
-        "doc_python_ast_chunking",
-        "doc_sqlite_chunk_storage",
-        "doc_markdown_chunking_strategy",
-        "doc_embedding_retrieval"
+        "doc_bm25_sparse_retrieval",
+        "doc_rag_evaluation_metrics",
+        "doc_cross_encoder_rerank",
+        "doc_embedding_retrieval",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_rag_evaluation_metrics_17",
         "chunk_doc_rag_evaluation_metrics_18",
-        "chunk_doc_sse_flask_streaming_14",
+        "chunk_doc_rag_evaluation_metrics_19",
         "chunk_doc_sse_flask_streaming_7",
-        "chunk_doc_embedding_retrieval_14"
+        "chunk_doc_cross_encoder_rerank_16"
       ]
     },
     {
       "id": "eval_038",
       "category": "code",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_sse_flask_streaming",
-        "doc_python_ast_chunking",
-        "doc_sqlite_chunk_storage",
-        "doc_markdown_chunking_strategy",
-        "doc_embedding_retrieval"
+        "doc_cross_encoder_rerank",
+        "doc_bm25_sparse_retrieval",
+        "doc_rag_evaluation_metrics",
+        "doc_embedding_retrieval",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_rag_evaluation_metrics_18",
         "chunk_doc_rag_evaluation_metrics_17",
-        "chunk_doc_sse_flask_streaming_14",
         "chunk_doc_sse_flask_streaming_7",
-        "chunk_doc_embedding_retrieval_14"
+        "chunk_doc_cross_encoder_rerank_16",
+        "chunk_doc_cross_encoder_rerank_15"
       ]
     },
     {
       "id": "eval_039",
       "category": "code",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
-        "doc_sse_flask_streaming",
-        "doc_python_ast_chunking",
-        "doc_markdown_chunking_strategy"
+        "doc_bm25_sparse_retrieval",
+        "doc_rag_evaluation_metrics",
+        "doc_embedding_retrieval",
+        "doc_cross_encoder_rerank",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_rag_evaluation_metrics_19",
-        "chunk_doc_sqlite_chunk_storage_14",
+        "chunk_doc_cross_encoder_rerank_15",
         "chunk_doc_sse_flask_streaming_7",
-        "chunk_doc_pdf_markdown_parser_16",
+        "chunk_doc_rag_evaluation_metrics_18",
         "chunk_doc_sqlite_chunk_storage_7"
       ]
     },
@@ -931,110 +931,110 @@
       "id": "eval_040",
       "category": "code",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_sqlite_chunk_storage",
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
-        "doc_sse_flask_streaming",
-        "doc_python_ast_chunking"
+        "doc_hnsw_indexing",
+        "doc_chroma_vector_store",
+        "doc_embedding_retrieval",
+        "doc_bm25_sparse_retrieval",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_hnsw_indexing_15",
-        "chunk_doc_sse_flask_streaming_16",
+        "chunk_doc_hnsw_indexing_16",
         "chunk_doc_sse_flask_streaming_7",
-        "chunk_doc_sqlite_chunk_storage_14",
-        "chunk_doc_hnsw_indexing_16"
+        "chunk_doc_hnsw_indexing_14",
+        "chunk_doc_hnsw_indexing_1"
       ]
     },
     {
       "id": "eval_041",
       "category": "code",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
-        "doc_sse_flask_streaming",
-        "doc_python_ast_chunking",
-        "doc_markdown_chunking_strategy"
+        "doc_hnsw_indexing",
+        "doc_chroma_vector_store",
+        "doc_embedding_retrieval",
+        "doc_bm25_sparse_retrieval",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_hnsw_indexing_16",
-        "chunk_doc_embedding_retrieval_15",
-        "chunk_doc_sse_flask_streaming_16",
-        "chunk_doc_sqlite_chunk_storage_14",
-        "chunk_doc_sse_flask_streaming_7"
+        "chunk_doc_hnsw_indexing_15",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_chroma_vector_store_9",
+        "chunk_doc_hnsw_indexing_21"
       ]
     },
     {
       "id": "eval_042",
       "category": "code",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_sse_flask_streaming",
-        "doc_sqlite_chunk_storage",
-        "doc_embedding_retrieval",
-        "doc_pdf_markdown_parser",
-        "doc_python_ast_chunking"
+        "doc_cross_encoder_rerank",
+        "doc_bm25_sparse_retrieval",
+        "doc_rag_retrieval_pipeline",
+        "doc_rag_evaluation_metrics",
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_cross_encoder_rerank_15",
+        "chunk_doc_cross_encoder_rerank_16",
         "chunk_doc_python_ast_chunking_15",
-        "chunk_doc_chroma_vector_store_15",
-        "chunk_doc_sqlite_chunk_storage_15",
-        "chunk_doc_sse_flask_streaming_7"
+        "chunk_doc_cross_encoder_rerank_9",
+        "chunk_doc_sqlite_chunk_storage_15"
       ]
     },
     {
       "id": "eval_043",
       "category": "code",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
-      "first_relevant_rank": 2,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_sqlite_chunk_storage",
-        "doc_sse_flask_streaming",
-        "doc_markdown_chunking_strategy",
+        "doc_cross_encoder_rerank",
+        "doc_bm25_sparse_retrieval",
         "doc_embedding_retrieval",
-        "doc_pdf_markdown_parser"
+        "doc_rag_retrieval_pipeline",
+        "doc_rag_evaluation_metrics"
       ],
       "top_chunks": [
-        "chunk_doc_multimodal_retrieval_16",
         "chunk_doc_cross_encoder_rerank_16",
-        "chunk_doc_sqlite_chunk_storage_14",
+        "chunk_doc_cross_encoder_rerank_15",
         "chunk_doc_sse_flask_streaming_7",
-        "chunk_doc_sse_flask_streaming_14"
+        "chunk_doc_cross_encoder_rerank_21",
+        "chunk_doc_cross_encoder_rerank_9"
       ]
     },
     {
       "id": "eval_044",
       "category": "code",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
-        "doc_sse_flask_streaming",
         "doc_python_ast_chunking",
-        "doc_markdown_chunking_strategy"
+        "doc_cross_encoder_rerank",
+        "doc_rag_retrieval_pipeline",
+        "doc_multimodal_retrieval",
+        "doc_langgraph_blog_agent"
       ],
       "top_chunks": [
         "chunk_doc_langgraph_blog_agent_15",
-        "chunk_doc_langgraph_blog_agent_17",
-        "chunk_doc_sse_flask_streaming_16",
+        "chunk_doc_cross_encoder_rerank_15",
         "chunk_doc_langgraph_blog_agent_16",
-        "chunk_doc_sqlite_chunk_storage_14"
+        "chunk_doc_rag_retrieval_pipeline_17",
+        "chunk_doc_langgraph_blog_agent_17"
       ]
     },
     {
@@ -1045,18 +1045,18 @@
       "chunk_hit": true,
       "first_relevant_rank": 2,
       "top_documents": [
+        "doc_python_ast_chunking",
+        "doc_multimodal_retrieval",
+        "doc_rag_retrieval_pipeline",
         "doc_sqlite_chunk_storage",
-        "doc_embedding_retrieval",
-        "doc_pdf_markdown_parser",
-        "doc_sse_flask_streaming",
-        "doc_python_ast_chunking"
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_langgraph_blog_agent_15",
         "chunk_doc_langgraph_blog_agent_16",
         "chunk_doc_langgraph_blog_agent_17",
-        "chunk_doc_sse_flask_streaming_16",
-        "chunk_doc_langgraph_blog_agent_18"
+        "chunk_doc_langgraph_blog_agent_18",
+        "chunk_doc_langgraph_blog_agent_19"
       ]
     },
     {
@@ -1067,18 +1067,18 @@
       "chunk_hit": true,
       "first_relevant_rank": 2,
       "top_documents": [
+        "doc_python_ast_chunking",
+        "doc_multimodal_retrieval",
+        "doc_rag_retrieval_pipeline",
         "doc_sqlite_chunk_storage",
-        "doc_embedding_retrieval",
-        "doc_pdf_markdown_parser",
-        "doc_sse_flask_streaming",
-        "doc_python_ast_chunking"
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_langgraph_blog_agent_15",
         "chunk_doc_langgraph_blog_agent_16",
         "chunk_doc_langgraph_blog_agent_17",
-        "chunk_doc_sse_flask_streaming_16",
-        "chunk_doc_langgraph_blog_agent_18"
+        "chunk_doc_langgraph_blog_agent_18",
+        "chunk_doc_langgraph_blog_agent_19"
       ]
     },
     {
@@ -1089,18 +1089,18 @@
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
+        "doc_python_ast_chunking",
+        "doc_multimodal_retrieval",
+        "doc_rag_retrieval_pipeline",
         "doc_sqlite_chunk_storage",
-        "doc_embedding_retrieval",
-        "doc_pdf_markdown_parser",
-        "doc_sse_flask_streaming",
-        "doc_python_ast_chunking"
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_langgraph_blog_agent_15",
         "chunk_doc_langgraph_blog_agent_16",
         "chunk_doc_langgraph_blog_agent_17",
-        "chunk_doc_sse_flask_streaming_16",
-        "chunk_doc_langgraph_blog_agent_18"
+        "chunk_doc_langgraph_blog_agent_18",
+        "chunk_doc_langgraph_blog_agent_19"
       ]
     },
     {
@@ -1111,18 +1111,18 @@
       "chunk_hit": true,
       "first_relevant_rank": 2,
       "top_documents": [
+        "doc_python_ast_chunking",
+        "doc_multimodal_retrieval",
+        "doc_rag_retrieval_pipeline",
         "doc_sqlite_chunk_storage",
-        "doc_embedding_retrieval",
-        "doc_pdf_markdown_parser",
-        "doc_sse_flask_streaming",
-        "doc_python_ast_chunking"
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_langgraph_blog_agent_15",
         "chunk_doc_langgraph_blog_agent_16",
         "chunk_doc_langgraph_blog_agent_17",
-        "chunk_doc_sse_flask_streaming_16",
-        "chunk_doc_langgraph_blog_agent_18"
+        "chunk_doc_langgraph_blog_agent_18",
+        "chunk_doc_langgraph_blog_agent_19"
       ]
     },
     {
@@ -1134,10 +1134,10 @@
       "first_relevant_rank": 1,
       "top_documents": [
         "doc_sse_flask_streaming",
-        "doc_sqlite_chunk_storage",
+        "doc_rag_retrieval_pipeline",
+        "doc_embedding_retrieval",
         "doc_pdf_markdown_parser",
-        "doc_python_ast_chunking",
-        "doc_embedding_retrieval"
+        "doc_multimodal_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_sse_flask_streaming_16",
@@ -1156,10 +1156,10 @@
       "first_relevant_rank": 1,
       "top_documents": [
         "doc_sse_flask_streaming",
-        "doc_sqlite_chunk_storage",
+        "doc_rag_retrieval_pipeline",
+        "doc_embedding_retrieval",
         "doc_pdf_markdown_parser",
-        "doc_python_ast_chunking",
-        "doc_embedding_retrieval"
+        "doc_multimodal_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_sse_flask_streaming_16",
@@ -1177,18 +1177,18 @@
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_pdf_markdown_parser",
         "doc_python_ast_chunking",
+        "doc_markdown_chunking_strategy",
         "doc_sqlite_chunk_storage",
-        "doc_embedding_retrieval",
-        "doc_markdown_chunking_strategy"
+        "doc_table_chunking_qa",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_python_ast_chunking_16",
         "chunk_doc_python_ast_chunking_15",
-        "chunk_doc_langgraph_blog_agent_19",
-        "chunk_doc_python_ast_chunking_21",
-        "chunk_doc_sse_flask_streaming_7"
+        "chunk_doc_python_ast_chunking_16",
+        "chunk_doc_python_ast_chunking_1",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_python_ast_chunking_20"
       ]
     },
     {
@@ -1200,17 +1200,17 @@
       "first_relevant_rank": 1,
       "top_documents": [
         "doc_python_ast_chunking",
+        "doc_markdown_chunking_strategy",
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
-        "doc_sse_flask_streaming",
-        "doc_markdown_chunking_strategy"
+        "doc_rag_retrieval_pipeline",
+        "doc_cross_encoder_rerank"
       ],
       "top_chunks": [
         "chunk_doc_python_ast_chunking_16",
-        "chunk_doc_sse_flask_streaming_16",
+        "chunk_doc_python_ast_chunking_15",
         "chunk_doc_sse_flask_streaming_7",
-        "chunk_doc_sqlite_chunk_storage_14",
-        "chunk_doc_python_ast_chunking_15"
+        "chunk_doc_python_ast_chunking_5",
+        "chunk_doc_python_ast_chunking_14"
       ]
     },
     {
@@ -1219,108 +1219,108 @@
       "negative_case": false,
       "document_hit": true,
       "chunk_hit": true,
-      "first_relevant_rank": 4,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_sqlite_chunk_storage",
-        "doc_sse_flask_streaming",
-        "doc_python_ast_chunking",
+        "doc_pdf_markdown_parser",
         "doc_markdown_chunking_strategy",
-        "doc_embedding_retrieval"
+        "doc_sqlite_chunk_storage",
+        "doc_rag_retrieval_pipeline",
+        "doc_python_ast_chunking"
       ],
       "top_chunks": [
-        "chunk_doc_sqlite_chunk_storage_14",
-        "chunk_doc_sse_flask_streaming_7",
-        "chunk_doc_sse_flask_streaming_14",
         "chunk_doc_markdown_chunking_strategy_15",
-        "chunk_doc_embedding_retrieval_14"
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_pdf_markdown_parser_5",
+        "chunk_doc_pdf_markdown_parser_16",
+        "chunk_doc_sqlite_chunk_storage_7"
       ]
     },
     {
       "id": "eval_054",
       "category": "code",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
-      "first_relevant_rank": 2,
+      "first_relevant_rank": 1,
       "top_documents": [
+        "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_sse_flask_streaming",
-        "doc_python_ast_chunking",
+        "doc_rag_retrieval_pipeline",
         "doc_markdown_chunking_strategy",
-        "doc_embedding_retrieval"
+        "doc_sse_flask_streaming"
       ],
       "top_chunks": [
-        "chunk_doc_sqlite_chunk_storage_14",
         "chunk_doc_table_chunking_qa_15",
-        "chunk_doc_sse_flask_streaming_14",
+        "chunk_doc_table_chunking_qa_16",
         "chunk_doc_sse_flask_streaming_7",
-        "chunk_doc_embedding_retrieval_14"
+        "chunk_doc_table_chunking_qa_7",
+        "chunk_doc_sqlite_chunk_storage_7"
       ]
     },
     {
       "id": "eval_055",
       "category": "code",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
-      "first_relevant_rank": 4,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_python_ast_chunking",
-        "doc_sqlite_chunk_storage",
-        "doc_sse_flask_streaming",
+        "doc_table_chunking_qa",
         "doc_markdown_chunking_strategy",
-        "doc_embedding_retrieval"
+        "doc_sqlite_chunk_storage",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking"
       ],
       "top_chunks": [
-        "chunk_doc_sqlite_chunk_storage_14",
-        "chunk_doc_sse_flask_streaming_7",
-        "chunk_doc_sse_flask_streaming_14",
         "chunk_doc_table_chunking_qa_16",
-        "chunk_doc_python_ast_chunking_14"
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_table_chunking_qa_15",
+        "chunk_doc_markdown_chunking_strategy_9",
+        "chunk_doc_sqlite_chunk_storage_7"
       ]
     },
     {
       "id": "eval_056",
       "category": "table",
       "negative_case": false,
-      "document_hit": true,
+      "document_hit": false,
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
       "id": "eval_057",
       "category": "table",
       "negative_case": false,
-      "document_hit": true,
+      "document_hit": false,
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
@@ -1333,16 +1333,16 @@
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
@@ -1355,16 +1355,16 @@
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
@@ -1377,16 +1377,16 @@
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
@@ -1399,16 +1399,16 @@
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
@@ -1421,38 +1421,38 @@
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
       "id": "eval_063",
       "category": "table",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 4,
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
@@ -1460,25 +1460,47 @@
       "category": "table",
       "negative_case": false,
       "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 5,
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
+      ],
+      "top_chunks": [
+        "chunk_doc_sqlite_chunk_storage_11",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_rag_retrieval_pipeline_13",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
+      ]
+    },
+    {
+      "id": "eval_065",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": true,
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
-      "id": "eval_065",
+      "id": "eval_066",
       "category": "table",
       "negative_case": false,
       "document_hit": false,
@@ -1487,38 +1509,16 @@
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
-      ]
-    },
-    {
-      "id": "eval_066",
-      "category": "table",
-      "negative_case": false,
-      "document_hit": true,
-      "chunk_hit": true,
-      "first_relevant_rank": 2,
-      "top_documents": [
-        "doc_table_chunking_qa",
-        "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
-      ],
-      "top_chunks": [
-        "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
-        "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
@@ -1531,16 +1531,16 @@
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
@@ -1553,16 +1553,16 @@
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
@@ -1575,60 +1575,60 @@
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
       "id": "eval_070",
       "category": "table",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
         "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_sqlite_chunk_storage_11",
-        "chunk_doc_multimodal_retrieval_11",
+        "chunk_doc_sqlite_chunk_storage_12",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_table_chunking_qa_11",
-        "chunk_doc_sqlite_chunk_storage_12"
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_12"
       ]
     },
     {
       "id": "eval_071",
       "category": "image",
       "negative_case": false,
-      "document_hit": true,
+      "document_hit": false,
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -1640,17 +1640,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -1662,17 +1662,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -1684,17 +1684,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -1706,17 +1706,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -1728,17 +1728,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -1750,39 +1750,39 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
       "id": "eval_078",
       "category": "image",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -1794,17 +1794,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -1812,21 +1812,21 @@
       "category": "image",
       "negative_case": false,
       "document_hit": true,
-      "chunk_hit": true,
-      "first_relevant_rank": 1,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -1838,17 +1838,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -1856,21 +1856,21 @@
       "category": "image",
       "negative_case": false,
       "document_hit": true,
-      "chunk_hit": true,
-      "first_relevant_rank": 2,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -1882,61 +1882,61 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
       "id": "eval_084",
       "category": "image",
       "negative_case": false,
-      "document_hit": true,
+      "document_hit": false,
       "chunk_hit": true,
       "first_relevant_rank": 3,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
       "id": "eval_085",
       "category": "image",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 5,
       "top_documents": [
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
         "doc_multimodal_retrieval",
-        "doc_embedding_retrieval",
-        "doc_chroma_vector_store"
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_embedding_retrieval_21",
-        "chunk_doc_pdf_markdown_parser_18",
-        "chunk_doc_embedding_retrieval_18"
+        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_rag_retrieval_pipeline_20"
       ]
     },
     {
@@ -1944,21 +1944,21 @@
       "category": "parent_child",
       "negative_case": false,
       "document_hit": true,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline",
-        "doc_chroma_vector_store"
+        "doc_chroma_vector_store",
+        "doc_markdown_chunking_strategy",
+        "doc_embedding_retrieval",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
+        "chunk_doc_chroma_vector_store_1",
         "chunk_doc_markdown_chunking_strategy_1",
+        "chunk_doc_chroma_vector_store_12",
         "chunk_doc_markdown_chunking_strategy_3",
-        "chunk_doc_markdown_chunking_strategy_7",
-        "chunk_doc_pdf_markdown_parser_5",
-        "chunk_doc_sqlite_chunk_storage_7"
+        "chunk_doc_chroma_vector_store_5"
       ]
     },
     {
@@ -1970,39 +1970,39 @@
       "first_relevant_rank": 1,
       "top_documents": [
         "doc_chroma_vector_store",
-        "doc_hnsw_indexing",
         "doc_embedding_retrieval",
+        "doc_hnsw_indexing",
         "doc_rag_retrieval_pipeline",
-        "doc_markdown_chunking_strategy"
+        "doc_sqlite_chunk_storage"
       ],
       "top_chunks": [
-        "chunk_doc_chroma_vector_store_3",
-        "chunk_doc_chroma_vector_store_14",
         "chunk_doc_chroma_vector_store_5",
-        "chunk_doc_hnsw_indexing_3",
-        "chunk_doc_chroma_vector_store_11"
+        "chunk_doc_chroma_vector_store_3",
+        "chunk_doc_chroma_vector_store_11",
+        "chunk_doc_chroma_vector_store_14",
+        "chunk_doc_chroma_vector_store_1"
       ]
     },
     {
       "id": "eval_088",
       "category": "parent_child",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
+        "doc_chroma_vector_store",
         "doc_sqlite_chunk_storage",
+        "doc_embedding_retrieval",
         "doc_table_chunking_qa",
-        "doc_multimodal_retrieval",
-        "doc_pdf_markdown_parser"
+        "doc_markdown_chunking_strategy"
       ],
       "top_chunks": [
         "chunk_doc_chroma_vector_store_5",
+        "chunk_doc_chroma_vector_store_20",
         "chunk_doc_markdown_chunking_strategy_7",
-        "chunk_doc_sqlite_chunk_storage_5",
-        "chunk_doc_markdown_chunking_strategy_5",
-        "chunk_doc_multimodal_retrieval_5"
+        "chunk_doc_chroma_vector_store_11",
+        "chunk_doc_sqlite_chunk_storage_5"
       ]
     },
     {
@@ -2013,17 +2013,17 @@
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
-        "doc_sse_flask_streaming",
+        "doc_chroma_vector_store",
         "doc_sqlite_chunk_storage",
-        "doc_chroma_vector_store"
+        "doc_rag_retrieval_pipeline",
+        "doc_markdown_chunking_strategy",
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_chroma_vector_store_7",
-        "chunk_doc_markdown_chunking_strategy_7",
+        "chunk_doc_chroma_vector_store_12",
         "chunk_doc_hnsw_indexing_9",
-        "chunk_doc_pdf_markdown_parser_7",
+        "chunk_doc_chroma_vector_store_5",
         "chunk_doc_sqlite_chunk_storage_7"
       ]
     },
@@ -2036,17 +2036,17 @@
       "first_relevant_rank": 1,
       "top_documents": [
         "doc_chroma_vector_store",
-        "doc_markdown_chunking_strategy",
         "doc_hnsw_indexing",
-        "doc_pdf_markdown_parser",
-        "doc_rag_evaluation_metrics"
+        "doc_sqlite_chunk_storage",
+        "doc_embedding_retrieval",
+        "doc_table_chunking_qa"
       ],
       "top_chunks": [
         "chunk_doc_chroma_vector_store_9",
-        "chunk_doc_markdown_chunking_strategy_7",
         "chunk_doc_chroma_vector_store_5",
-        "chunk_doc_sqlite_chunk_storage_7",
-        "chunk_doc_chroma_vector_store_3"
+        "chunk_doc_markdown_chunking_strategy_7",
+        "chunk_doc_chroma_vector_store_3",
+        "chunk_doc_sqlite_chunk_storage_7"
       ]
     },
     {
@@ -2057,18 +2057,18 @@
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
         "doc_table_chunking_qa",
-        "doc_pdf_markdown_parser",
-        "doc_rag_evaluation_metrics",
-        "doc_sqlite_chunk_storage"
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_rag_retrieval_pipeline",
+        "doc_rag_evaluation_metrics"
       ],
       "top_chunks": [
         "chunk_doc_markdown_chunking_strategy_11",
-        "chunk_doc_pdf_markdown_parser_11",
-        "chunk_doc_sqlite_chunk_storage_7",
         "chunk_doc_rag_retrieval_pipeline_13",
-        "chunk_doc_markdown_chunking_strategy_3"
+        "chunk_doc_table_chunking_qa_11",
+        "chunk_doc_sqlite_chunk_storage_7",
+        "chunk_doc_embedding_retrieval_11"
       ]
     },
     {
@@ -2080,16 +2080,16 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
-        "doc_python_ast_chunking",
         "doc_sqlite_chunk_storage",
-        "doc_rag_retrieval_pipeline"
+        "doc_rag_retrieval_pipeline",
+        "doc_python_ast_chunking",
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_markdown_chunking_strategy_14",
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_rag_retrieval_pipeline_16",
         "chunk_doc_markdown_chunking_strategy_3",
-        "chunk_doc_hnsw_indexing_14",
+        "chunk_doc_embedding_retrieval_14",
         "chunk_doc_sqlite_chunk_storage_7"
       ]
     },
@@ -2101,18 +2101,18 @@
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
+        "doc_chroma_vector_store",
+        "doc_sqlite_chunk_storage",
         "doc_pdf_markdown_parser",
-        "doc_rag_evaluation_metrics",
-        "doc_rag_retrieval_pipeline",
-        "doc_chroma_vector_store"
+        "doc_table_chunking_qa",
+        "doc_multimodal_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_chroma_vector_store_17",
-        "chunk_doc_pdf_markdown_parser_9",
         "chunk_doc_markdown_chunking_strategy_3",
-        "chunk_doc_pdf_markdown_parser_14",
-        "chunk_doc_markdown_chunking_strategy_17"
+        "chunk_doc_chroma_vector_store_20",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_pdf_markdown_parser_9"
       ]
     },
     {
@@ -2123,40 +2123,40 @@
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
         "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
         "doc_sqlite_chunk_storage",
-        "doc_multimodal_retrieval"
+        "doc_embedding_retrieval",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
+        "chunk_doc_multimodal_retrieval_20",
+        "chunk_doc_table_chunking_qa_20",
         "chunk_doc_markdown_chunking_strategy_19",
-        "chunk_doc_hnsw_indexing_20",
-        "chunk_doc_pdf_markdown_parser_20",
-        "chunk_doc_sqlite_chunk_storage_19",
-        "chunk_doc_rag_evaluation_metrics_23"
+        "chunk_doc_rag_retrieval_pipeline_22",
+        "chunk_doc_sqlite_chunk_storage_19"
       ]
     },
     {
       "id": "eval_095",
       "category": "parent_child",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
-        "doc_pdf_markdown_parser",
-        "doc_sqlite_chunk_storage",
+        "doc_rag_evaluation_metrics",
         "doc_rag_retrieval_pipeline",
-        "doc_chroma_vector_store"
+        "doc_cross_encoder_rerank",
+        "doc_markdown_chunking_strategy",
+        "doc_table_chunking_qa"
       ],
       "top_chunks": [
+        "chunk_doc_rag_evaluation_metrics_1",
         "chunk_doc_markdown_chunking_strategy_3",
-        "chunk_doc_markdown_chunking_strategy_7",
+        "chunk_doc_rag_evaluation_metrics_24",
         "chunk_doc_markdown_chunking_strategy_1",
-        "chunk_doc_pdf_markdown_parser_5",
-        "chunk_doc_sqlite_chunk_storage_7"
+        "chunk_doc_rag_evaluation_metrics_14"
       ]
     },
     {
@@ -2168,17 +2168,17 @@
       "first_relevant_rank": 1,
       "top_documents": [
         "doc_rag_evaluation_metrics",
-        "doc_markdown_chunking_strategy",
         "doc_rag_retrieval_pipeline",
-        "doc_pdf_markdown_parser",
-        "doc_sqlite_chunk_storage"
+        "doc_cross_encoder_rerank",
+        "doc_bm25_sparse_retrieval",
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_rag_evaluation_metrics_3",
-        "chunk_doc_rag_evaluation_metrics_9",
+        "chunk_doc_rag_evaluation_metrics_13",
         "chunk_doc_rag_evaluation_metrics_16",
-        "chunk_doc_rag_evaluation_metrics_11",
-        "chunk_doc_rag_evaluation_metrics_1"
+        "chunk_doc_rag_evaluation_metrics_1",
+        "chunk_doc_rag_evaluation_metrics_9"
       ]
     },
     {
@@ -2191,16 +2191,16 @@
       "top_documents": [
         "doc_markdown_chunking_strategy",
         "doc_sqlite_chunk_storage",
-        "doc_python_ast_chunking",
         "doc_rag_evaluation_metrics",
-        "doc_pdf_markdown_parser"
+        "doc_table_chunking_qa",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
         "chunk_doc_rag_evaluation_metrics_5",
+        "chunk_doc_markdown_chunking_strategy_1",
         "chunk_doc_markdown_chunking_strategy_5",
-        "chunk_doc_markdown_chunking_strategy_3",
-        "chunk_doc_markdown_chunking_strategy_19",
-        "chunk_doc_sqlite_chunk_storage_5"
+        "chunk_doc_rag_evaluation_metrics_23",
+        "chunk_doc_markdown_chunking_strategy_3"
       ]
     },
     {
@@ -2211,18 +2211,18 @@
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
-        "doc_chroma_vector_store",
-        "doc_embedding_retrieval",
         "doc_rag_evaluation_metrics",
-        "doc_bm25_sparse_retrieval"
+        "doc_bm25_sparse_retrieval",
+        "doc_rag_retrieval_pipeline",
+        "doc_embedding_retrieval",
+        "doc_hnsw_indexing"
       ],
       "top_chunks": [
         "chunk_doc_rag_evaluation_metrics_7",
         "chunk_doc_rag_evaluation_metrics_5",
-        "chunk_doc_bm25_sparse_retrieval_9",
-        "chunk_doc_markdown_chunking_strategy_3",
-        "chunk_doc_embedding_retrieval_5"
+        "chunk_doc_rag_evaluation_metrics_14",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_markdown_chunking_strategy_3"
       ]
     },
     {
@@ -2233,18 +2233,18 @@
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_markdown_chunking_strategy",
+        "doc_table_chunking_qa",
+        "doc_rag_evaluation_metrics",
         "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
-        "doc_sse_flask_streaming",
-        "doc_rag_evaluation_metrics"
+        "doc_markdown_chunking_strategy",
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
         "chunk_doc_rag_evaluation_metrics_9",
-        "chunk_doc_markdown_chunking_strategy_7",
-        "chunk_doc_markdown_chunking_strategy_3",
+        "chunk_doc_rag_retrieval_pipeline_11",
+        "chunk_doc_rag_evaluation_metrics_5",
         "chunk_doc_sqlite_chunk_storage_7",
-        "chunk_doc_markdown_chunking_strategy_14"
+        "chunk_doc_table_chunking_qa_21"
       ]
     },
     {
@@ -2256,171 +2256,171 @@
       "first_relevant_rank": 1,
       "top_documents": [
         "doc_rag_evaluation_metrics",
-        "doc_sse_flask_streaming",
+        "doc_embedding_retrieval",
         "doc_sqlite_chunk_storage",
-        "doc_markdown_chunking_strategy",
-        "doc_cross_encoder_rerank"
+        "doc_rag_retrieval_pipeline",
+        "doc_table_chunking_qa"
       ],
       "top_chunks": [
         "chunk_doc_rag_evaluation_metrics_11",
         "chunk_doc_rag_retrieval_pipeline_11",
         "chunk_doc_rag_evaluation_metrics_9",
-        "chunk_doc_sse_flask_streaming_5",
-        "chunk_doc_sqlite_chunk_storage_7"
+        "chunk_doc_rag_evaluation_metrics_5",
+        "chunk_doc_rag_evaluation_metrics_23"
       ]
     },
     {
       "id": "eval_101",
       "category": "document_recall",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
+        "doc_chroma_vector_store",
         "doc_embedding_retrieval",
         "doc_sqlite_chunk_storage",
-        "doc_markdown_chunking_strategy",
-        "doc_bm25_sparse_retrieval",
-        "doc_pdf_markdown_parser"
+        "doc_rag_retrieval_pipeline",
+        "doc_multimodal_retrieval"
       ],
       "top_chunks": [
-        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_chroma_vector_store_1",
         "chunk_doc_bm25_sparse_retrieval_7",
-        "chunk_doc_embedding_retrieval_3",
-        "chunk_doc_rag_evaluation_metrics_5",
-        "chunk_doc_embedding_retrieval_11"
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_embedding_retrieval_16"
       ]
     },
     {
       "id": "eval_102",
       "category": "document_recall",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": true,
-      "first_relevant_rank": 4,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
       "top_documents": [
+        "doc_rag_evaluation_metrics",
+        "doc_rag_retrieval_pipeline",
         "doc_embedding_retrieval",
-        "doc_sqlite_chunk_storage",
-        "doc_markdown_chunking_strategy",
-        "doc_bm25_sparse_retrieval",
-        "doc_pdf_markdown_parser"
+        "doc_cross_encoder_rerank",
+        "doc_bm25_sparse_retrieval"
       ],
       "top_chunks": [
-        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_rag_evaluation_metrics_1",
         "chunk_doc_bm25_sparse_retrieval_7",
-        "chunk_doc_embedding_retrieval_3",
-        "chunk_doc_rag_evaluation_metrics_5",
-        "chunk_doc_embedding_retrieval_11"
+        "chunk_doc_rag_evaluation_metrics_19",
+        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_rag_evaluation_metrics_24"
       ]
     },
     {
       "id": "eval_103",
       "category": "document_recall",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
+        "doc_hnsw_indexing",
+        "doc_chroma_vector_store",
         "doc_embedding_retrieval",
-        "doc_sqlite_chunk_storage",
-        "doc_markdown_chunking_strategy",
         "doc_bm25_sparse_retrieval",
-        "doc_pdf_markdown_parser"
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_hnsw_indexing_1",
         "chunk_doc_bm25_sparse_retrieval_7",
-        "chunk_doc_embedding_retrieval_3",
-        "chunk_doc_rag_evaluation_metrics_5",
-        "chunk_doc_embedding_retrieval_11"
+        "chunk_doc_hnsw_indexing_16",
+        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_hnsw_indexing_21"
       ]
     },
     {
       "id": "eval_104",
       "category": "document_recall",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
+        "doc_cross_encoder_rerank",
         "doc_embedding_retrieval",
-        "doc_sqlite_chunk_storage",
-        "doc_markdown_chunking_strategy",
+        "doc_rag_retrieval_pipeline",
         "doc_bm25_sparse_retrieval",
-        "doc_pdf_markdown_parser"
+        "doc_rag_evaluation_metrics"
       ],
       "top_chunks": [
-        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_cross_encoder_rerank_1",
         "chunk_doc_bm25_sparse_retrieval_7",
-        "chunk_doc_embedding_retrieval_3",
-        "chunk_doc_rag_evaluation_metrics_5",
-        "chunk_doc_rag_evaluation_metrics_19"
+        "chunk_doc_cross_encoder_rerank_16",
+        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_cross_encoder_rerank_5"
       ]
     },
     {
       "id": "eval_105",
       "category": "document_recall",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
+        "doc_langgraph_blog_agent",
+        "doc_rag_retrieval_pipeline",
         "doc_embedding_retrieval",
-        "doc_sqlite_chunk_storage",
-        "doc_markdown_chunking_strategy",
-        "doc_bm25_sparse_retrieval",
-        "doc_pdf_markdown_parser"
+        "doc_table_chunking_qa",
+        "doc_sqlite_chunk_storage"
       ],
       "top_chunks": [
-        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_langgraph_blog_agent_1",
         "chunk_doc_bm25_sparse_retrieval_7",
-        "chunk_doc_embedding_retrieval_3",
-        "chunk_doc_rag_evaluation_metrics_5",
-        "chunk_doc_embedding_retrieval_11"
+        "chunk_doc_langgraph_blog_agent_21",
+        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_langgraph_blog_agent_15"
       ]
     },
     {
       "id": "eval_106",
       "category": "document_recall",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
+        "doc_sse_flask_streaming",
+        "doc_rag_retrieval_pipeline",
         "doc_embedding_retrieval",
         "doc_sqlite_chunk_storage",
-        "doc_markdown_chunking_strategy",
-        "doc_bm25_sparse_retrieval",
-        "doc_pdf_markdown_parser"
+        "doc_table_chunking_qa"
       ],
       "top_chunks": [
-        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_sse_flask_streaming_7",
         "chunk_doc_bm25_sparse_retrieval_7",
-        "chunk_doc_embedding_retrieval_3",
-        "chunk_doc_rag_evaluation_metrics_5",
-        "chunk_doc_embedding_retrieval_11"
+        "chunk_doc_sse_flask_streaming_15",
+        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_sse_flask_streaming_14"
       ]
     },
     {
       "id": "eval_107",
       "category": "document_recall",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_embedding_retrieval",
-        "doc_sqlite_chunk_storage",
+        "doc_python_ast_chunking",
         "doc_markdown_chunking_strategy",
-        "doc_bm25_sparse_retrieval",
-        "doc_pdf_markdown_parser"
+        "doc_sqlite_chunk_storage",
+        "doc_table_chunking_qa",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_python_ast_chunking_9",
+        "chunk_doc_python_ast_chunking_16",
         "chunk_doc_bm25_sparse_retrieval_7",
-        "chunk_doc_embedding_retrieval_9",
-        "chunk_doc_rag_evaluation_metrics_5",
-        "chunk_doc_embedding_retrieval_3"
+        "chunk_doc_python_ast_chunking_15",
+        "chunk_doc_embedding_retrieval_7"
       ]
     },
     {
@@ -2428,43 +2428,43 @@
       "category": "document_recall",
       "negative_case": false,
       "document_hit": true,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_embedding_retrieval",
-        "doc_sqlite_chunk_storage",
         "doc_markdown_chunking_strategy",
-        "doc_bm25_sparse_retrieval",
-        "doc_pdf_markdown_parser"
+        "doc_sqlite_chunk_storage",
+        "doc_table_chunking_qa",
+        "doc_pdf_markdown_parser",
+        "doc_rag_retrieval_pipeline"
       ],
       "top_chunks": [
-        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_markdown_chunking_strategy_1",
         "chunk_doc_bm25_sparse_retrieval_7",
-        "chunk_doc_embedding_retrieval_3",
-        "chunk_doc_rag_evaluation_metrics_5",
-        "chunk_doc_embedding_retrieval_11"
+        "chunk_doc_markdown_chunking_strategy_7",
+        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_markdown_chunking_strategy_5"
       ]
     },
     {
       "id": "eval_109",
       "category": "document_recall",
       "negative_case": false,
-      "document_hit": false,
+      "document_hit": true,
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
-        "doc_embedding_retrieval",
+        "doc_table_chunking_qa",
         "doc_sqlite_chunk_storage",
         "doc_markdown_chunking_strategy",
-        "doc_bm25_sparse_retrieval",
-        "doc_pdf_markdown_parser"
+        "doc_rag_retrieval_pipeline",
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
-        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_table_chunking_qa_1",
         "chunk_doc_bm25_sparse_retrieval_7",
-        "chunk_doc_embedding_retrieval_3",
-        "chunk_doc_rag_evaluation_metrics_5",
-        "chunk_doc_embedding_retrieval_11"
+        "chunk_doc_sqlite_chunk_storage_19",
+        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_sqlite_chunk_storage_12"
       ]
     },
     {
@@ -2472,21 +2472,21 @@
       "category": "document_recall",
       "negative_case": false,
       "document_hit": true,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
       "top_documents": [
-        "doc_embedding_retrieval",
-        "doc_sqlite_chunk_storage",
+        "doc_pdf_markdown_parser",
         "doc_markdown_chunking_strategy",
-        "doc_bm25_sparse_retrieval",
-        "doc_pdf_markdown_parser"
+        "doc_rag_retrieval_pipeline",
+        "doc_sqlite_chunk_storage",
+        "doc_table_chunking_qa"
       ],
       "top_chunks": [
-        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_pdf_markdown_parser_1",
         "chunk_doc_bm25_sparse_retrieval_7",
-        "chunk_doc_embedding_retrieval_3",
-        "chunk_doc_embedding_retrieval_9",
-        "chunk_doc_rag_evaluation_metrics_5"
+        "chunk_doc_pdf_markdown_parser_5",
+        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_pdf_markdown_parser_16"
       ]
     },
     {
@@ -2497,18 +2497,18 @@
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
-        "doc_cross_encoder_rerank",
-        "doc_pdf_markdown_parser",
-        "doc_rag_evaluation_metrics",
         "doc_chroma_vector_store",
-        "doc_hnsw_indexing"
+        "doc_sqlite_chunk_storage",
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_multimodal_retrieval"
       ],
       "top_chunks": [
-        "chunk_doc_cross_encoder_rerank_21",
+        "chunk_doc_chroma_vector_store_17",
         "chunk_doc_bm25_sparse_retrieval_7",
-        "chunk_doc_cross_encoder_rerank_18",
+        "chunk_doc_chroma_vector_store_20",
         "chunk_doc_embedding_retrieval_7",
-        "chunk_doc_cross_encoder_rerank_15"
+        "chunk_doc_chroma_vector_store_14"
       ]
     },
     {
@@ -2520,17 +2520,17 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_sse_flask_streaming",
-        "doc_python_ast_chunking",
         "doc_sqlite_chunk_storage",
-        "doc_markdown_chunking_strategy",
-        "doc_rag_retrieval_pipeline"
+        "doc_rag_retrieval_pipeline",
+        "doc_embedding_retrieval",
+        "doc_chroma_vector_store"
       ],
       "top_chunks": [
-        "chunk_doc_sse_flask_streaming_14",
+        "chunk_doc_sse_flask_streaming_5",
         "chunk_doc_sse_flask_streaming_7",
-        "chunk_doc_sqlite_chunk_storage_14",
+        "chunk_doc_sse_flask_streaming_9",
         "chunk_doc_markdown_chunking_strategy_9",
-        "chunk_doc_python_ast_chunking_14"
+        "chunk_doc_sse_flask_streaming_14"
       ]
     },
     {
@@ -2542,16 +2542,16 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_multimodal_retrieval",
-        "doc_sse_flask_streaming",
-        "doc_cross_encoder_rerank",
+        "doc_embedding_retrieval",
         "doc_pdf_markdown_parser",
-        "doc_rag_evaluation_metrics"
+        "doc_cross_encoder_rerank",
+        "doc_table_chunking_qa"
       ],
       "top_chunks": [
         "chunk_doc_multimodal_retrieval_21",
-        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_multimodal_retrieval_12",
         "chunk_doc_rag_evaluation_metrics_9",
-        "chunk_doc_embedding_retrieval_18",
+        "chunk_doc_multimodal_retrieval_9",
         "chunk_doc_rag_evaluation_metrics_5"
       ]
     },
@@ -2563,18 +2563,18 @@
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
-        "doc_python_ast_chunking",
-        "doc_markdown_chunking_strategy",
+        "doc_rag_evaluation_metrics",
         "doc_rag_retrieval_pipeline",
         "doc_cross_encoder_rerank",
-        "doc_rag_evaluation_metrics"
+        "doc_bm25_sparse_retrieval",
+        "doc_embedding_retrieval"
       ],
       "top_chunks": [
-        "chunk_doc_markdown_chunking_strategy_9",
+        "chunk_doc_rag_evaluation_metrics_9",
         "chunk_doc_bm25_sparse_retrieval_7",
-        "chunk_doc_cross_encoder_rerank_5",
+        "chunk_doc_rag_evaluation_metrics_19",
         "chunk_doc_rag_retrieval_pipeline_9",
-        "chunk_doc_python_ast_chunking_7"
+        "chunk_doc_rag_evaluation_metrics_16"
       ]
     },
     {
@@ -2585,18 +2585,18 @@
       "chunk_hit": false,
       "first_relevant_rank": null,
       "top_documents": [
-        "doc_sqlite_chunk_storage",
-        "doc_pdf_markdown_parser",
-        "doc_python_ast_chunking",
+        "doc_markdown_chunking_strategy",
         "doc_rag_retrieval_pipeline",
-        "doc_chroma_vector_store"
+        "doc_pdf_markdown_parser",
+        "doc_embedding_retrieval",
+        "doc_sqlite_chunk_storage"
       ],
       "top_chunks": [
-        "chunk_doc_sqlite_chunk_storage_14",
+        "chunk_doc_rag_retrieval_pipeline_16",
         "chunk_doc_sqlite_chunk_storage_7",
-        "chunk_doc_pdf_markdown_parser_14",
+        "chunk_doc_markdown_chunking_strategy_14",
         "chunk_doc_rag_evaluation_metrics_5",
-        "chunk_doc_chroma_vector_store_14"
+        "chunk_doc_pdf_markdown_parser_14"
       ]
     },
     {
@@ -2607,18 +2607,18 @@
       "chunk_hit": true,
       "first_relevant_rank": 1,
       "top_documents": [
-        "doc_chroma_vector_store",
-        "doc_hnsw_indexing",
-        "doc_rag_retrieval_pipeline",
+        "doc_embedding_retrieval",
         "doc_bm25_sparse_retrieval",
-        "doc_sse_flask_streaming"
+        "doc_rag_retrieval_pipeline",
+        "doc_multimodal_retrieval",
+        "doc_chroma_vector_store"
       ],
       "top_chunks": [
         "chunk_doc_rag_retrieval_pipeline_7",
         "chunk_doc_bm25_sparse_retrieval_9",
-        "chunk_doc_chroma_vector_store_1",
+        "chunk_doc_embedding_retrieval_9",
         "chunk_doc_cross_encoder_rerank_7",
-        "chunk_doc_chroma_vector_store_3"
+        "chunk_doc_embedding_retrieval_7"
       ]
     },
     {
@@ -2630,17 +2630,17 @@
       "first_relevant_rank": 3,
       "top_documents": [
         "doc_pdf_markdown_parser",
-        "doc_cross_encoder_rerank",
+        "doc_markdown_chunking_strategy",
         "doc_sqlite_chunk_storage",
         "doc_rag_retrieval_pipeline",
-        "doc_multimodal_retrieval"
+        "doc_table_chunking_qa"
       ],
       "top_chunks": [
-        "chunk_doc_langgraph_blog_agent_7",
-        "chunk_doc_rag_retrieval_pipeline_5",
-        "chunk_doc_pdf_markdown_parser_1",
         "chunk_doc_pdf_markdown_parser_21",
-        "chunk_doc_cross_encoder_rerank_1"
+        "chunk_doc_pdf_markdown_parser_18",
+        "chunk_doc_pdf_markdown_parser_1",
+        "chunk_doc_rag_retrieval_pipeline_5",
+        "chunk_doc_pdf_markdown_parser_15"
       ]
     },
     {
@@ -2648,21 +2648,21 @@
       "category": "generation_topic",
       "negative_case": false,
       "document_hit": true,
-      "chunk_hit": true,
-      "first_relevant_rank": 2,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
       "top_documents": [
+        "doc_langgraph_blog_agent",
+        "doc_rag_retrieval_pipeline",
         "doc_cross_encoder_rerank",
-        "doc_sse_flask_streaming",
-        "doc_rag_evaluation_metrics",
-        "doc_bm25_sparse_retrieval",
-        "doc_chroma_vector_store"
+        "doc_embedding_retrieval",
+        "doc_rag_evaluation_metrics"
       ],
       "top_chunks": [
-        "chunk_doc_langgraph_blog_agent_24",
-        "chunk_doc_cross_encoder_rerank_1",
-        "chunk_doc_cross_encoder_rerank_3",
         "chunk_doc_langgraph_blog_agent_21",
-        "chunk_doc_cross_encoder_rerank_11"
+        "chunk_doc_langgraph_blog_agent_24",
+        "chunk_doc_langgraph_blog_agent_17",
+        "chunk_doc_langgraph_blog_agent_7",
+        "chunk_doc_langgraph_blog_agent_18"
       ]
     },
     {
@@ -2674,16 +2674,16 @@
       "first_relevant_rank": null,
       "top_documents": [
         "doc_multimodal_retrieval",
-        "doc_chroma_vector_store",
-        "doc_bm25_sparse_retrieval",
-        "doc_cross_encoder_rerank",
-        "doc_pdf_markdown_parser"
+        "doc_rag_retrieval_pipeline",
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_table_chunking_qa"
       ],
       "top_chunks": [
-        "chunk_doc_langgraph_blog_agent_7",
         "chunk_doc_multimodal_retrieval_1",
-        "chunk_doc_multimodal_retrieval_3",
-        "chunk_doc_multimodal_retrieval_18",
+        "chunk_doc_multimodal_retrieval_15",
+        "chunk_doc_langgraph_blog_agent_7",
+        "chunk_doc_rag_retrieval_pipeline_23",
         "chunk_doc_rag_retrieval_pipeline_5"
       ]
     },
@@ -2691,22 +2691,22 @@
       "id": "eval_120",
       "category": "generation_topic",
       "negative_case": false,
-      "document_hit": false,
-      "chunk_hit": false,
-      "first_relevant_rank": null,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
       "top_documents": [
-        "doc_cross_encoder_rerank",
-        "doc_python_ast_chunking",
-        "doc_sse_flask_streaming",
-        "doc_rag_evaluation_metrics",
-        "doc_markdown_chunking_strategy"
+        "doc_sqlite_chunk_storage",
+        "doc_chroma_vector_store",
+        "doc_rag_retrieval_pipeline",
+        "doc_table_chunking_qa",
+        "doc_rag_evaluation_metrics"
       ],
       "top_chunks": [
-        "chunk_doc_cross_encoder_rerank_1",
-        "chunk_doc_langgraph_blog_agent_7",
+        "chunk_doc_sqlite_chunk_storage_1",
+        "chunk_doc_sqlite_chunk_storage_5",
         "chunk_doc_rag_retrieval_pipeline_7",
-        "chunk_doc_python_ast_chunking_1",
-        "chunk_doc_cross_encoder_rerank_7"
+        "chunk_doc_cross_encoder_rerank_7",
+        "chunk_doc_sqlite_chunk_storage_14"
       ]
     }
   ]

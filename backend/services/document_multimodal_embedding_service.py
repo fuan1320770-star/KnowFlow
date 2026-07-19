@@ -224,6 +224,11 @@ class DocumentMultimodalEmbeddingService:
             },
             timeout=self.timeout,
         )
+        if not response.ok:
+            raise requests.HTTPError(
+                f"{response.status_code} Client Error for url: {response.url}; body={response.text[:500]}",
+                response=response,
+            )
         response.raise_for_status()
         body = response.json()
         data = body.get("output", {}).get("embeddings", [])

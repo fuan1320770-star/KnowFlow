@@ -2,7 +2,11 @@
 对话式写作 REST API 路由
 15+ 个端点，覆盖会话管理、调研、大纲、写作、质量检查、组装全流程。
 """
+import asyncio
+import json
 import logging
+import os
+from pathlib import Path
 from flask import Blueprint, request, jsonify
 
 logger = logging.getLogger(__name__)
@@ -180,6 +184,45 @@ def enhance_section(session_id):
     return jsonify(result)
 
 
+@chat_bp.route('/session/<session_id>/revise', methods=['POST'])
+def revise_article(session_id):
+    """根据审核意见修改全文，修改后重新进入待审核状态。"""
+    session, err, code = _get_session_or_404(session_id)
+    if err:
+        return err, code
+    data = request.get_json(silent=True) or {}
+    instructions = data.get("instructions", "").strip()
+    if not instructions:
+        return jsonify({"error": "instructions is required"}), 400
+    if session.status in ("generating", "revising", "publishing"):
+        return jsonify({"error": f"当前状态 {session.status} 不允许修改"}), 409
+
+    _session_mgr.update(session_id, status="revising")
+    try:
+        result = _dispatcher.revise_article(session, instructions)
+        if "error" in result:
+            _session_mgr.update(session_id, status="awaiting_review")
+            return jsonify(result), 400
+        revised_sections = result.get("sections") or []
+        _session_mgr.update(
+            session_id,
+            sections=revised_sections,
+            markdown_content="",
+            status="awaiting_review",
+        )
+        refreshed = _session_mgr.get(session_id)
+        preview = _dispatcher.get_preview(refreshed)
+        return jsonify({
+            "success": True,
+            "status": "awaiting_review",
+            "sections": revised_sections,
+            "preview": preview.get("preview", ""),
+        })
+    except Exception:
+        _session_mgr.update(session_id, status="awaiting_review")
+        raise
+
+
 # ========== 代码 & 配图 ==========
 
 @chat_bp.route('/session/<session_id>/code', methods=['POST'])
@@ -277,8 +320,72 @@ def publish(session_id):
     session, err, code = _get_session_or_404(session_id)
     if err:
         return err, code
-    _session_mgr.update(session_id, status="completed")
-    return jsonify({"status": "completed", "session_id": session_id})
+    data = request.get_json(silent=True) or {}
+    if data.get("confirmed") is not True:
+        return jsonify({"error": "发布前必须明确确认", "confirmation_required": True}), 400
+    if session.status == "published":
+        return jsonify({"error": "该文章已经发布，请勿重复操作"}), 409
+    if session.status in ("generating", "revising", "publishing"):
+        return jsonify({"error": f"当前状态 {session.status} 不允许发布"}), 409
+    if session.status not in ("awaiting_review", "completed"):
+        return jsonify({"error": "文章尚未完成审核，不能发布"}), 409
+
+    platform = (data.get("platform") or os.getenv("FEISHU_PUBLISH_PLATFORM", "csdn")).strip().lower()
+    cookies = _load_publish_cookies(platform)
+    if not cookies:
+        return jsonify({
+            "error": (
+                f"未配置 {platform} 发布 Cookie；请设置 "
+                "FEISHU_PUBLISH_COOKIES_JSON 或 FEISHU_PUBLISH_COOKIES_FILE"
+            )
+        }), 400
+
+    assembled = _dispatcher.assemble(session).get("markdown")
+    if isinstance(assembled, dict):
+        assembled = (
+            assembled.get("final_markdown")
+            or assembled.get("markdown")
+            or assembled.get("content")
+            or ""
+        )
+    if not isinstance(assembled, str) or not assembled.strip():
+        return jsonify({"error": "文章正文为空，不能发布"}), 400
+
+    title = (session.outline or {}).get("title") or session.topic
+    _session_mgr.update(session_id, status="publishing")
+    try:
+        from services.publishers import Publisher
+        publisher = Publisher()
+        loop = asyncio.new_event_loop()
+        try:
+            result = loop.run_until_complete(publisher.publish(
+                platform_id=platform,
+                cookies=cookies,
+                title=title,
+                content=assembled,
+                tags=data.get("tags"),
+                category=data.get("category"),
+                article_type=data.get("article_type", "original"),
+                pub_type=data.get("pub_type", "public"),
+                headless=data.get("headless", True),
+            ))
+        finally:
+            loop.close()
+    except Exception as exc:
+        logger.exception("会话发布失败: %s", session_id)
+        _session_mgr.update(session_id, status="awaiting_review")
+        return jsonify({"success": False, "error": str(exc), "platform": platform}), 500
+
+    if not result.get("success"):
+        _session_mgr.update(session_id, status="awaiting_review")
+        return jsonify(result), 400
+
+    _session_mgr.update(session_id, status="published")
+    return jsonify({
+        **result,
+        "status": "published",
+        "session_id": session_id,
+    })
 
 
 @chat_bp.route('/session/<session_id>/preview', methods=['GET'])
@@ -288,3 +395,31 @@ def preview(session_id):
         return err, code
     result = _dispatcher.get_preview(session)
     return jsonify(result)
+
+
+def _load_publish_cookies(platform: str) -> list:
+    """从环境变量或本地 JSON 文件加载发布 Cookie，不记录敏感内容。"""
+    raw = os.getenv("FEISHU_PUBLISH_COOKIES_JSON", "").strip()
+    cookie_file = os.getenv("FEISHU_PUBLISH_COOKIES_FILE", "").strip()
+
+    if not raw and cookie_file:
+        path = Path(cookie_file).expanduser()
+        if not path.is_absolute():
+            path = Path(__file__).resolve().parent.parent / path
+        try:
+            raw = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            logger.error("读取发布 Cookie 文件失败: %s", exc)
+            return []
+
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        logger.error("FEISHU_PUBLISH_COOKIES_JSON 不是合法 JSON")
+        return []
+
+    if isinstance(parsed, dict):
+        parsed = parsed.get(platform, [])
+    return parsed if isinstance(parsed, list) else []

@@ -75,7 +75,7 @@ class TestGenerateService:
         assert task.status == "completed"
 
     def test_gn5_session_status_updated(self, chat_app):
-        """GN5: 一键生成完成后 session status 变为 completed"""
+        """GN5: 一键生成完成后 session 进入待审核状态"""
         from services.chat.generate_service import run_chat_generate
         from services.task_service import TaskManager
 
@@ -101,7 +101,7 @@ class TestGenerateService:
             thread.join(timeout=10)
 
         final_session = session_mgr.get(sid)
-        assert final_session.status == "completed"
+        assert final_session.status == "awaiting_review"
 
     def test_gn6_nonexistent_session_error(self, chat_app):
         """GN6: 不存在的 session → task 状态为 failed"""

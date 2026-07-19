@@ -81,3 +81,60 @@ class TestChatRoutes:
         resp = chat_client.post(f'/api/chat/session/{sid}/assemble', json={})
         assert resp.status_code == 200
         assert "markdown" in resp.get_json()
+
+    def test_rt9_revise_article(self, chat_client, chat_app):
+        """审核建议修改全文，完成后回到待审核状态。"""
+        created = chat_client.post('/api/chat/session', json={"topic": "AI"}).get_json()
+        sid = created["session_id"]
+        chat_app.chat_session_mgr.update(
+            sid,
+            status="awaiting_review",
+            sections=[{"id": "s1", "title": "简介", "content": "原文"}],
+        )
+        resp = chat_client.post(
+            f'/api/chat/session/{sid}/revise',
+            json={"instructions": "增加案例"},
+        )
+        assert resp.status_code == 200
+        assert resp.get_json()["status"] == "awaiting_review"
+
+    def test_rt10_publish_requires_confirmation(self, chat_client, chat_app):
+        """外部发布必须显式确认。"""
+        created = chat_client.post('/api/chat/session', json={"topic": "AI"}).get_json()
+        sid = created["session_id"]
+        chat_app.chat_session_mgr.update(sid, status="awaiting_review")
+        resp = chat_client.post(f'/api/chat/session/{sid}/publish', json={})
+        assert resp.status_code == 400
+        assert resp.get_json()["confirmation_required"] is True
+
+    def test_rt11_confirmed_publish_calls_publisher(
+        self, chat_client, chat_app, monkeypatch
+    ):
+        """确认发布后才调用真实发布器，并保存 published 状态。"""
+        created = chat_client.post('/api/chat/session', json={"topic": "AI"}).get_json()
+        sid = created["session_id"]
+        chat_app.chat_session_mgr.update(sid, status="awaiting_review")
+        monkeypatch.setenv(
+            "FEISHU_PUBLISH_COOKIES_JSON",
+            '[{"name":"session","value":"test","domain":".csdn.net","path":"/"}]',
+        )
+
+        class FakePublisher:
+            async def publish(self, **kwargs):
+                assert kwargs["platform_id"] == "csdn"
+                assert kwargs["content"]
+                return {
+                    "success": True,
+                    "url": "https://blog.example/article",
+                    "platform": "CSDN",
+                    "message": "发布成功",
+                }
+
+        monkeypatch.setattr('services.publishers.Publisher', FakePublisher)
+        resp = chat_client.post(
+            f'/api/chat/session/{sid}/publish',
+            json={"confirmed": True, "platform": "csdn"},
+        )
+        assert resp.status_code == 200
+        assert resp.get_json()["status"] == "published"
+        assert chat_app.chat_session_mgr.get(sid).status == "published"

@@ -224,3 +224,11 @@ class TestCodeAndQuality:
         assert "preview" in result
         assert "AI 入门指南" in result["preview"]
         assert result["section_count"] == 1
+
+    def test_ad21_revise_article(self, dispatcher, session_with_outline):
+        """AD21: 审核建议会逐章交给 WriterAgent 修改。"""
+        dispatcher.writer.improve_section.return_value = "增加示例后的内容"
+        result = dispatcher.revise_article(session_with_outline, "请增加一个实际示例")
+        assert "error" not in result
+        assert result["sections"][0]["content"] == "增加示例后的内容"
+        dispatcher.writer.improve_section.assert_called_once()

@@ -116,6 +116,13 @@ See [backend/.env.example](./backend/.env.example) for the full configuration. C
 | `NANO_BANANA_API_KEY` | Image generation service key |
 | `TRACE_ENABLED` | Enable Langfuse tracing |
 
+### API Key Safety
+
+- Keep real secrets in local `backend/.env` files or deployment secret managers
+- Commit only `backend/.env.example`, with placeholders instead of real values
+- Set `SECRET_KEY` explicitly in production
+- If a key is ever committed by mistake, revoke and rotate it immediately instead of only deleting the file
+
 ## Project Structure
 
 ```text

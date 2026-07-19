@@ -663,6 +663,7 @@ class BlogService:
         try:
             # 发送开始事件
             if task_manager:
+                task_manager.set_running(task_id)
                 task_manager.send_event(task_id, 'progress', {
                     'stage': 'start',
                     'progress': 0,
@@ -1299,6 +1300,7 @@ class BlogService:
                     'id': task_id,
                     'markdown': markdown_with_cover,
                     'outline': final_state.get('outline') or {},
+                    'word_count': len(markdown_with_cover or ''),
                     'sections_count': len(final_state.get('sections', [])),
                     'images_count': len(final_state.get('images', [])),
                     'code_blocks_count': len(final_state.get('code_blocks', [])),
@@ -1311,6 +1313,13 @@ class BlogService:
                 token_usage = self._get_token_usage()
                 if token_usage:
                     complete_data['token_usage'] = token_usage
+                task = task_manager.get_task(task_id)
+                if task:
+                    task.status = "completed"
+                    task.overall_progress = 100
+                    task.outputs = complete_data
+                    from datetime import datetime
+                    task.updated_at = datetime.utcnow()
                 task_manager.send_event(task_id, 'complete', complete_data)
             
             logger.info(f"博客生成完成: {task_id}, 保存到: {saved_path}")
@@ -1330,6 +1339,12 @@ class BlogService:
                 except Exception:
                     pass
             if task_manager:
+                task = task_manager.get_task(task_id)
+                if task:
+                    task.status = "failed"
+                    task.error = str(e)
+                    from datetime import datetime
+                    task.updated_at = datetime.utcnow()
                 task_manager.send_event(task_id, 'error', {
                     'message': str(e),
                     'recoverable': False
@@ -2329,7 +2344,7 @@ def init_blog_service(llm_client, search_service=None, knowledge_service=None) -
     初始化博客生成服务
     
     Args:
-        llm_client: LLM 客户端 (banana-blog 的 LLMService)
+        llm_client: LLM 客户端 (vibe-blog 的 LLMService)
         search_service: 搜索服务 (智谱搜索)
         knowledge_service: 知识服务 (可选，用于文档知识融合)
         
@@ -2348,7 +2363,7 @@ def init_blog_service(llm_client, search_service=None, knowledge_service=None) -
 
 class LLMClientAdapter:
     """
-    LLM 客户端适配器 - 将 banana-blog 的 LLMService 适配为 BlogGenerator 需要的接口
+    LLM 客户端适配器 - 将 vibe-blog 的 LLMService 适配为 BlogGenerator 需要的接口
     """
     
     def __init__(self, llm_service):
@@ -2356,7 +2371,7 @@ class LLMClientAdapter:
         初始化适配器
 
         Args:
-            llm_service: banana-blog 的 LLMService
+            llm_service: vibe-blog 的 LLMService
         """
         self.llm_service = llm_service
 

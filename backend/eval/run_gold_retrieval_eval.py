@@ -34,7 +34,7 @@ def _first_rank(returned_ids: List[str], relevant_ids: List[str]) -> int | None:
     return None
 
 
-def run_eval(query_path: Path, top_k: int) -> Dict[str, Any]:
+def run_eval(query_path: Path, top_k: int, use_cross_encoder: bool, candidate_k: int) -> Dict[str, Any]:
     db = get_db_service()
     queries = _load_queries(query_path)
     documents = db.list_ready_documents_for_retrieval()
@@ -51,7 +51,13 @@ def run_eval(query_path: Path, top_k: int) -> Dict[str, Any]:
 
     for item in queries:
         ranked_documents = rank_documents(item["query"], documents, top_k=top_k)
-        ranked_chunks = rank_chunks(item["query"], chunks, top_k=top_k)
+        ranked_chunks = rank_chunks(
+            item["query"],
+            chunks,
+            top_k=top_k,
+            use_cross_encoder=use_cross_encoder,
+            candidate_k=candidate_k,
+        )
         returned_doc_ids = [doc["id"] for doc in ranked_documents]
         returned_chunk_ids = [chunk["id"] for chunk in ranked_chunks]
 
@@ -107,6 +113,8 @@ def run_eval(query_path: Path, top_k: int) -> Dict[str, Any]:
         "negative_queries": abstention_total,
         "documents": len(documents),
         "chunks": len(chunks),
+        "ranking_mode": "rrf_cross_encoder" if use_cross_encoder else "rrf",
+        "candidate_k": candidate_k,
         f"document_hit@{top_k}": round(doc_hits / positive_total, 4) if positive_total else 0.0,
         f"chunk_hit@{top_k}": round(chunk_hits / positive_total, 4) if positive_total else 0.0,
         "mrr": round(sum(reciprocal_ranks) / positive_total, 4) if positive_total else 0.0,
@@ -144,10 +152,21 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--queries", type=Path, default=DEFAULT_QUERIES)
     parser.add_argument("--top-k", type=int, default=5)
+    parser.add_argument(
+        "--use-cross-encoder",
+        action="store_true",
+        help="Rerank RRF candidates with the configured Cross-Encoder before scoring",
+    )
+    parser.add_argument(
+        "--candidate-k",
+        type=int,
+        default=24,
+        help="Number of RRF candidates passed into Cross-Encoder rerank",
+    )
     parser.add_argument("--output", type=Path, default=Path(__file__).with_name("gold_retrieval_eval_results.json"))
     args = parser.parse_args()
 
-    result = run_eval(args.queries, args.top_k)
+    result = run_eval(args.queries, args.top_k, args.use_cross_encoder, args.candidate_k)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(result["summary"], ensure_ascii=False))
     print(args.output)

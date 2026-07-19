@@ -25,6 +25,7 @@ class WritingSession:
     key_concepts: List[str] = field(default_factory=list)
     code_blocks: List[dict] = field(default_factory=list)
     images: List[dict] = field(default_factory=list)
+    markdown_content: str = ""
     status: str = "created"
     created_at: str = ""
     updated_at: str = ""
@@ -37,7 +38,7 @@ _JSON_FIELDS = {"outline", "sections", "search_results", "key_concepts", "code_b
 _ALL_FIELDS = {
     "topic", "user_id", "article_type", "target_audience", "target_length",
     "outline", "sections", "search_results", "research_summary",
-    "key_concepts", "code_blocks", "images", "status",
+    "key_concepts", "code_blocks", "images", "markdown_content", "status",
 }
 
 
@@ -63,6 +64,7 @@ class WritingSessionManager:
                 key_concepts TEXT,
                 code_blocks TEXT,
                 images TEXT,
+                markdown_content TEXT DEFAULT '',
                 status TEXT DEFAULT 'created',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
@@ -76,6 +78,9 @@ class WritingSessionManager:
         columns = {row[1] for row in cursor.fetchall()}
         if "user_id" not in columns:
             self._conn.execute("ALTER TABLE writing_sessions ADD COLUMN user_id TEXT DEFAULT ''")
+            self._conn.commit()
+        if "markdown_content" not in columns:
+            self._conn.execute("ALTER TABLE writing_sessions ADD COLUMN markdown_content TEXT DEFAULT ''")
             self._conn.commit()
 
     def _row_to_session(self, row: sqlite3.Row) -> WritingSession:

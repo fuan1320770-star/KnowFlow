@@ -28,6 +28,11 @@ def _report(task_manager: TaskManager, task_id: str, stage: str, extra_msg: str 
     """发送进度事件"""
     info = STAGES.get(stage, {'percent': 0, 'message': stage})
     msg = extra_msg or info['message']
+    task = task_manager.get_task(task_id)
+    if task:
+        task.current_stage = stage
+        task.overall_progress = info['percent']
+        task.message = msg
     task_manager.send_event(task_id, 'progress', {
         'percent': info['percent'],
         'message': msg,
@@ -91,6 +96,11 @@ def run_chat_generate(
             for idx, sec_def in enumerate(section_defs):
                 sid = sec_def.get('id', f's{idx+1}')
                 pct = 40 + int(30 * idx / max(total, 1))
+                task = task_manager.get_task(task_id)
+                if task:
+                    task.current_stage = 'writing'
+                    task.overall_progress = pct
+                    task.message = f'正在撰写第 {idx+1}/{total} 章'
                 task_manager.send_event(task_id, 'progress', {
                     'percent': pct,
                     'message': f'正在撰写第 {idx+1}/{total} 章：{sec_def.get("title", "")}',
@@ -134,15 +144,34 @@ def run_chat_generate(
             # 7. 组装
             _report(task_manager, task_id, 'assemble')
             assemble_result = dispatcher.assemble(session)
-            session_mgr.update(session_id, status='completed')
+            markdown = assemble_result.get('markdown')
+            if isinstance(markdown, dict):
+                markdown = (
+                    markdown.get('final_markdown')
+                    or markdown.get('markdown')
+                    or markdown.get('content')
+                    or ''
+                )
+            if not isinstance(markdown, str) or not markdown.strip():
+                session_mgr.update(session_id, status='failed')
+                task_manager.send_error(task_id, 'assemble', '文章正文为空，无法进入审核')
+                return
+
+            session = session_mgr.get(session_id)
+            section_count = len(session.sections or [])
+            session_mgr.update(session_id, status='awaiting_review')
 
             task_manager.send_complete(task_id, {
                 'session_id': session_id,
-                'markdown': assemble_result.get('markdown'),
+                'markdown': markdown,
+                'word_count': len(markdown),
+                'section_count': section_count,
+                'review_status': 'awaiting_review',
             })
 
         except Exception as e:
             logger.error('一键生成失败 [%s]: %s', task_id, e, exc_info=True)
+            session_mgr.update(session_id, status='failed')
             task_manager.send_error(task_id, 'unknown', str(e))
         finally:
             if ctx:

@@ -41,7 +41,7 @@ def create_app(config_class=None):
     # 健康检查
     @app.route('/health')
     def health_check():
-        return {'status': 'ok', 'service': 'banana-blog'}
+        return {'status': 'ok', 'service': 'vibe-blog'}
 
     logger.info("Vibe Blog 后端应用已启动")
     return app

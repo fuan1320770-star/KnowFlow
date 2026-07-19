@@ -155,6 +155,45 @@ class AgentDispatcher:
         )
         return {"content": result}
 
+    def revise_article(self, session: WritingSession, instructions: str) -> dict:
+        """根据用户审核意见逐章修改全文，并保留章节结构。"""
+        instructions = (instructions or "").strip()
+        if not instructions:
+            return {"error": "修改建议不能为空"}
+        if not session.sections:
+            return {"error": "当前会话没有可修改的正文"}
+
+        revised_sections = []
+        for section in session.sections:
+            original = section.get("content", "")
+            if not original:
+                revised_sections.append(dict(section))
+                continue
+
+            revised = self.writer.improve_section(
+                original_content=original,
+                critique={"suggestions": [instructions]},
+                section_title=section.get("title", ""),
+            )
+            if isinstance(revised, dict):
+                revised = (
+                    revised.get("content")
+                    or revised.get("improved_content")
+                    or revised.get("rewritten")
+                    or ""
+                )
+            if not isinstance(revised, str) or not revised.strip():
+                return {"error": f"章节《{section.get('title', '')}》修改失败"}
+
+            updated = dict(section)
+            updated["content"] = revised.strip()
+            revised_sections.append(updated)
+
+        return {
+            "sections": revised_sections,
+            "instructions": instructions,
+        }
+
     # ========== 代码 & 配图 ==========
 
     def generate_code(self, session: WritingSession, description: str,
@@ -231,6 +270,8 @@ class AgentDispatcher:
 
     def assemble(self, session: WritingSession) -> dict:
         """组装最终文档 — 调用 AssemblerAgent.assemble()"""
+        if getattr(session, "markdown_content", ""):
+            return {"markdown": session.markdown_content}
         result = self.assembler.assemble(
             outline=session.outline or {},
             sections=session.sections or [],
@@ -242,6 +283,11 @@ class AgentDispatcher:
 
     def get_preview(self, session: WritingSession) -> dict:
         """获取预览 — 返回当前已写章节的 Markdown"""
+        if getattr(session, "markdown_content", ""):
+            return {
+                "preview": session.markdown_content,
+                "section_count": len(session.sections or []),
+            }
         parts = []
         if session.outline:
             parts.append(f"# {session.outline.get('title', session.topic)}\n")

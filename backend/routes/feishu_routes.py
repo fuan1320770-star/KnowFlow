@@ -19,6 +19,7 @@ import os
 import re
 import time
 import threading
+from collections import defaultdict
 from functools import lru_cache
 
 import requests
@@ -39,6 +40,7 @@ FEISHU_API_BASE = 'https://open.feishu.cn/open-apis'
 
 # 内部 API 地址（同进程调用）
 VIBE_BLOG_INTERNAL = os.getenv('VIBE_BLOG_INTERNAL', 'http://localhost:5001')
+FEISHU_INTERNAL_API_TIMEOUT = int(os.getenv('FEISHU_INTERNAL_API_TIMEOUT', '1800'))
 
 # 飞书卡片模板 ID（在飞书后台卡片搭建工具中创建）
 CARD_TEMPLATES = {
@@ -53,6 +55,26 @@ CARD_TEMPLATES = {
 # ========== Token 管理 ==========
 
 _token_cache = {'token': '', 'expires_at': 0}
+
+# 飞书可能重试同一事件；消息去重可避免重复生成或重复发布。
+_processed_message_ids = {}
+_processed_lock = threading.Lock()
+_user_locks = defaultdict(threading.Lock)
+
+
+def _claim_message(message_id, ttl=3600):
+    """原子认领消息 ID；已处理过则返回 False。"""
+    if not message_id:
+        return True
+    now = time.time()
+    with _processed_lock:
+        expired = [mid for mid, ts in _processed_message_ids.items() if now - ts > ttl]
+        for mid in expired:
+            _processed_message_ids.pop(mid, None)
+        if message_id in _processed_message_ids:
+            return False
+        _processed_message_ids[message_id] = now
+        return True
 
 
 def _get_tenant_access_token():
@@ -248,7 +270,86 @@ def _send_card(chat_id, title, elements, header_color='blue', msg_type='chat_id'
 
 # ========== 进度轮询推送 ==========
 
-def _poll_task_progress(task_id, chat_id, user_id, topic):
+def _sync_completed_blog_to_session(session_id, topic, outputs):
+    """Write full workflow markdown back to the chat writing session."""
+    markdown = outputs.get('markdown') or ''
+    if not markdown:
+        return False
+
+    outline = outputs.get('outline') or {'title': topic, 'sections': []}
+    section_count = outputs.get('section_count') or outputs.get('sections_count') or 1
+    sections = [{
+        'id': 'full_article',
+        'title': outline.get('title') or topic,
+        'content': markdown,
+    }]
+
+    try:
+        from routes import chat_routes
+        session_mgr = getattr(chat_routes, '_session_mgr', None)
+        if not session_mgr:
+            return False
+        session_mgr.update(
+            session_id,
+            outline=outline,
+            sections=sections,
+            markdown_content=markdown,
+            status='awaiting_review',
+        )
+        logger.info(
+            '完整 workflow 结果已同步到飞书写作会话: session=%s, sections=%s, markdown=%s',
+            session_id, section_count, len(markdown),
+        )
+        return True
+    except Exception:
+        logger.warning('同步完整 workflow 结果到写作会话失败: session=%s', session_id, exc_info=True)
+        return False
+
+
+def _start_full_workflow_generation(topic, app=None):
+    """Start the same full BlogService/LangGraph generation path used by the frontend."""
+    from services import get_blog_service, get_task_manager
+
+    blog_service = get_blog_service()
+    if not blog_service:
+        raise RuntimeError('博客生成服务不可用')
+
+    task_manager = get_task_manager()
+    task_id = task_manager.create_task()
+
+    try:
+        from routes.blog_routes import _record_task_to_queue
+        if not app:
+            app = current_app._get_current_object()
+        with app.app_context():
+            _record_task_to_queue(task_id, topic, 'problem-solution', 'medium', '')
+    except Exception:
+        logger.debug('飞书任务写入队列统计失败: %s', task_id, exc_info=True)
+
+    blog_service.generate_async(
+        task_id=task_id,
+        topic=topic,
+        article_type='problem-solution',
+        target_audience='beginner',
+        audience_adaptation='default',
+        target_length='medium',
+        source_material=None,
+        document_ids=[],
+        document_knowledge=[],
+        image_style='',
+        generate_cover_video=False,
+        video_aspect_ratio='16:9',
+        custom_config=None,
+        deep_thinking=False,
+        background_investigation=True,
+        interactive=False,
+        task_manager=task_manager,
+        app=app,
+    )
+    return task_id
+
+
+def _poll_task_progress(task_id, chat_id, user_id, topic, session_id=None):
     """轮询任务进度，关键节点主动推送飞书卡片通知。"""
     from services.task_service import TaskManager
     tm = TaskManager()
@@ -293,20 +394,44 @@ def _poll_task_progress(task_id, chat_id, user_id, topic):
         if task.status == 'completed':
             outputs = task.outputs or {}
             word_count = outputs.get('word_count', 0)
-            section_count = outputs.get('section_count', 0)
-            _send_card(chat_id, f'✅ 写作完成：{topic}', [
+            section_count = outputs.get('section_count') or outputs.get('sections_count') or 0
+            markdown = outputs.get('markdown') or ''
+            if not markdown:
+                _send_card(chat_id, f'❌ 生成失败：{topic}', [
+                    _md_element('生成流程结束，但正文为空。请检查后端日志后重试。'),
+                ], header_color='red')
+                _user_sessions[user_id] = {
+                    **_user_sessions.get(user_id, {}),
+                    'status': 'failed',
+                }
+                return
+
+            if session_id:
+                _sync_completed_blog_to_session(session_id, topic, outputs)
+
+            preview = markdown[:2500]
+            if len(markdown) > len(preview):
+                preview += '\n\n...(预览已截断)'
+            _send_card(chat_id, f'✅ 待审核：{topic}', [
                 _md_element(
                     f'**字数**：~{word_count}\n'
                     f'**章节**：{section_count}\n'
                 ),
                 _hr_element(),
-                _md_element('发送 **预览** 查看文章内容\n发送 **发布** 发布文章'),
+                _md_element(preview),
+                _hr_element(),
+                _md_element(
+                    '请审核后发送：\n'
+                    '• `修改 <你的建议>` — Agent 修改后再次送审\n'
+                    '• `发布` — 查看发布确认提示\n'
+                    '• `确认发布` — 确认后执行外部发布'
+                ),
             ], header_color='green',
                template_key='completed',
                variables={'topic': topic, 'word_count': str(word_count), 'section_count': str(section_count)})
             _user_sessions[user_id] = {
                 **_user_sessions.get(user_id, {}),
-                'status': 'completed',
+                'status': 'awaiting_review',
             }
             return
 
@@ -345,16 +470,39 @@ def _progress_bar(percent, length=10):
     return '█' * filled + '░' * (length - filled)
 
 
-def _start_progress_watcher(task_id, chat_id, user_id, topic):
+def _start_progress_watcher(task_id, chat_id, user_id, topic, session_id=None):
     """启动进度轮询线程。"""
     threading.Thread(
         target=_poll_task_progress,
-        args=(task_id, chat_id, user_id, topic),
+        args=(task_id, chat_id, user_id, topic, session_id),
         daemon=True,
     ).start()
 
 
 # ========== 意图识别 ==========
+
+def _strip_topic_wrappers(topic):
+    """Normalize topic text extracted from natural language commands."""
+    topic = topic.strip()
+    topic = re.sub(r'^[《<「“"\']+', '', topic)
+    topic = re.sub(r'[》>」”"\']+$', '', topic)
+    return topic.strip(' \t\r\n，,。.!！?？：:')
+
+
+def _extract_generation_topic(text):
+    """Extract a topic from natural Chinese blog generation requests."""
+    patterns = [
+        r'^(?:帮我|请|麻烦)?\s*(?:生成|写|撰写|创作)\s*一?篇?\s*(?:关于|有关|围绕)\s*(.+?)\s*(?:的)?\s*(?:博客|文章|博文|技术博客)?\s*$',
+        r'^(?:帮我|请|麻烦)?\s*(?:生成|写|撰写|创作)\s*一?篇?\s*(?:博客|文章|博文|技术博客)\s*[:：]\s*(.+?)\s*$',
+    ]
+    for pattern in patterns:
+        m = re.match(pattern, text, re.IGNORECASE)
+        if m:
+            topic = _strip_topic_wrappers(m.group(1))
+            if topic:
+                return topic
+    return ''
+
 
 def _parse_intent(text):
     """解析用户消息意图，映射到对话式写作 API 操作。"""
@@ -364,6 +512,11 @@ def _parse_intent(text):
     m = re.match(r'^写[写作]?\s+(.+)', t)
     if m:
         return {'action': 'write_full', 'topic': m.group(1).strip()}
+
+    # 自然语言一键生成：生成一篇关于 <主题> 的博客
+    topic = _extract_generation_topic(t)
+    if topic:
+        return {'action': 'write_full', 'topic': topic}
 
     # 新话题 <主题>
     m = re.match(r'^(新话题|新主题|new)\s+(.+)', t, re.IGNORECASE)
@@ -382,8 +535,28 @@ def _parse_intent(text):
     if re.match(r'^(预览|preview)', t, re.IGNORECASE):
         return {'action': 'preview'}
 
+    m = re.match(r'^(修改|调整|改一下|revision)\s*[:：]?\s*(.+)', t, re.IGNORECASE | re.DOTALL)
+    if m:
+        return {'action': 'revise', 'instructions': m.group(2).strip()}
+
+    m = re.match(
+        r'^(确认发布|无需修改[，,、\s]*发布|不需要修改[，,、\s]*发布)'
+        r'(?:到)?\s*(csdn|知乎|zhihu|掘金|juejin|小红书|xiaohongshu)?$',
+        t,
+        re.IGNORECASE,
+    )
+    if m:
+        platform_aliases = {
+            '知乎': 'zhihu', '掘金': 'juejin', '小红书': 'xiaohongshu',
+        }
+        raw_platform = (m.group(2) or '').lower()
+        return {
+            'action': 'confirm_publish',
+            'platform': platform_aliases.get(raw_platform, raw_platform),
+        }
+
     if re.match(r'^(发布|publish)', t, re.IGNORECASE):
-        return {'action': 'publish'}
+        return {'action': 'publish_request'}
 
     if re.match(r'^(状态|status)', t, re.IGNORECASE):
         return {'action': 'status'}
@@ -406,7 +579,9 @@ HELP_TEXT = """📝 vibe-blog 对话式写作
 • 大纲 — 生成文章大纲
 • 写作 — 开始写作
 • 预览 — 预览文章
-• 发布 — 发布文章
+• 修改 <建议> — 按审核建议修改全文
+• 发布 — 查看发布确认
+• 确认发布 — 执行外部发布
 • 状态 — 查看当前进度
 • 列表 — 查看所有文章
 • 帮助 — 显示此帮助
@@ -425,9 +600,11 @@ def _call_chat_api(method, path, user_id, body=None):
 
     try:
         if method == 'GET':
-            resp = requests.get(url, headers=headers, timeout=120)
+            resp = requests.get(url, headers=headers, timeout=FEISHU_INTERNAL_API_TIMEOUT)
         else:
-            resp = requests.post(url, headers=headers, json=body or {}, timeout=120)
+            resp = requests.post(
+                url, headers=headers, json=body or {}, timeout=FEISHU_INTERNAL_API_TIMEOUT
+            )
 
         if not resp.ok:
             raise Exception(f'API {resp.status_code}: {resp.text[:200]}')
@@ -446,10 +623,29 @@ _user_sessions = {}
 
 # ========== 消息处理核心 ==========
 
-def _handle_message(chat_id, user_id, text, message_id):
+def _handle_message(chat_id, user_id, text, message_id, app=None):
     """处理飞书消息，路由到对话式写作 API。按 user_id 隔离会话。"""
     intent = _parse_intent(text)
     session = _user_sessions.get(user_id)
+
+    # 服务重启后，从 SQLite 持久化会话恢复该用户最近一次上下文。
+    if not session and intent['action'] not in ('write_full', 'create', 'help', 'list'):
+        try:
+            sessions = _call_chat_api('GET', '/api/chat/sessions?limit=1', user_id)
+            if sessions:
+                latest = sessions[0]
+                session = {
+                    'session_id': latest['session_id'],
+                    'topic': latest['topic'],
+                    'status': latest['status'],
+                }
+                _user_sessions[user_id] = session
+        except Exception:
+            logger.warning('恢复飞书用户会话失败: user=%s', user_id, exc_info=True)
+
+    # 审核阶段允许直接发送自然语言建议，无需强制加“修改”前缀。
+    if intent['action'] == 'auto' and session and session.get('status') == 'awaiting_review':
+        intent = {'action': 'revise', 'instructions': intent['text']}
 
     def reply_text(msg):
         _reply_feishu_message(message_id, msg)
@@ -474,7 +670,9 @@ def _handle_message(chat_id, user_id, text, message_id):
                     '• `大纲` — 生成文章大纲\n'
                     '• `写作` — 开始写作\n'
                     '• `预览` — 预览文章\n'
-                    '• `发布` — 发布文章\n'
+                    '• `修改 <建议>` — 按审核建议修改\n'
+                    '• `发布` — 查看发布确认\n'
+                    '• `确认发布` — 执行外部发布\n'
                     '• `状态` — 查看当前进度\n'
                     '• `列表` — 查看所有文章\n'
                     '• `帮助` — 显示此帮助'
@@ -557,10 +755,7 @@ def _handle_message(chat_id, user_id, text, message_id):
                 _md_element('正在创建会话并启动生成...'),
             ], color='blue')
 
-            gen_result = _call_chat_api(
-                'POST', f'/api/chat/session/{created["session_id"]}/generate', user_id
-            )
-            task_id = gen_result.get('task_id')
+            task_id = _start_full_workflow_generation(topic, app=app)
             _user_sessions[user_id]['status'] = 'generating'
             _user_sessions[user_id]['task_id'] = task_id
 
@@ -574,7 +769,7 @@ def _handle_message(chat_id, user_id, text, message_id):
             ], color='blue',
                tpl='task_started', tpl_vars={'topic': topic, 'task_id': task_id})
 
-            _start_progress_watcher(task_id, chat_id, user_id, topic)
+            _start_progress_watcher(task_id, chat_id, user_id, topic, created["session_id"])
             return
 
         # ---- 搜索 ----
@@ -632,8 +827,7 @@ def _handle_message(chat_id, user_id, text, message_id):
                     _md_element('先发送 **新话题 <主题>** 创建一个。'),
                 ], color='red')
                 return
-            result = _call_chat_api('POST', f'/api/chat/session/{session["session_id"]}/generate', user_id)
-            task_id = result.get('task_id')
+            task_id = _start_full_workflow_generation(session['topic'], app=app)
             _user_sessions[user_id]['status'] = 'generating'
             _user_sessions[user_id]['task_id'] = task_id
 
@@ -647,7 +841,41 @@ def _handle_message(chat_id, user_id, text, message_id):
             ], color='blue',
                tpl='task_started', tpl_vars={'topic': session['topic'], 'task_id': task_id})
 
-            _start_progress_watcher(task_id, chat_id, user_id, session['topic'])
+            _start_progress_watcher(task_id, chat_id, user_id, session['topic'], session["session_id"])
+            return
+
+        # ---- 审核修改 ----
+        if intent['action'] == 'revise':
+            if not session:
+                reply_card('❌ 无活跃会话', [
+                    _md_element('没有可修改的文章。'),
+                ], color='red')
+                return
+            if session.get('status') not in ('awaiting_review', 'completed'):
+                reply_card('⚠️ 当前不能修改', [
+                    _md_element(f'当前状态：**{session.get("status", "unknown")}**'),
+                ], color='orange')
+                return
+
+            instructions = intent['instructions']
+            reply_card('🛠️ 已收到修改建议', [
+                _md_element(f'**建议**：{instructions[:500]}'),
+                _note_element('Agent 正在逐章修改，完成后会再次发回审核'),
+            ], color='blue')
+            _user_sessions[user_id]['status'] = 'revising'
+            result = _call_chat_api(
+                'POST', f'/api/chat/session/{session["session_id"]}/revise', user_id,
+                {'instructions': instructions},
+            )
+            preview = result.get('preview') or '(暂无预览)'
+            if len(preview) > 2500:
+                preview = preview[:2500] + '\n\n...(预览已截断)'
+            send_card(f'✅ 修改完成，等待再次审核：{session["topic"]}', [
+                _md_element(preview),
+                _hr_element(),
+                _md_element('继续发送 `修改 <建议>`，或发送 `确认发布`。'),
+            ], color='green')
+            _user_sessions[user_id]['status'] = 'awaiting_review'
             return
 
         # ---- 预览 ----
@@ -658,29 +886,60 @@ def _handle_message(chat_id, user_id, text, message_id):
                 ], color='red')
                 return
             result = _call_chat_api('GET', f'/api/chat/session/{session["session_id"]}/preview', user_id)
-            preview = result.get('markdown') or result.get('content') or '(暂无内容)'
+            preview = result.get('preview') or result.get('markdown') or result.get('content') or '(暂无内容)'
             if len(preview) > 3500:
                 preview = preview[:3500] + '\n\n...(已截断)'
             reply_card(f'📖 预览：{session["topic"]}', [
                 _md_element(preview),
                 _hr_element(),
-                _md_element('发送 **发布** 发布文章'),
+                _md_element('发送 `修改 <建议>` 继续修改，或发送 `确认发布` 执行发布。'),
             ], color='indigo')
             return
 
-        # ---- 发布 ----
-        if intent['action'] == 'publish':
+        # ---- 发布确认 ----
+        if intent['action'] == 'publish_request':
             if not session:
                 reply_card('❌ 无活跃会话', [
                     _md_element('没有可发布的内容。'),
                 ], color='red')
                 return
-            _call_chat_api('POST', f'/api/chat/session/{session["session_id"]}/publish', user_id)
-            reply_card('🎉 文章已发布', [
-                _md_element(f'**主题**：{session["topic"]}'),
-            ], color='green',
-               tpl='completed', tpl_vars={'topic': session['topic'], 'word_count': '0', 'section_count': '0'})
-            _user_sessions[user_id]['status'] = 'completed'
+            reply_card('⚠️ 请确认外部发布', [
+                _md_element(
+                    f'即将发布：**{session["topic"]}**\n\n'
+                    '发布会写入外部平台，且可能立即公开。'
+                ),
+                _hr_element(),
+                _md_element('确认无误后，请发送 `确认发布`。'),
+            ], color='orange')
+            return
+
+        if intent['action'] == 'confirm_publish':
+            if not session:
+                reply_card('❌ 无活跃会话', [
+                    _md_element('没有可发布的内容。'),
+                ], color='red')
+                return
+            if session.get('status') not in ('awaiting_review', 'completed'):
+                reply_card('⚠️ 当前不能发布', [
+                    _md_element(f'当前状态：**{session.get("status", "unknown")}**'),
+                ], color='orange')
+                return
+
+            platform = intent.get('platform') or os.getenv('FEISHU_PUBLISH_PLATFORM', 'csdn')
+            reply_card('🚀 已确认，开始发布', [
+                _md_element(f'**平台**：{platform}\n**主题**：{session["topic"]}'),
+            ], color='blue')
+            _user_sessions[user_id]['status'] = 'publishing'
+            result = _call_chat_api(
+                'POST', f'/api/chat/session/{session["session_id"]}/publish', user_id,
+                {'confirmed': True, 'platform': platform, 'headless': True},
+            )
+            url = result.get('url') or ''
+            details = f'**主题**：{session["topic"]}\n**平台**：{platform}'
+            if url:
+                details += f'\n**文章地址**：{url}'
+            send_card('🎉 文章发布成功', [_md_element(details)], color='green')
+            _user_sessions[user_id]['status'] = 'published'
             return
 
         # ---- 自动（直接发主题） ----
@@ -693,10 +952,7 @@ def _handle_message(chat_id, user_id, text, message_id):
                     'topic': topic,
                     'status': 'created',
                 }
-                gen_result = _call_chat_api(
-                    'POST', f'/api/chat/session/{created["session_id"]}/generate', user_id
-                )
-                task_id = gen_result.get('task_id')
+                task_id = _start_full_workflow_generation(topic, app=app)
                 _user_sessions[user_id]['status'] = 'generating'
                 _user_sessions[user_id]['task_id'] = task_id
 
@@ -710,7 +966,7 @@ def _handle_message(chat_id, user_id, text, message_id):
                 ], color='blue',
                    tpl='task_started', tpl_vars={'topic': topic, 'task_id': task_id})
 
-                _start_progress_watcher(task_id, chat_id, user_id, topic)
+                _start_progress_watcher(task_id, chat_id, user_id, topic, created["session_id"])
             else:
                 reply_card(f'📌 当前会话', [
                     _md_element(
@@ -724,6 +980,9 @@ def _handle_message(chat_id, user_id, text, message_id):
 
     except Exception as e:
         logger.exception('处理飞书消息失败: chat_id=%s', chat_id)
+        active = _user_sessions.get(user_id)
+        if active and active.get('status') in ('revising', 'publishing'):
+            active['status'] = 'awaiting_review'
         reply_card('❌ 操作失败', [
             _md_element(f'**错误**：{str(e)[:300]}'),
             _hr_element(),
@@ -733,6 +992,11 @@ def _handle_message(chat_id, user_id, text, message_id):
 
 
 # ========== Webhook 路由 ==========
+
+def _handle_message_serialized(chat_id, user_id, text, message_id, app=None):
+    """同一用户的修改、确认和发布严格串行，防止重复发布。"""
+    with _user_locks[user_id]:
+        _handle_message(chat_id, user_id, text, message_id, app=app)
 
 @feishu_bp.route('/webhook', methods=['POST'])
 def feishu_webhook():
@@ -782,6 +1046,10 @@ def feishu_webhook():
         if not text:
             return jsonify({'code': 0})
 
+        if not _claim_message(message_id):
+            logger.info('忽略重复飞书消息: %s', message_id)
+            return jsonify({'code': 0})
+
         # 去掉 @机器人 的部分
         text = re.sub(r'@_user_\d+\s*', '', text).strip()
         if not text:
@@ -790,9 +1058,10 @@ def feishu_webhook():
         logger.info('飞书消息: chat_id=%s, user=%s, text=%s', chat_id, user_id, text[:100])
 
         # 异步处理（避免飞书 webhook 超时）
+        app = current_app._get_current_object()
         threading.Thread(
-            target=_handle_message,
-            args=(chat_id, user_id, text, message_id),
+            target=_handle_message_serialized,
+            args=(chat_id, user_id, text, message_id, app),
             daemon=True,
         ).start()
 

@@ -6,6 +6,7 @@ from playwright.async_api import async_playwright
 from typing import Optional
 from .workflow_engine import WorkflowEngine, PublishContext
 import logging
+import os
 import re
 
 logger = logging.getLogger(__name__)
@@ -124,10 +125,14 @@ class Publisher:
         
         async with async_playwright() as p:
             try:
-                browser = await p.chromium.launch(
-                    headless=headless,
-                    args=["--no-sandbox", "--disable-setuid-sandbox"]
-                )
+                launch_options = {
+                    "headless": headless,
+                    "args": ["--no-sandbox", "--disable-setuid-sandbox"],
+                }
+                browser_channel = os.getenv("PUBLISH_BROWSER_CHANNEL", "").strip()
+                if browser_channel:
+                    launch_options["channel"] = browser_channel
+                browser = await p.chromium.launch(**launch_options)
                 ctx = await browser.new_context(
                     viewport={"width": 1920, "height": 1080}
                 )
