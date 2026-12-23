@@ -177,8 +177,7 @@ def main(argv=None) -> int:
 
     outbox_stop = _start_outbox_dispatcher()
     cron_runner = CronLeaderRunner(runtime.worker_id, runtime.db.db_path)
-    if runtime.db.is_mysql is False:
-        cron_runner.start()
+    cron_runner.start()
 
     stop_event = threading.Event()
 

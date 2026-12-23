@@ -7,6 +7,48 @@ from config import get_config
 
 logger = logging.getLogger(__name__)
 
+def build_health_payload() -> tuple:
+    """返回 (payload, http_status)。database 始终探活；redis 仅在 Redis 相关后端启用时探活。"""
+    from services.db.connection import ping as db_ping
+    from services.redis_client import ping as redis_ping
+
+    db_ok = db_ping()
+    db_backend = os.environ.get('DB_BACKEND', 'sqlite').lower() or 'sqlite'
+    components = {
+        'database': {'backend': db_backend, 'ok': db_ok},
+    }
+    configured = os.environ.get('QUEUE_BACKEND', 'local').lower() == 'redis' or \
+        os.environ.get('RATE_LIMIT_BACKEND', 'local').lower() == 'redis'
+
+    redis_ok = True
+    if configured:
+        redis_ok = redis_ping()
+        components['redis'] = {'ok': redis_ok}
+        components['mysql'] = {'ok': db_ok}
+    else:
+        components['redis'] = {'ok': True, 'skipped': True}
+        components['mysql'] = {'ok': db_ok}
+
+    healthy = db_ok and redis_ok
+    strict = os.environ.get('HEALTH_STRICT', 'false').lower() == 'true'
+    payload = {
+        'status': 'ok' if healthy else 'degraded',
+        'service': 'banana-blog',
+        'components': components,
+        'mysql': components['mysql'],
+        'redis': components['redis'],
+    }
+    status_code = 200 if (healthy or not strict) else 503
+    return payload, status_code
+
+
+def build_health_response():
+    from flask import jsonify
+
+    payload, status_code = build_health_payload()
+    return jsonify(payload), status_code
+
+
 def create_app(config_class=None):
     """创建 Flask 应用"""
     app = Flask(__name__, 
@@ -38,10 +80,10 @@ def create_app(config_class=None):
     # 注册 Blueprints
     register_blueprints(app)
 
-    # 健康检查
+    # 健康检查（§2.5：数据库 / Redis 探活；HEALTH_STRICT=true 时任一不可用返回 503）
     @app.route('/health')
     def health_check():
-        return {'status': 'ok', 'service': 'banana-blog'}
+        return build_health_response()
 
     logger.info("Vibe Blog 后端应用已启动")
     return app
@@ -119,7 +161,7 @@ def init_services(app):
 
     # 8. TaskQueue + CronScheduler (Optional)
     try:
-        import asyncio
+        from utils.async_runtime import run_coroutine_sync
         from services.task_queue import TaskQueueManager
         from services.task_queue.cron_scheduler import CronScheduler
         from routes.queue_routes import init_queue_routes
@@ -128,13 +170,13 @@ def init_services(app):
         backend_dir = os.path.dirname(os.path.dirname(__file__))
         db_path = os.path.join(backend_dir, 'data', 'task_queue.db')
         queue_manager = TaskQueueManager(db_path=db_path, max_concurrent=2)
-        asyncio.run(queue_manager.init())
+        run_coroutine_sync(queue_manager.init(), timeout=30)
 
         init_queue_routes(queue_manager)
         app.queue_manager = queue_manager
 
         cron_scheduler = CronScheduler(queue_manager, db_path=db_path)
-        asyncio.run(cron_scheduler.start())
+        run_coroutine_sync(cron_scheduler.start(), timeout=30)
         init_scheduler_routes(cron_scheduler)
 
         logger.info("任务排队系统已初始化 (TaskQueueManager + CronScheduler)")

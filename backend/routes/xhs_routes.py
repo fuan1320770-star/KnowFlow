@@ -6,7 +6,6 @@ import os
 import json
 import time
 import uuid
-import asyncio
 import logging
 from queue import Empty
 
@@ -198,19 +197,15 @@ def xhs_explanation_video():
             oss_service=get_oss_service()
         )
 
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            video_url = loop.run_until_complete(xhs_service.generate_explanation_video(
-                images=images,
-                scripts=scripts,
-                style=style,
-                target_duration=target_duration,
-                bgm_url=bgm_url,
-                video_model=video_model
-            ))
-        finally:
-            loop.close()
+        from utils.async_runtime import run_coroutine_sync
+        video_url = run_coroutine_sync(xhs_service.generate_explanation_video(
+            images=images,
+            scripts=scripts,
+            style=style,
+            target_duration=target_duration,
+            bgm_url=bgm_url,
+            video_model=video_model
+        ))
 
         if video_url:
             return jsonify({
@@ -252,16 +247,12 @@ def xhs_outline():
             oss_service=None
         )
 
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            outline, pages, article = loop.run_until_complete(xhs_service._generate_outline(
-                topic=topic,
-                count=count,
-                content=content
-            ))
-        finally:
-            loop.close()
+        from utils.async_runtime import run_coroutine_sync
+        outline, pages, article = run_coroutine_sync(xhs_service._generate_outline(
+            topic=topic,
+            count=count,
+            content=content
+        ))
 
         return jsonify({
             'success': True,
@@ -329,10 +320,9 @@ def xhs_publish():
 
         publisher = Publisher()
 
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
+        from utils.async_runtime import run_coroutine_sync
         try:
-            result = loop.run_until_complete(publisher.publish(
+            result = run_coroutine_sync(publisher.publish(
                 platform_id='xiaohongshu',
                 cookies=cookies,
                 title=title,
@@ -342,11 +332,10 @@ def xhs_publish():
                 headless=False
             ))
         finally:
-            loop.close()
             import shutil
             try:
                 shutil.rmtree(temp_dir)
-            except:
+            except Exception:
                 pass
 
         if result.get('success'):

@@ -116,7 +116,6 @@ def _record_task_to_queue(task_id: str, topic: str, article_type: str,
         queue_manager = getattr(app, 'queue_manager', None)
         if not queue_manager:
             return
-        import asyncio
         from services.task_queue.models import (
             BlogTask, BlogGenerationConfig, QueueStatus,
         )
@@ -132,7 +131,8 @@ def _record_task_to_queue(task_id: str, topic: str, article_type: str,
             status=QueueStatus.RUNNING,
         )
         task.started_at = task.created_at
-        asyncio.run(queue_manager.db.save_task(task))
+        from utils.async_runtime import run_coroutine_sync
+        run_coroutine_sync(queue_manager.db.save_task(task))
     except Exception as e:
         logger.debug(f"记录任务到排队系统失败 (非关键): {e}")
 

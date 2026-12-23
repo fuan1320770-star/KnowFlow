@@ -549,10 +549,29 @@ return allowed
 
     def try_acquire(self) -> bool:
         now_ms = int(time.time() * 1000)
-        try:
-            result = self.client.eval(
-                self._LUA, 1, self.key, self.rate, self.burst, now_ms, self.ttl_ms
-            )
-            return bool(int(result))
-        except Exception:
-            raise
+        result = self.client.eval(
+            self._LUA, 1, self.key, self.rate, self.burst, now_ms, self.ttl_ms
+        )
+        return bool(int(result))
+
+    def acquire(self, max_wait_seconds: float = 30.0, sleep_seconds: float = 0.05) -> bool:
+        """阻塞直到拿到令牌；超过 max_wait_seconds 返回 False。Redis 故障直接抛出。"""
+        deadline = time.monotonic() + max(max_wait_seconds, 0)
+        while True:
+            if self.try_acquire():
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(sleep_seconds)
+
+    async def acquire_async(self, max_wait_seconds: float = 30.0, sleep_seconds: float = 0.05) -> bool:
+        """异步阻塞版本（在调用方事件循环里轮询，Redis 调用走线程避免阻塞循环）。"""
+        import asyncio
+
+        deadline = time.monotonic() + max(max_wait_seconds, 0)
+        while True:
+            if await asyncio.to_thread(self.try_acquire):
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            await asyncio.sleep(sleep_seconds)

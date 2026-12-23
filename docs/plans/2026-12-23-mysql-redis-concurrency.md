@@ -1,6 +1,6 @@
 # vibe-blog 高并发改造方案：MySQL + Redis + 独立 Worker
 
-> 状态：已确认，实施中（阶段 A、B 已完成）
+> 状态：已确认，实施中（阶段 A、B、C 已完成）
 > 日期：2026-12-23
 > 目标：在不改变前端接口契约、不重写 Agent/工作流的前提下，把「单进程 + 内存队列 + SQLite」的架构升级为「多进程 API + Redis 任务队列 + MySQL 持久化 + 独立 Worker」，并保留 SQLite/内存模式作为本地开发与测试的默认回退。
 
@@ -80,8 +80,18 @@ flowchart LR
 - **工具层（§2.6）**：`services/blog_generator/tools/invoke.py`（`ToolValidationError`、`normalize_query`、`normalize_max_results`、`validate_crawl_url`（SSRF：仅 http/https、内网/回环/元数据/保留端口拒绝、可选 DNS 解析）、`validate_tool_args`（JSON Schema + 业务校验 + `auto_fix`/`clamp`）、`ToolCallStore`（`tool_calls` 唯一键幂等读写、`record_rejected`）、`run_tool_with_retry`（校验失败不外呼记 rejected；命中缓存返回 `cached=True`；指数退避重试；失败记 failed）、`tool_policy_for/policy_allows_call`）；`tool_config.yaml` 增 `tool_policies`/`tool_overrides`；`ToolRegistry.get_policy/execute`；`ResearcherAgent._search_queries_parallel`（子查询并行 + 校验 + 幂等 + 重试 + SSE 事件，`TOOL_CALL_LAYER_ENABLED` 默认 true，`RESEARCHER_TOOL_MAX_WORKERS=4`）；`GET /api/tasks/<id>/tool-calls` 审计查询接口（`result_ref` 只返回长度）。
 - **通知 Outbox（§2.9）**：`services/notifications/outbox.py`（`NotificationOutbox` enqueue 幂等/dedupe、`claim_batch`（SQLite 条件 UPDATE / MySQL `SKIP LOCKED`）、mark_sent/mark_retry(指数退避 30s→1h)/mark_dead、replay、stats、list_items；`OutboxDispatcher` 线程 + 单次 `process_once`；`feishu_sender` 支持 `webhook`/`feishu_text`/`feishu_card`/`task_terminal`（终态通知发给该任务的飞书订阅 chat））；`queue_bridge.update_queue_status` 在 Worker 模式写终态同时写 `task_terminal` Outbox；飞书 `_start_progress_watcher/_poll_task_progress` 改为一律写 Outbox（不再起进程内轮询线程）；`routes/notification_routes.py`（列表/统计/retry/dispatch）；Worker 启动 Outbox 分发器线程；飞书 `_user_sessions` 在 Redis 可用时落 `vb:feishu:user:<open_id>` hash（TTL 7 天），不可用时退化为进程内 dict。
 - **常驻事件循环先行**：`utils/async_runtime.py`（`run_coroutine_sync` 等；`queue_bridge._run` 已切换，服务端其余 `asyncio.run()` 在阶段 C 清理）。
+
 - **测试**：`tests/test_queue_redis.py`（20 项，fakeredis：优先级/独占认领/取消/AUTOCLAIM/心跳/事件流 TTL 与回放/选主锁）；`tests/test_worker_runtime.py`（11 项：认领执行终态/失败重试耗尽/排队取消/重复消息跳过/抢跑不 ACK/续租/优雅停机/resume payload 交接/kind 分发）；`tests/test_tool_validation.py`（54 项表驱动：搜索与爬虫非法参数、归一化、clamp/auto_fix、rejected 不外呼、幂等缓存命中、重试成功/失败、策略 required/optional/never 与 YAML 解析）；`tests/test_outbox.py`（19 项：入队幂等/租约与过期接管/退避/dead/replay/分发器成功失败异常/崩溃后仅投递一次/线程）；`tests/test_sse_relay.py`（7 项：SSE 转发/Last-Event-ID 与 ?last_id 续传/终态结束/503）。
 - **已知边界**：真实 Redis/MySQL 进程的端到端验证留给阶段 D 的 compose 冒烟（本机无 MySQL 实例；fakeredis 不支持 Lua `EVAL`，`RedisTokenBucket` 与 `RedisCronLock.renew` 需真实 Redis 验证，`try_acquire/release` 已覆盖）。`TaskQueueManager.start_worker`（本地内存 Worker）保留用于测试与单进程部署。
+
+#### 阶段 C 实现落点（已完成）
+
+- **常驻事件循环** `backend/utils/async_runtime.py`（`run_coroutine_sync` / `submit_coroutine` / `shutdown_runtime`）：Flask 视图里的 `asyncio.run()` 与 `new_event_loop()+run_until_complete()` 全部改为复用进程内共享 loop（`routes/queue_routes.py::_run_async`、`routes/scheduler_routes.py::_run_async`、`routes/blog_routes.py::_record_task_to_queue`、`routes/publish_routes.py` 7 处、`routes/xhs_routes.py` 3 处、`api/__init__.py` 的 `queue_manager.init()` / `cron_scheduler.start()`）。Worker 线程里的 `asyncio.run()`（`worker_runtime._db_sync_get`、`_execute_xhs`、`xhs_service`）不在事件循环线程内，保持不变。
+- **分布式限流** `utils/rate_limiter.py`：新增 `RATE_LIMIT_BACKEND`（默认 `local`，行为不变）、`RateLimiterBackendError`；`wait_sync/wait_async` 在 `redis` 模式下使用 `RedisTokenBucket`（`vb:rl:<domain>`，rate = 1/min_interval，burst=1；`queue_redis.RedisTokenBucket` 新增 `acquire/acquire_async` 轮询与 `max_wait_seconds`）。Redis 故障或等待超时抛 `RateLimiterBackendError`（快速失败，不静默降级）。
+- **gunicorn**：`backend/Dockerfile` 的 CMD 改为 shell 形式，读取 `API_WORKERS`（默认 4）与 `API_THREADS`（默认 8，`gthread`）；线程换算：`threads >= 并发 SSE 数 + 普通 API 请求数`（100 路 SSE → ≥112）。新增 `docker/entrypoint-worker.sh`（`WORKER_CONCURRENCY`）。
+- **健康检查**：`/health` 改为 `build_health_payload()`：返回 `components.database`（`SELECT 1` 探活）与 `mysql` / `redis`；`QUEUE_BACKEND=redis` 或 `RATE_LIMIT_BACKEND=redis` 时才会 `PING` Redis，否则标记 `skipped`；`HEALTH_STRICT=true` 时任一不可用返回 503，默认只降级 `status=degraded`。
+- **Worker 修正**：`CronLeaderRunner` 不再限定 SQLite（原条件 `is_mysql is False` 会跳过 MySQL 部署的 Cron 选主），改由 `WORKER_CRON_ENABLED` 控制。
+- **测试**：`tests/test_api_concurrency.py`（22 项：常驻 loop 复用/并发/超时/异常/循环内报错/重启、限流器 redis 模式接线与快速失败、`RedisTokenBucket` 的 EVAL 参数与重试超时、`/health` 各分支）。
 
 > 为什么不用 SQLAlchemy/Alembic 全量迁移：现有代码 1300+ 行裸 SQL、39 处 `get_db_service()` 调用点，全量 ORM 化的回归风险远大于收益。适配层方案可逐表灰度（先 task_queue，后业务表）。
 

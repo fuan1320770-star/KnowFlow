@@ -33,8 +33,8 @@ def init_scheduler_routes(scheduler):
 
 
 def _run_async(coro):
-    import asyncio
-    return asyncio.run(coro)
+    from utils.async_runtime import run_coroutine_sync
+    return run_coroutine_sync(coro)
 
 
 @scheduler_bp.route('/tasks', methods=['POST'])

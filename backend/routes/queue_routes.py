@@ -8,7 +8,6 @@
 - DELETE /api/queue/tasks/<id>  取消任务
 - GET  /api/queue/history  获取执行历史
 """
-import asyncio
 import logging
 
 from flask import Blueprint, jsonify, request
@@ -27,8 +26,9 @@ def init_queue_routes(queue_manager):
 
 
 def _run_async(coro):
-    """在同步 Flask 上下文中运行异步协程"""
-    return asyncio.run(coro)
+    """在同步 Flask 上下文中运行异步协程（复用进程内常驻事件循环）"""
+    from utils.async_runtime import run_coroutine_sync
+    return run_coroutine_sync(coro)
 
 
 @queue_bp.route('/tasks', methods=['POST'])
