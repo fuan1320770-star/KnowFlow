@@ -109,10 +109,19 @@ def _now() -> str:
 
 
 def default_workflow_db_path():
-    """SQLite 模式下工作流表与 task_queue 同库（backend/data/task_queue.db）；MySQL 模式返回 None（统一主库）。"""
+    """SQLite 模式下工作流表与 task_queue 同库（backend/data/task_queue.db）；MySQL 模式返回 None（统一主库）。
+
+    显式路径传给 sqlite3.connect 时不会自动创建父目录（connection.connect 只在 db_path=None 时 mkdir），
+    全新检出 backend/data/ 不存在会导致 WorkflowStore 构造失败 → 审批/取消路由 503，因此这里先确保目录存在。
+    """
     if is_mysql_backend():
         return None
-    return str(Path(__file__).resolve().parents[2] / "data" / "task_queue.db")
+    target = Path(__file__).resolve().parents[2] / "data" / "task_queue.db"
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        logger.debug("创建 workflow 数据目录失败: %s", target.parent, exc_info=True)
+    return str(target)
 
 
 def ensure_workflow_schema(conn=None, db_path=None) -> None:

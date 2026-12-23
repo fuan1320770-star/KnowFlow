@@ -492,10 +492,13 @@ def connect(db_path: Optional[str] = None) -> DbConnection:
         return connect_mysql(cfg)
     if db_path is None:
         db_path = default_sqlite_path()
+    # 显式路径同样确保父目录存在（干净检出 backend/data/ 不存在时 sqlite3 报 unable to open database file）
+    if db_path and db_path != ":memory:" and not str(db_path).startswith("file:"):
         try:
             Path(db_path).parent.mkdir(parents=True, exist_ok=True)
         except OSError:
-            db_path = ":memory:"
+            if db_path == default_sqlite_path():
+                db_path = ":memory:"
     return SqliteConnection(db_path)
 
 
