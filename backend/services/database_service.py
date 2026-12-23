@@ -1,9 +1,7 @@
 """
 数据库服务 - 管理文档元数据和知识块
-使用 SQLite 存储
+存储后端由环境变量 DB_BACKEND 决定：sqlite（默认）/ mysql
 """
-import sqlite3
-import uuid
 import os
 import json
 from contextlib import contextmanager
@@ -12,16 +10,30 @@ from typing import Optional, List, Dict, Any
 from datetime import datetime
 import logging
 
+from services.db.connection import (
+    SqliteConnection,
+    connect_mysql,
+    is_mysql_backend,
+    resolve_db_config,
+)
+from services.db.dialect import ensure_column, ensure_index, get_dialect
+from services.db.schema import (
+    ARCHIVE_COLUMNS,
+    OWNERSHIP_COLUMNS,
+    apply_infra_schema,
+    ensure_columns,
+)
+
 logger = logging.getLogger(__name__)
 
 
 class DatabaseService:
-    """SQLite 数据库服务"""
-    
+    """数据库服务（SQLite / MySQL 双后端）"""
+
     def __init__(self, db_path: str = None):
         """
         初始化数据库服务
-        
+
         Args:
             db_path: 数据库文件路径，默认为 backend/data/banana_blog.db
                     在 Vercel 等只读环境中，自动使用内存数据库
@@ -30,26 +42,31 @@ class DatabaseService:
             # 默认路径: backend/data/banana_blog.db
             base_dir = Path(__file__).parent.parent
             db_path = str(base_dir / "data" / "banana_blog.db")
-        
+
         self.db_path = db_path
-        
-        # 尝试创建目录，如果失败则使用内存数据库
-        try:
-            Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        except (OSError, IOError):
-            # Vercel 环境是只读的，使用内存数据库
-            logger.warning(f"无法创建数据库目录，使用内存数据库")
-            self.db_path = ":memory:"
-        
+        self._mysql = is_mysql_backend()
+        self._dialect = get_dialect(resolve_db_config().backend)
+
+        if not self._mysql:
+            # 尝试创建目录，如果失败则使用内存数据库
+            try:
+                Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+            except (OSError, IOError):
+                # Vercel 环境是只读的，使用内存数据库
+                logger.warning(f"无法创建数据库目录，使用内存数据库")
+                self.db_path = ":memory:"
+
         # 初始化表
         self._init_tables()
-        logger.info(f"数据库服务已初始化: {self.db_path}")
-    
+        logger.info(f"数据库服务已初始化: {self.db_path if not self._mysql else 'mysql'}")
+
     @contextmanager
     def get_connection(self):
         """获取数据库连接的上下文管理器"""
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row  # 返回字典形式的结果
+        if self._mysql:
+            conn = connect_mysql()
+        else:
+            conn = SqliteConnection(self.db_path)
         try:
             yield conn
             conn.commit()
@@ -58,11 +75,15 @@ class DatabaseService:
             raise e
         finally:
             conn.close()
-    
+
+    def _table_columns(self, conn, table: str) -> List[str]:
+        return self._dialect.table_columns(conn, table)
+
     def _init_tables(self):
         """初始化数据库表"""
+        from services.db.dialect import apply_ddl
         with self.get_connection() as conn:
-            conn.executescript('''
+            apply_ddl(conn, '''
                 -- 文档表：存储上传的文档元数据
                 CREATE TABLE IF NOT EXISTS documents (
                     id TEXT PRIMARY KEY,
@@ -186,18 +207,22 @@ class DatabaseService:
                 CREATE INDEX IF NOT EXISTS idx_books_theme ON books(theme);
                 CREATE INDEX IF NOT EXISTS idx_book_chapters_book_id ON book_chapters(book_id);
                 CREATE INDEX IF NOT EXISTS idx_book_chapters_blog_id ON book_chapters(blog_id);
-            ''')
+            ''', self._dialect)
         logger.info("数据库表初始化完成")
-        
+
         # 执行数据库迁移
         self._migrate_tables()
+        # 基础设施表（工具调用/通知/记忆/归档）+ 业务表归属/归档列
+        with self.get_connection() as conn:
+            apply_infra_schema(conn, self._dialect)
+            ensure_columns(conn, self._dialect, OWNERSHIP_COLUMNS)
+            ensure_columns(conn, self._dialect, ARCHIVE_COLUMNS)
     
     def _migrate_tables(self):
         """数据库迁移：检查并添加新字段"""
         with self.get_connection() as conn:
             # 迁移 history_records 表
-            cursor = conn.execute("PRAGMA table_info(history_records)")
-            columns = [row[1] for row in cursor.fetchall()]
+            columns = self._table_columns(conn, "history_records")
             
             new_columns = {
                 'target_sections_count': 'INTEGER',
@@ -215,8 +240,7 @@ class DatabaseService:
                     conn.execute(f"ALTER TABLE history_records ADD COLUMN {col_name} {col_type}")
             
             # 迁移 books 表 - 添加首页相关字段
-            cursor = conn.execute("PRAGMA table_info(books)")
-            book_columns = [row[1] for row in cursor.fetchall()]
+            book_columns = self._table_columns(conn, "books")
             
             book_new_columns = {
                 'homepage_content': 'TEXT',   # 首页完整内容（JSON 格式）
@@ -265,8 +289,7 @@ class DatabaseService:
             conn.execute('CREATE INDEX IF NOT EXISTS idx_history_source_id ON history_records(source_id)')
 
             # ========== 知识分块 embedding 字段迁移 ==========
-            cursor = conn.execute("PRAGMA table_info(knowledge_chunks)")
-            chunk_columns = [row[1] for row in cursor.fetchall()]
+            chunk_columns = self._table_columns(conn, "knowledge_chunks")
             chunk_new_columns = {
                 'parent_id': 'TEXT',
                 'heading_path': 'TEXT',
@@ -281,8 +304,7 @@ class DatabaseService:
                     logger.info(f"迁移数据库：添加 knowledge_chunks.{col_name} 列")
                     conn.execute(f"ALTER TABLE knowledge_chunks ADD COLUMN {col_name} {col_type}")
 
-            cursor = conn.execute("PRAGMA table_info(document_images)")
-            image_columns = [row[1] for row in cursor.fetchall()]
+            image_columns = self._table_columns(conn, "document_images")
             image_new_columns = {
                 'ocr_text': 'TEXT',
                 'image_embedding': 'TEXT',
@@ -295,8 +317,7 @@ class DatabaseService:
                     conn.execute(f"ALTER TABLE document_images ADD COLUMN {col_name} {col_type}")
 
             # ========== 文档级 embedding 迁移 ==========
-            cursor = conn.execute("PRAGMA table_info(documents)")
-            document_columns = [row[1] for row in cursor.fetchall()]
+            document_columns = self._table_columns(conn, "documents")
             document_new_columns = {
                 'embedding': 'TEXT',
                 'embedding_model': 'TEXT',
@@ -426,7 +447,7 @@ class DatabaseService:
         placeholders = ','.join(['?' for _ in doc_ids])
         with self.get_connection() as conn:
             cursor = conn.execute(
-                f'SELECT * FROM documents WHERE id IN ({placeholders}) AND status = "ready"',
+                f"SELECT * FROM documents WHERE id IN ({placeholders}) AND status = 'ready'",
                 doc_ids
             )
             return [dict(row) for row in cursor.fetchall()]

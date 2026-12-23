@@ -7,7 +7,13 @@ import uuid
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
 from typing import Optional, List
-import sqlite3
+
+from services.db.connection import (
+    MysqlConnection,
+    SqliteConnection,
+    connect_mysql,
+    is_mysql_backend,
+)
 
 
 @dataclass
@@ -42,9 +48,11 @@ _ALL_FIELDS = {
 
 
 class WritingSessionManager:
-    def __init__(self, db_path: str = ":memory:"):
-        self._conn = sqlite3.connect(db_path, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
+    def __init__(self, db_path: str = ":memory:", force_sqlite: bool = False):
+        if force_sqlite or not is_mysql_backend():
+            self._conn = SqliteConnection(db_path)
+        else:
+            self._conn = connect_mysql()
         self._create_table()
 
     def _create_table(self):
@@ -72,13 +80,12 @@ class WritingSessionManager:
         self._migrate()
 
     def _migrate(self):
-        cursor = self._conn.execute("PRAGMA table_info(writing_sessions)")
-        columns = {row[1] for row in cursor.fetchall()}
+        columns = set(self._conn.dialect.table_columns(self._conn, "writing_sessions"))
         if "user_id" not in columns:
             self._conn.execute("ALTER TABLE writing_sessions ADD COLUMN user_id TEXT DEFAULT ''")
             self._conn.commit()
 
-    def _row_to_session(self, row: sqlite3.Row) -> WritingSession:
+    def _row_to_session(self, row) -> WritingSession:
         d = dict(row)
         for f in _JSON_FIELDS:
             if d.get(f) is not None:

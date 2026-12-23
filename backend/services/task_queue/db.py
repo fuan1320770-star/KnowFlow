@@ -1,19 +1,27 @@
 """
-task_queue 数据库层 — aiosqlite 异步 CRUD
+task_queue 数据库层 — 异步 CRUD（SQLite / MySQL 双后端）
 
 功能：
 - 任务 CRUD (save/get/count/list)
 - 执行历史记录
 - 定时任务配置 CRUD
+
+同步的驱动调用（sqlite3 / pymysql）统一放进线程池执行，保持对外 async 接口不变。
 """
+import asyncio
 import json
 import logging
-import os
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Any, Callable, Optional
 
-import aiosqlite
+from services.db.connection import (
+    SqliteConnection,
+    connect_mysql,
+    is_mysql_backend,
+    resolve_db_config,
+)
+from services.db.dialect import apply_ddl, get_dialect
 
 from .models import (
     BlogTask, BlogGenerationConfig, ExecutionRecord,
@@ -25,23 +33,52 @@ logger = logging.getLogger(__name__)
 
 
 class TaskDB:
-    def __init__(self, db_path: str = "data/task_queue.db"):
+    def __init__(self, db_path: str = "data/task_queue.db", force_sqlite: bool = False):
         self.db_path = db_path
-        os.makedirs(os.path.dirname(db_path) or ".", exist_ok=True)
+        self._force_sqlite = force_sqlite
+        self._dialect = get_dialect("sqlite" if force_sqlite or not is_mysql_backend() else resolve_db_config().backend)
+        if not (is_mysql_backend() and not force_sqlite):
+            Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+
+    @property
+    def is_mysql(self) -> bool:
+        return is_mysql_backend() and not self._force_sqlite
+
+    def _connect(self):
+        if self.is_mysql:
+            return connect_mysql()
+        return SqliteConnection(self.db_path)
+
+    def _run(self, fn: Callable, *args):
+        """在线程池里跑同步数据库操作（调用方需在事件循环内 await）。"""
+        return asyncio.get_event_loop().run_in_executor(None, fn, *args)
+
+    def _sync(self, fn: Callable, *args):
+        conn = self._connect()
+        try:
+            result = fn(conn, *args)
+            conn.commit()
+            return result
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     async def init(self):
         """初始化数据库表"""
         schema_path = Path(__file__).parent / "schema.sql"
-        async with aiosqlite.connect(self.db_path) as db:
-            with open(schema_path, encoding="utf-8") as f:
-                await db.executescript(f.read())
-            await db.commit()
+        script = open(schema_path, encoding="utf-8").read()
+
+        def _init(conn):
+            apply_ddl(conn, script, self._dialect)
+
+        await self._run(self._sync, _init)
 
     # ── 任务 CRUD ──
 
     async def save_task(self, task: BlogTask):
-        async with aiosqlite.connect(self.db_path) as db:
-            await db.execute("""
+        await self._run(self._sync, lambda conn: conn.execute("""
                 INSERT OR REPLACE INTO task_queue
                 (id, name, description, trigger_config, generation_config,
                  publish_config, status, priority, queue_position,
@@ -62,56 +99,50 @@ class TaskDB:
                 task.started_at.isoformat() if task.started_at else None,
                 task.completed_at.isoformat() if task.completed_at else None,
                 json.dumps(task.tags), task.user_id,
-            ))
-            await db.commit()
+            )))
 
     async def get_task(self, task_id: str) -> Optional[BlogTask]:
-        async with aiosqlite.connect(self.db_path) as db:
-            db.row_factory = aiosqlite.Row
-            async with db.execute(
+        def _get(conn):
+            row = conn.execute(
                 "SELECT * FROM task_queue WHERE id = ?", (task_id,)
-            ) as cursor:
-                row = await cursor.fetchone()
-                if row:
-                    return self._row_to_task(dict(row))
-        return None
+            ).fetchone()
+            return self._row_to_task(dict(row)) if row else None
+        return await self._run(self._sync, _get)
 
     async def get_tasks_by_status(
         self, status: QueueStatus, limit: int = 50
     ) -> list[BlogTask]:
-        async with aiosqlite.connect(self.db_path) as db:
-            db.row_factory = aiosqlite.Row
-            async with db.execute(
+        def _get(conn):
+            cursor = conn.execute(
                 "SELECT * FROM task_queue WHERE status = ? "
                 "ORDER BY priority DESC, created_at ASC LIMIT ?",
                 (status.value, limit),
-            ) as cursor:
-                rows = await cursor.fetchall()
-                return [self._row_to_task(dict(r)) for r in rows]
+            )
+            return [self._row_to_task(dict(r)) for r in cursor.fetchall()]
+        return await self._run(self._sync, _get)
 
     async def count_by_status(self, status: QueueStatus) -> int:
-        async with aiosqlite.connect(self.db_path) as db:
-            async with db.execute(
-                "SELECT COUNT(*) FROM task_queue WHERE status = ?",
+        def _get(conn):
+            row = conn.execute(
+                "SELECT COUNT(*) AS count FROM task_queue WHERE status = ?",
                 (status.value,),
-            ) as cursor:
-                row = await cursor.fetchone()
-                return row[0] if row else 0
+            ).fetchone()
+            return row[0] if row else 0
+        return await self._run(self._sync, _get)
 
     async def count_completed_today(self) -> int:
-        async with aiosqlite.connect(self.db_path) as db:
-            async with db.execute(
-                "SELECT COUNT(*) FROM task_queue "
-                "WHERE status = 'completed' AND date(completed_at) = date('now')",
-            ) as cursor:
-                row = await cursor.fetchone()
-                return row[0] if row else 0
+        def _get(conn):
+            row = conn.execute(
+                "SELECT COUNT(*) AS count FROM task_queue "
+                f"WHERE status = 'completed' AND {self._dialect.today_condition('completed_at')}",
+            ).fetchone()
+            return row[0] if row else 0
+        return await self._run(self._sync, _get)
 
     # ── 执行历史 ──
 
     async def save_execution_record(self, record: ExecutionRecord):
-        async with aiosqlite.connect(self.db_path) as db:
-            await db.execute("""
+        await self._run(self._sync, lambda conn: conn.execute("""
                 INSERT INTO execution_history
                 (id, task_id, task_name, status, started_at, completed_at,
                  duration_ms, triggered_by, output_url, output_summary,
@@ -124,29 +155,26 @@ class TaskDB:
                 record.duration_ms, record.triggered_by,
                 record.output_url, record.output_summary, record.error,
                 1 if record.published else 0, record.publish_url,
-            ))
-            await db.commit()
+            )))
 
     async def get_execution_history(
         self, task_id: Optional[str] = None, limit: int = 50
     ) -> list[ExecutionRecord]:
-        async with aiosqlite.connect(self.db_path) as db:
-            db.row_factory = aiosqlite.Row
+        def _get(conn):
             if task_id:
                 sql = "SELECT * FROM execution_history WHERE task_id = ? ORDER BY started_at DESC LIMIT ?"
                 params = (task_id, limit)
             else:
                 sql = "SELECT * FROM execution_history ORDER BY started_at DESC LIMIT ?"
                 params = (limit,)
-            async with db.execute(sql, params) as cursor:
-                rows = await cursor.fetchall()
-                return [self._row_to_record(dict(r)) for r in rows]
+            rows = conn.execute(sql, params).fetchall()
+            return [self._row_to_record(dict(r)) for r in rows]
+        return await self._run(self._sync, _get)
 
     # ── 定时任务 CRUD ──
 
     async def save_scheduled_task(self, config: dict):
-        async with aiosqlite.connect(self.db_path) as db:
-            await db.execute("""
+        await self._run(self._sync, lambda conn: conn.execute("""
                 INSERT OR REPLACE INTO scheduled_tasks
                 (id, name, description, enabled, trigger_type,
                  cron_expression, scheduled_at, timezone, human_readable,
@@ -165,30 +193,25 @@ class TaskDB:
                 json.dumps(config.get('publish', {})),
                 json.dumps(config.get('tags', [])),
                 datetime.now().isoformat(), datetime.now().isoformat(),
-            ))
-            await db.commit()
+            )))
 
     async def get_scheduled_tasks(self) -> list[dict]:
-        async with aiosqlite.connect(self.db_path) as db:
-            db.row_factory = aiosqlite.Row
-            async with db.execute(
+        def _get(conn):
+            rows = conn.execute(
                 "SELECT * FROM scheduled_tasks ORDER BY created_at DESC"
-            ) as cursor:
-                rows = await cursor.fetchall()
-                return [dict(r) for r in rows]
+            ).fetchall()
+            return [dict(r) for r in rows]
+        return await self._run(self._sync, _get)
 
     async def delete_scheduled_task(self, task_id: str):
-        async with aiosqlite.connect(self.db_path) as db:
-            await db.execute(
-                "DELETE FROM scheduled_tasks WHERE id = ?", (task_id,)
-            )
-            await db.commit()
+        await self._run(self._sync, lambda conn: conn.execute(
+            "DELETE FROM scheduled_tasks WHERE id = ?", (task_id,)
+        ))
 
     # ── Cron Job CRUD ──
 
     async def save_cron_job(self, job: CronJob):
-        async with aiosqlite.connect(self.db_path) as db:
-            await db.execute("""
+        await self._run(self._sync, lambda conn: conn.execute("""
                 INSERT OR REPLACE INTO cron_jobs
                 (id, name, description, enabled, delete_after_run,
                  schedule_kind, schedule_at, schedule_every_seconds,
@@ -224,40 +247,35 @@ class TaskDB:
                 job.updated_at.isoformat(),
                 json.dumps(job.tags),
                 job.user_id,
-            ))
-            await db.commit()
+            )))
 
     async def get_cron_job(self, job_id: str) -> Optional[CronJob]:
-        async with aiosqlite.connect(self.db_path) as db:
-            db.row_factory = aiosqlite.Row
-            async with db.execute(
+        def _get(conn):
+            row = conn.execute(
                 "SELECT * FROM cron_jobs WHERE id = ?", (job_id,)
-            ) as cursor:
-                row = await cursor.fetchone()
-                if row:
-                    return self._row_to_cron_job(dict(row))
-        return None
+            ).fetchone()
+            return self._row_to_cron_job(dict(row)) if row else None
+        return await self._run(self._sync, _get)
 
     async def get_cron_jobs(self, include_disabled: bool = True) -> list[CronJob]:
-        async with aiosqlite.connect(self.db_path) as db:
-            db.row_factory = aiosqlite.Row
+        def _get(conn):
             if include_disabled:
                 sql = "SELECT * FROM cron_jobs ORDER BY created_at DESC"
                 params = ()
             else:
                 sql = "SELECT * FROM cron_jobs WHERE enabled = 1 ORDER BY created_at DESC"
                 params = ()
-            async with db.execute(sql, params) as cursor:
-                rows = await cursor.fetchall()
-                return [self._row_to_cron_job(dict(r)) for r in rows]
+            rows = conn.execute(sql, params).fetchall()
+            return [self._row_to_cron_job(dict(r)) for r in rows]
+        return await self._run(self._sync, _get)
 
     async def delete_cron_job(self, job_id: str) -> bool:
-        async with aiosqlite.connect(self.db_path) as db:
-            cursor = await db.execute(
+        def _del(conn):
+            cursor = conn.execute(
                 "DELETE FROM cron_jobs WHERE id = ?", (job_id,)
             )
-            await db.commit()
             return cursor.rowcount > 0
+        return await self._run(self._sync, _del)
 
     @staticmethod
     def _row_to_cron_job(row: dict) -> CronJob:
