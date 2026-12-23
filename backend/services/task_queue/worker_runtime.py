@@ -103,6 +103,7 @@ class WorkerRuntime:
             asyncio.create_task(self._recovery_loop(stop)),
             asyncio.create_task(self._heartbeat_loop(stop)),
             asyncio.create_task(self._resume_loop(stop)),
+            asyncio.create_task(self._memory_sync_loop(stop)),
         ]
         try:
             await asyncio.gather(*workers)
@@ -316,6 +317,33 @@ class WorkerRuntime:
                 if self._stopping:
                     break
                 logger.error("[Worker %s] 恢复循环异常: %s", self.worker_id, exc)
+
+    async def _memory_sync_loop(self, stop: asyncio.Event) -> None:
+        """阶段 G：周期消费 memory_vector_outbox（事实 → Chroma 索引）；MEMORY_ENABLED=false 时空转。"""
+        if os.getenv("MEMORY_ENABLED", "false").lower() != "true":
+            return
+        interval = max(2.0, float(os.getenv("WORKER_MEMORY_SYNC_INTERVAL_SECONDS", "10")))
+        loop = asyncio.get_running_loop()
+        while not self._stopping and not stop.is_set():
+            try:
+                await asyncio.sleep(interval)
+                if self._stopping:
+                    break
+                await loop.run_in_executor(None, self._sync_memory_once)
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                if self._stopping:
+                    break
+                logger.debug("[Worker %s] 记忆向量同步异常: %s", self.worker_id, exc)
+
+    @staticmethod
+    def _sync_memory_once() -> int:
+        try:
+            from services.memory import get_memory_service
+            return get_memory_service().sync_pending(limit=50)
+        except Exception:
+            return 0
 
     # ── 心跳 / 续租 ──
 

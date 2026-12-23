@@ -491,6 +491,7 @@ def generate_blog():
             'deep_thinking': deep_thinking,
             'background_investigation': background_investigation,
             'interactive': interactive,
+            'user_id': (data.get('user_id') or '').strip() or 'default',
         }
 
         if _use_redis_queue():
@@ -562,6 +563,7 @@ def generate_blog_mini():
             'generate_cover_video': generate_cover_video,
             'video_aspect_ratio': video_aspect_ratio,
             'custom_config': None,
+            'user_id': (data.get('user_id') or '').strip() or 'default',
         }
 
         if _use_redis_queue():

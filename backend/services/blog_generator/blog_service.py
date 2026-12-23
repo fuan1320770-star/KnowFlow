@@ -252,6 +252,7 @@ class BlogService:
                 'task_log': None,
                 'sse_handler': None,
                 'sse_logger_names': [],
+                'user_id': payload.get('user_id') or 'default',
             }
         if not task_info:
             logger.warning(f"resume_generation: 任务 {task_id} 不在中断列表中")
@@ -421,7 +422,7 @@ class BlogService:
             'topic', 'article_type', 'target_audience', 'audience_adaptation',
             'target_length', 'source_material', 'document_ids', 'document_knowledge',
             'image_style', 'generate_cover_video', 'video_aspect_ratio', 'custom_config',
-            'deep_thinking', 'background_investigation', 'interactive',
+            'deep_thinking', 'background_investigation', 'interactive', 'user_id',
         }
         kwargs = {k: v for k, v in payload.items() if k in allowed}
         kwargs.setdefault('topic', '')
@@ -429,6 +430,7 @@ class BlogService:
         kwargs.setdefault('target_audience', 'intermediate')
         kwargs.setdefault('audience_adaptation', 'default')
         kwargs.setdefault('target_length', 'medium')
+        kwargs.setdefault('user_id', 'default')
         return self._run_generation(
             task_id=task_id,
             task_manager=task_manager,
@@ -454,7 +456,8 @@ class BlogService:
         background_investigation: bool = True,
         interactive: bool = False,
         task_manager=None,
-        app=None
+        app=None,
+        user_id: str = "default",
     ):
         """
         异步生成博客 (在后台线程执行)
@@ -502,7 +505,8 @@ class BlogService:
                             deep_thinking=deep_thinking,
                             background_investigation=background_investigation,
                             interactive=interactive,
-                            task_manager=task_manager
+                            task_manager=task_manager,
+                            user_id=user_id or "default",
                         )
                 else:
                     self._run_generation(
@@ -522,7 +526,8 @@ class BlogService:
                         deep_thinking=deep_thinking,
                         background_investigation=background_investigation,
                         interactive=interactive,
-                        task_manager=task_manager
+                        task_manager=task_manager,
+                        user_id=user_id or "default",
                     )
             finally:
                 # 重置上下文
@@ -551,7 +556,8 @@ class BlogService:
         deep_thinking: bool = False,
         background_investigation: bool = True,
         interactive: bool = False,
-        task_manager=None
+        task_manager=None,
+        user_id: str = "default",
     ):
         """
         执行生成流程，发送 SSE 事件
@@ -752,7 +758,8 @@ class BlogService:
                 target_sections_count=article_config['sections_count'],
                 target_images_count=article_config['images_count'],
                 target_code_blocks_count=article_config['code_blocks_count'],
-                target_word_count=article_config['target_word_count']
+                target_word_count=article_config['target_word_count'],
+                user_id=user_id or "default",
             )
             
             # 注意：不要将函数放入 state，会导致 LangGraph checkpoint 序列化失败
@@ -1164,6 +1171,7 @@ class BlogService:
                     'task_log': task_log,
                     'sse_handler': sse_handler,
                     'sse_logger_names': sse_logger_names,
+                    'user_id': user_id or 'default',
                 }
                 # Redis 队列模式：把 interrupted 状态与「哪个 Worker 持有」写入权威表
                 try:
@@ -1297,19 +1305,30 @@ class BlogService:
                 )
                 logger.info(f"历史记录已保存: {task_id}")
 
-                # 102.03: 记录用户行为到记忆存储
-                if self.generator._memory_storage:
-                    try:
-                        user_id = 'default'
+                # 102.03 / 阶段 G: 记录用户记忆（task 归属用户）
+                try:
+                    mem_user_id = user_id or 'default'
+                    if getattr(self.generator, '_memory_service', None) is not None:
+                        self._record_task_memory(task_id, mem_user_id, final_state, {
+                            'topic': topic,
+                            'article_type': article_type,
+                            'target_audience': target_audience,
+                            'target_length': target_length,
+                            'image_style': image_style,
+                            'review_score': final_state.get('review_score', 0),
+                            'outline': final_state.get('outline') or {},
+                            'article_config': article_config,
+                        })
+                    elif self.generator._memory_storage:
                         self.generator._memory_storage.add_fact(
-                            user_id,
+                            mem_user_id,
                             f"生成了关于 {topic} 的 {article_type} 文章",
                             category="behavior",
                             confidence=0.8,
                             source=f"task:{task_id}",
                         )
-                    except Exception as e:
-                        logger.debug(f"记忆记录跳过: {e}")
+                except Exception as e:
+                    logger.debug(f"记忆记录跳过: {e}")
 
                 # 保存博客摘要（复用封面图生成时的摘要，避免重复调用 LLM）
                 try:
@@ -1411,6 +1430,33 @@ class BlogService:
                 from logging_config import remove_task_logger
                 remove_task_logger(task_log_handler)
     
+    def _record_task_memory(self, task_id: str, user_id: str, final_state: dict, task_info: dict):
+        """阶段 G：任务完成时写行为事实 + LLM 抽取偏好事实（失败不影响主流程）。"""
+        svc = getattr(self.generator, '_memory_service', None)
+        if svc is None:
+            return
+        try:
+            svc.add_fact(
+                user_id,
+                f"生成了关于 {task_info.get('topic', '')} 的 {task_info.get('article_type', 'tutorial')} 文章",
+                category="behavior",
+                confidence=0.8,
+                source=f"task:{task_id}",
+                source_task_id=task_id,
+            )
+        except Exception as e:
+            logger.debug(f"行为事实写入跳过: {e}")
+        try:
+            info = dict(task_info)
+            info['section_titles'] = [
+                s.get('title', '') for s in (final_state.get('sections') or []) if isinstance(s, dict)
+            ]
+            if final_state.get('outline'):
+                info['outline'] = final_state.get('outline')
+            svc.extract_from_task(task_id, user_id, info)
+        except Exception as e:
+            logger.debug(f"记忆抽取跳过: {e}")
+
     def _run_resume(
         self,
         task_id: str,
@@ -1766,6 +1812,20 @@ class BlogService:
                     logger.warning(f"保存博客摘要失败: {e}")
             except Exception as e:
                 logger.warning(f"保存历史记录失败: {e}")
+
+            # 阶段 G: 恢复完成也记录记忆（用户可能在交互中改了偏好）
+            try:
+                mem_user_id = task_info.get('user_id')
+                if getattr(self.generator, '_memory_service', None) is not None:
+                    self._record_task_memory(task_id, mem_user_id or 'default', final_state, {
+                        'topic': topic,
+                        'article_type': article_type,
+                        'target_length': target_length,
+                        'review_score': final_state.get('review_score', 0),
+                        'outline': final_state.get('outline') or {},
+                    })
+            except Exception as e:
+                logger.debug(f"记忆记录跳过: {e}")
 
             # Token 追踪
             token_summary = None

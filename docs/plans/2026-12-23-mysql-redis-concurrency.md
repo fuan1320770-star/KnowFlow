@@ -1,6 +1,6 @@
 # vibe-blog 高并发改造方案：MySQL + Redis + 独立 Worker
 
-> 状态：已确认，实施中（阶段 A、B、C 已完成）
+> 状态：已确认，实施中（阶段 A、B、C、G 已完成）
 > 日期：2026-12-23
 > 目标：在不改变前端接口契约、不重写 Agent/工作流的前提下，把「单进程 + 内存队列 + SQLite」的架构升级为「多进程 API + Redis 任务队列 + MySQL 持久化 + 独立 Worker」，并保留 SQLite/内存模式作为本地开发与测试的默认回退。
 
@@ -92,6 +92,18 @@ flowchart LR
 - **健康检查**：`/health` 改为 `build_health_payload()`：返回 `components.database`（`SELECT 1` 探活）与 `mysql` / `redis`；`QUEUE_BACKEND=redis` 或 `RATE_LIMIT_BACKEND=redis` 时才会 `PING` Redis，否则标记 `skipped`；`HEALTH_STRICT=true` 时任一不可用返回 503，默认只降级 `status=degraded`。
 - **Worker 修正**：`CronLeaderRunner` 不再限定 SQLite（原条件 `is_mysql is False` 会跳过 MySQL 部署的 Cron 选主），改由 `WORKER_CRON_ENABLED` 控制。
 - **测试**：`tests/test_api_concurrency.py`（22 项：常驻 loop 复用/并发/超时/异常/循环内报错/重启、限流器 redis 模式接线与快速失败、`RedisTokenBucket` 的 EVAL 参数与重试超时、`/health` 各分支）。
+
+#### 阶段 G 实现落点（已完成）
+
+- **存储** `backend/services/memory/`：`config.py`（`MemorySettings.from_env()`：置信度/容量/衰减/召回/TTL）、`repository.py`（`MemoryRepository`：`user_memories` 版本乐观锁更新、`memory_facts` CRUD、`content_hash` 幂等、`memory_vector_outbox` 同事务写入、按 `source_task_id` 回滚、`memory_extract_runs` 审计、容量按「置信度×时间衰减」淘汰）；`services/db/schema.py` 的 4 张表（阶段 A 已建）即权威存储。
+- **向量索引与同步** `vector_index.py`：`ChromaMemoryCollection`（`memory_facts` 集合，metadata 存 `user_id/category/status/content_hash`，原文不入库）、`InMemoryVectorIndex`（测试/降级）、`NullVectorIndex`；`MemoryVectorSync`（认领 `memory_vector_outbox` → upsert/delete → 标 sent；失败指数退避 30s→1h，超限 dead；`replay_dead()`、`reindex_all()`）。
+- **抽取** `extractor.py`：`MemoryExtractor.extract_from_task(task_id, user_id, task_info)`——摘要构造、Jinja 模板 `infrastructure/prompts/memory/extract_facts.j2`（缺失回退内置）、JSON 容错解析；置信度过滤（`>=0.7` active / `0.5~0.7` candidate / `<0.5` 丢弃）、`content_hash` 精确去重、同 subject 语义相似度合并（旧标 `superseded_by`）、候选升级、容量淘汰；每次写 `memory_extract_runs`。
+- **混合召回** `recall.py`：向量 Top20（`vector_min_similarity` 过滤）→ 原文回读 MySQL → 关键字候选（MySQL LIKE 词项 OR，中文二字组/英文词）+ 应用层 BM25 → `DocumentHybridRetrievalService.reciprocal_rank_fusion` → `rrf × (0.5+0.5×confidence) × decay(age)` → Top K + `MEMORY_WINDOW_TOKENS` 截断组装 `<user-memory>`；向量不可用自动退化为仅关键字；Redis 缓存 `vb:mem:vec:<hash>`（TTL 60s，仅存 fact_id）。
+- **门面与接线** `service.py`（`MemoryService`：`format_for_injection` / `add_fact` / `extract_from_task` / `sync_pending`）；`generator.py` 的 writer 注入点改用 `MemoryService`（query = topic + article_type + audience），`MEMORY_STORAGE_BACKEND=json` 保留旧 JSON 存储；`blog_service.py` 完成路径（含 resume）调用 `_record_task_memory`（行为事实 + LLM 抽取，失败不阻断）；`SharedState`/`create_initial_state` 增加 `user_id`，`_run_generation`/`generate_async`/`generate_now`/resume payload 透传；`routes/blog_routes.py` payload 带 `user_id`；`worker_runtime._memory_sync_loop` 周期消费向量 Outbox。
+- **API** `routes/memory_routes.py`：`/api/memory/facts`（列表/写入/approve/删除）、`/profile`、`/recall`、`/injection`、`/extract-runs`、`/outbox/stats`、`/outbox/sync`、`/reindex`；已注册到 `routes/__init__.py`。
+- **脚本** `scripts/reindex_memory_vectors.py`（`--dry-run`）、`scripts/extract_memory_backfill.py`（默认 dry-run，`--apply` 写库）。
+- **测试**：`tests/test_memory_store.py`（19 项：CRUD/幂等/用户隔离/版本乐观锁并发/淘汰/outbox 重放与 dead/重建/召回缓存）、`tests/test_memory_extract.py`（17 项：解析容错/置信度/去重/合并/淘汰/审计/回滚）、`tests/test_memory_recall.py`（16 项：RRF 融合/仅关键字/原文回读/用户隔离/降级/窗口/缓存）、`tests/test_memory_routes.py`（10 项）。
+- **已知边界**：Chroma 未安装时向量索引自动为 `NullVectorIndex`（召回退化为仅关键字，测试用 `InMemoryVectorIndex` 覆盖语义召回路径）；真实 Chroma + MySQL 端到端验证留给阶段 D compose 冒烟。
 
 > 为什么不用 SQLAlchemy/Alembic 全量迁移：现有代码 1300+ 行裸 SQL、39 处 `get_db_service()` 调用点，全量 ORM 化的回归风险远大于收益。适配层方案可逐表灰度（先 task_queue，后业务表）。
 

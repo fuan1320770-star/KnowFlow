@@ -157,6 +157,7 @@ class SharedState(TypedDict):
     
     # 输入
     topic: str
+    user_id: Optional[str]  # 任务归属用户（记忆隔离/审计/通知用；缺省 'default'）
     article_type: Literal["problem-solution", "tutorial", "comparison"]
     target_audience: Literal["beginner", "intermediate", "advanced"]
     audience_adaptation: str  # 受众适配类型: default/high-school/children/professional
@@ -324,10 +325,12 @@ def create_initial_state(
     target_images_count: int = None,
     target_code_blocks_count: int = None,
     target_word_count: int = None,
+    user_id: str = "default",
 ) -> SharedState:
     """创建初始状态"""
     return SharedState(
         topic=topic,
+        user_id=user_id,
         article_type=article_type,
         target_audience=target_audience,
         audience_adaptation=audience_adaptation,

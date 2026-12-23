@@ -22,6 +22,7 @@ def register_all_blueprints(app):
     from routes.feishu_routes import feishu_bp
     from routes.settings_routes import settings_bp
     from routes.notification_routes import notifications_bp
+    from routes.memory_routes import memory_bp
 
     app.register_blueprint(static_bp)
     app.register_blueprint(transform_bp)
@@ -37,3 +38,4 @@ def register_all_blueprints(app):
     app.register_blueprint(feishu_bp)
     app.register_blueprint(settings_bp)
     app.register_blueprint(notifications_bp)
+    app.register_blueprint(memory_bp)

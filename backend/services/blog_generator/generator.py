@@ -182,16 +182,24 @@ class BlogGenerator:
             except Exception as e:
                 logger.warning(f"WritingSkillManager 初始化失败: {e}")
 
-        # 102.03 迁移：用户记忆存储
+        # 长期记忆（阶段 G）：MEMORY_ENABLED=true 时走 MemoryService（MySQL/SQLite 权威 +
+        # 向量索引 + 混合召回）；MEMORY_STORAGE_BACKEND=json 时保留旧 JSON 文件存储。
         self._memory_storage = None
+        self._memory_service = None
         if os.getenv('MEMORY_ENABLED', 'false').lower() == 'true':
             try:
-                from .memory import MemoryStorage, BlogMemoryConfig
-                mem_config = BlogMemoryConfig.from_env()
-                self._memory_storage = MemoryStorage(storage_path=mem_config.storage_path)
-                logger.info("102.03 MemoryStorage 已启用")
+                backend = os.getenv('MEMORY_STORAGE_BACKEND', 'hybrid').strip().lower()
+                if backend == 'json':
+                    from .memory import MemoryStorage, BlogMemoryConfig
+                    mem_config = BlogMemoryConfig.from_env()
+                    self._memory_storage = MemoryStorage(storage_path=mem_config.storage_path)
+                    logger.info("102.03 MemoryStorage(JSON) 已启用")
+                else:
+                    from services.memory import get_memory_service
+                    self._memory_service = get_memory_service()
+                    logger.info("阶段 G MemoryService 已启用（双写 + 混合召回）")
             except Exception as e:
-                logger.warning(f"MemoryStorage 初始化失败: {e}")
+                logger.warning(f"记忆存储初始化失败: {e}")
 
         # 构建工作流
         self.workflow = self._build_workflow()
@@ -410,11 +418,19 @@ class BlogGenerator:
         logger.info("=== Step 3: 内容撰写 ===")
         self._validate_layer("content", state)
 
-        # 102.03: 注入用户记忆到 background_knowledge
-        if self._memory_storage:
+        # 102.03 / 阶段 G: 注入用户记忆到 background_knowledge（混合召回：向量 + 关键字 + RRF）
+        if self._memory_storage or self._memory_service:
             try:
                 user_id = state.get('user_id', 'default')
-                memory_injection = self._memory_storage.format_for_injection(user_id)
+                if self._memory_service is not None:
+                    query = " ".join(filter(None, [
+                        state.get('topic', ''),
+                        state.get('article_type', ''),
+                        state.get('target_audience', ''),
+                    ]))
+                    memory_injection = self._memory_service.format_for_injection(user_id, query=query)
+                else:
+                    memory_injection = self._memory_storage.format_for_injection(user_id)
                 if memory_injection:
                     bg = state.get('background_knowledge', '')
                     state['background_knowledge'] = bg + "\n\n" + memory_injection if bg else memory_injection
@@ -1211,7 +1227,8 @@ class BlogGenerator:
         target_audience: str = "intermediate",
         target_length: str = "medium",
         source_material: str = None,
-        on_progress: Callable[[str, str], None] = None
+        on_progress: Callable[[str, str], None] = None,
+        user_id: str = "default",
     ) -> Dict[str, Any]:
         """
         生成博客
@@ -1287,7 +1304,8 @@ class BlogGenerator:
             article_type=article_type,
             target_audience=target_audience,
             target_length=target_length,
-            source_material=source_material
+            source_material=source_material,
+            user_id=user_id,
         )
 
         logger.info(f"开始生成博客: {topic}")
