@@ -82,3 +82,67 @@ describe("tool dispatcher (generation agent)", () => {
     vi.unstubAllGlobals();
   });
 });
+describe("phase 4 tools (enterprise review + publish)", () => {
+  it("declares confirmationRequired and reconcileBeforeRetry on browser_publish", async () => {
+    const { getTool } = await import("../src/tools.js");
+    const tool = getTool("browser_publish");
+    expect(tool?.policy.sideEffect).toBe(true);
+    expect(tool?.policy.confirmationRequired).toBe(true);
+    expect(tool?.policy.reconcileBeforeRetry).toBe(true);
+    expect(tool?.policy.maxAttempts).toBe(1);
+    expect(tool?.policy.requiredPermission).toBe("publish:write");
+    expect(getTool("publish_confirm")?.policy.requiredPermission).toBe("publish:confirm");
+    expect(getTool("enterprise_draft")?.policy.requiredPermission).toBe("generate:write");
+    expect(getTool("publish_account_resolve")?.policy.sideEffect).toBe(false);
+  });
+
+  it("dispatches enterprise_retrieve and enterprise_draft to internal python endpoints", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith("/enterprise/retrieve")) return new Response(JSON.stringify({ results: [{ document_id: "d1", chunk_id: "c1", title: "T", content: "x" }] }), { status: 200 });
+      return new Response(JSON.stringify({ draft: "draft [d1:c1]", source: "fallback" }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = await invokeTool<{ results: unknown[] }>(
+      "enterprise_retrieve",
+      { run_id: "wf_1", topic: "t" },
+      { identity: identity(["kb:read"]), logicalStepId: "retrieve", idempotencyKey: "wf_1:retrieve", cfg },
+    );
+    expect(result.results).toHaveLength(1);
+    const drafted = await invokeTool<{ draft: string }>(
+      "enterprise_draft",
+      { run_id: "wf_1", topic: "t", evidence: "e" },
+      { identity: identity(["generate:write"]), logicalStepId: "draft", idempotencyKey: "wf_1:draft:0", cfg },
+    );
+    expect(drafted.result.draft).toContain("[d1:c1]");
+    const urls = (fetchMock.mock.calls as unknown as [string][]).map((c) => c[0]);
+    expect(urls[0]).toBe("http://python.local/internal/workflow/enterprise/retrieve");
+    expect(urls[1]).toBe("http://python.local/internal/workflow/enterprise/draft");
+    vi.unstubAllGlobals();
+  });
+
+  it("requires publish:write permission for browser_publish and publish_reconcile without calling Python", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      invokeTool("browser_publish", { job_id: "j1", platform: "csdn", title: "t", content: "c", confirmation_request_id: "r1" },
+        { identity: identity(["kb:read"]), logicalStepId: "publish", idempotencyKey: "j1:attempt:1", cfg }),
+    ).rejects.toMatchObject({ record: { status: "rejected", error: "permission denied: publish:write" } });
+    await expect(
+      invokeTool("publish_confirm", { job_id: "j1", request_id: "r1", action: "approve" },
+        { identity: identity(["publish:write"]), logicalStepId: "confirm", idempotencyKey: "j1:confirm:1:r1", cfg }),
+    ).rejects.toMatchObject({ record: { status: "rejected", error: "permission denied: publish:confirm" } });
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("does not retry browser_publish on 5xx (single attempt; workflow reconciles instead)", async () => {
+    const fetchMock = vi.fn(async () => new Response("boom", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      invokeTool("browser_publish", { job_id: "j1", platform: "csdn", title: "t", content: "c", confirmation_request_id: "r1" },
+        { identity: identity(["publish:write"]), logicalStepId: "publish", idempotencyKey: "j1:attempt:1", cfg }),
+    ).rejects.toMatchObject({ record: { status: "failed", attempts: 1 } });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+});

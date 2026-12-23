@@ -16,6 +16,10 @@ export interface ToolPolicy {
   sideEffect: boolean;
   /** 权限要求：必须满足的角色/空间能力 */
   requiredPermission: string;
+  /** 显式确认：有副作用的高影响工具执行前必须完成人工确认（阶段 4：发布确认） */
+  confirmationRequired?: boolean;
+  /** 结果未知时先核对远端状态，再决定重试或转人工（阶段 4：发布回执对账） */
+  reconcileBeforeRetry?: boolean;
 }
 
 export interface ToolArgSchema {
@@ -116,6 +120,123 @@ export const TOOLS: Record<string, ToolDefinition> = {
     },
     returns: "{ section_id, title, markdown, word_count }",
     policy: { timeoutMs: 120_000, maxAttempts: 2, backoffBaseMs: 500, idempotent: true, sideEffect: false, requiredPermission: "generate:write" },
+  },
+  // ── 阶段 4：企业审核流（统一工具契约；权限/参数来源/步骤幂等由服务端核验）──
+  enterprise_retrieve: {
+    name: "enterprise_retrieve",
+    version: "v1",
+    description: "企业审核流检索：按运行所属部门与显式文档 ID 加载授权知识（受权限约束）",
+    argsSchema: {
+      type: "object",
+      properties: {
+        run_id: { type: "string", minLength: 1, maxLength: 128 },
+        topic: { type: "string", maxLength: 512 },
+        department: { type: "string", maxLength: 128 },
+      },
+      required: ["run_id"],
+    },
+    returns: "{ results: [{ document_id, chunk_id, title, content, score }], degraded }",
+    policy: { timeoutMs: 60_000, maxAttempts: 2, backoffBaseMs: 500, idempotent: true, sideEffect: false, requiredPermission: "kb:read" },
+  },
+  enterprise_draft: {
+    name: "enterprise_draft",
+    version: "v1",
+    description: "企业审核流草稿：仅依据授权资料生成带 [document_id:chunk_id] 引用的结构化草稿（可追溯回退）",
+    argsSchema: {
+      type: "object",
+      properties: {
+        run_id: { type: "string", minLength: 1, maxLength: 128 },
+        topic: { type: "string", maxLength: 512 },
+        evidence: { type: "string", maxLength: 200_000 },
+      },
+      required: ["run_id", "topic"],
+    },
+    returns: "{ draft, source, citations, degraded }",
+    policy: { timeoutMs: 150_000, maxAttempts: 2, backoffBaseMs: 800, idempotent: true, sideEffect: false, requiredPermission: "generate:write" },
+  },
+  // ── 阶段 4：浏览器发布（账号隔离 / 显式确认 / 远端回执对账）──
+  publish_account_resolve: {
+    name: "publish_account_resolve",
+    version: "v1",
+    description: "发布账号解析：按租户/空间/用户/平台解析隔离的账号登录态（不信任调用方传入路径）",
+    argsSchema: {
+      type: "object",
+      properties: {
+        platform: { type: "string", minLength: 1, maxLength: 64 },
+        account_id: { type: "string", maxLength: 128 },
+        job_id: { type: "string", maxLength: 128 },
+      },
+      required: ["platform"],
+    },
+    returns: "{ ok, platform, account_ref, storage_state_path, isolated, error, code }",
+    policy: { timeoutMs: 15_000, maxAttempts: 2, backoffBaseMs: 300, idempotent: true, sideEffect: false, requiredPermission: "publish:write" },
+  },
+  publish_confirm: {
+    name: "publish_confirm",
+    version: "v1",
+    description: "发布确认：记录显式确认（人工确认回执），发布执行前必须完成；未确认不得执行 browser_publish",
+    argsSchema: {
+      type: "object",
+      properties: {
+        job_id: { type: "string", minLength: 1, maxLength: 128 },
+        round: { type: "number" },
+        request_id: { type: "string", minLength: 1, maxLength: 128 },
+        action: { type: "string", minLength: 1, maxLength: 32 },
+        actor: { type: "string", maxLength: 128 },
+        platform: { type: "string", maxLength: 64 },
+        account_ref: { type: "string", maxLength: 128 },
+      },
+      required: ["job_id", "request_id", "action"],
+    },
+    returns: "{ recorded, job_id, round, request_id, action, actor, scope }",
+    policy: { timeoutMs: 15_000, maxAttempts: 2, backoffBaseMs: 300, idempotent: true, sideEffect: false, requiredPermission: "publish:confirm" },
+  },
+  browser_publish: {
+    name: "browser_publish",
+    version: "v1",
+    description: "浏览器发布（Stagehand/Playwright 配置驱动）：按解析后的隔离账号执行一次发布；结果未知时进入回执对账",
+    argsSchema: {
+      type: "object",
+      properties: {
+        job_id: { type: "string", minLength: 1, maxLength: 128 },
+        platform: { type: "string", minLength: 1, maxLength: 64 },
+        title: { type: "string", minLength: 1, maxLength: 300 },
+        content: { type: "string", minLength: 1 },
+        account_ref: { type: "string", maxLength: 128 },
+        confirmation_request_id: { type: "string", minLength: 1, maxLength: 128 },
+        attempt: { type: "number" },
+      },
+      required: ["job_id", "platform", "title", "content", "confirmation_request_id"],
+    },
+    returns: "{ success, url, remote_id, message, receipt, uncertain, already_published, error, code }",
+    policy: {
+      timeoutMs: 180_000,
+      maxAttempts: 1,
+      backoffBaseMs: 0,
+      idempotent: true,
+      sideEffect: true,
+      requiredPermission: "publish:write",
+      confirmationRequired: true,
+      reconcileBeforeRetry: true,
+    },
+  },
+  publish_reconcile: {
+    name: "publish_reconcile",
+    version: "v1",
+    description: "发布回执对账：查询远端平台是否已有本次发布（按幂等调用标识/标题匹配），决定重试或转人工",
+    argsSchema: {
+      type: "object",
+      properties: {
+        job_id: { type: "string", minLength: 1, maxLength: 128 },
+        platform: { type: "string", minLength: 1, maxLength: 64 },
+        title: { type: "string", minLength: 1, maxLength: 300 },
+        account_ref: { type: "string", maxLength: 128 },
+        idempotency_key: { type: "string", maxLength: 200 },
+      },
+      required: ["job_id", "platform", "title"],
+    },
+    returns: "{ status: published|not_published|unknown, url, remote_id, detail, receipt }",
+    policy: { timeoutMs: 60_000, maxAttempts: 2, backoffBaseMs: 500, idempotent: true, sideEffect: false, requiredPermission: "publish:write" },
   },
 };
 

@@ -54,14 +54,19 @@ class EnterpriseWorkflowStore:
         name: str,
         input_data: dict[str, Any],
         created_by: str,
+        *,
+        tenant_id: str = "default",
+        workspace_id: str = "",
+        engine: str = "python",
     ) -> dict[str, Any]:
         template = next((item for item in TEMPLATES if item["id"] == template_id), None)
         if not template:
             raise ValueError("unknown workflow template")
         now = _now()
         run_id = f"wf_{uuid4().hex[:12]}"
+        temporal = (engine or "python") == "temporal"
         steps = [
-            {"name": step, "status": "pending" if index else "completed"}
+            {"name": step, "status": ("pending" if temporal else ("pending" if index else "completed"))}
             for index, step in enumerate(template["steps"])
         ]
         run = {
@@ -71,14 +76,22 @@ class EnterpriseWorkflowStore:
             "name": name.strip() or template["name"],
             "input": input_data,
             "created_by": created_by or "anonymous",
-            "status": "pending_review",
-            "current_step": "human_review",
-            "progress": 80,
+            "status": "queued" if temporal else "pending_review",
+            "current_step": "intake" if temporal else "human_review",
+            "progress": 0 if temporal else 80,
             "created_at": now,
             "updated_at": now,
             "steps": steps,
             "approval": None,
             "events": [{"type": "created", "at": now, "actor": created_by or "anonymous"}],
+            "engine": "temporal" if temporal else "python",
+            "workflow_id": f"enterprise-{run_id}" if temporal else "",
+            "tenant_id": tenant_id or "default",
+            "workspace_id": workspace_id or "",
+            "pending_approval_round": 0,
+            "approval_round": 0,
+            "revision_round": 0,
+            "last_request_id": "",
         }
         with self._lock:
             self._runs[run_id] = run
@@ -188,12 +201,34 @@ CREATE TABLE IF NOT EXISTS enterprise_workflow_runs (
     approval TEXT,
     events TEXT NOT NULL DEFAULT '[]',
     created_at TIMESTAMP NOT NULL,
-    updated_at TIMESTAMP NOT NULL
+    updated_at TIMESTAMP NOT NULL,
+    engine TEXT NOT NULL DEFAULT 'python',
+    workflow_id TEXT NOT NULL DEFAULT '',
+    tenant_id TEXT NOT NULL DEFAULT 'default',
+    workspace_id TEXT NOT NULL DEFAULT '',
+    pending_approval_round INTEGER NOT NULL DEFAULT 0,
+    approval_round INTEGER NOT NULL DEFAULT 0,
+    revision_round INTEGER NOT NULL DEFAULT 0,
+    last_request_id TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS idx_enterprise_workflow_status ON enterprise_workflow_runs(status);
 CREATE INDEX IF NOT EXISTS idx_enterprise_workflow_created_by ON enterprise_workflow_runs(created_by);
 """
+
+# 阶段 4：旧库升级（已存在表缺少的列，幂等补列）
+ENTERPRISE_WORKFLOW_MIGRATION_COLUMNS = (
+    ("engine", "TEXT NOT NULL DEFAULT 'python'"),
+    ("workflow_id", "TEXT NOT NULL DEFAULT ''"),
+    ("tenant_id", "TEXT NOT NULL DEFAULT 'default'"),
+    ("workspace_id", "TEXT NOT NULL DEFAULT ''"),
+    ("pending_approval_round", "INTEGER NOT NULL DEFAULT 0"),
+    ("approval_round", "INTEGER NOT NULL DEFAULT 0"),
+    ("revision_round", "INTEGER NOT NULL DEFAULT 0"),
+    ("last_request_id", "TEXT NOT NULL DEFAULT ''"),
+)
+
+ENTERPRISE_STATUSES = ("queued", "running", "pending_review", "completed", "rejected", "cancelled", "failed", "handoff_failed")
 
 
 class SqlWorkflowStore(EnterpriseWorkflowStore):
@@ -214,14 +249,18 @@ class SqlWorkflowStore(EnterpriseWorkflowStore):
         return connection_scope(self.db_path)
 
     def _init_schema(self) -> None:
-        from services.db.dialect import apply_ddl, get_dialect
+        from services.db.dialect import apply_ddl, ensure_column, get_dialect
 
+        dialect = get_dialect()
         with self._connect() as conn:
-            apply_ddl(conn, ENTERPRISE_WORKFLOW_SCHEMA_SQL, get_dialect())
+            apply_ddl(conn, ENTERPRISE_WORKFLOW_SCHEMA_SQL, dialect)
+            for column, decl in ENTERPRISE_WORKFLOW_MIGRATION_COLUMNS:
+                ensure_column(conn, "enterprise_workflow_runs", column, decl, dialect)
 
     _COLUMNS = (
         "id, template_id, template_name, name, input, created_by, status, "
-        "current_step, progress, steps, approval, events, created_at, updated_at"
+        "current_step, progress, steps, approval, events, created_at, updated_at, "
+        "engine, workflow_id, tenant_id, workspace_id, pending_approval_round, approval_round, revision_round, last_request_id"
     )
 
     @staticmethod
@@ -241,6 +280,14 @@ class SqlWorkflowStore(EnterpriseWorkflowStore):
             json.dumps(run.get("events") or [], ensure_ascii=False),
             run["created_at"],
             run["updated_at"],
+            run.get("engine") or "python",
+            run.get("workflow_id") or "",
+            run.get("tenant_id") or "default",
+            run.get("workspace_id") or "",
+            int(run.get("pending_approval_round") or 0),
+            int(run.get("approval_round") or 0),
+            int(run.get("revision_round") or 0),
+            run.get("last_request_id") or "",
         )
 
     @staticmethod
@@ -257,15 +304,26 @@ class SqlWorkflowStore(EnterpriseWorkflowStore):
         run["steps"] = run.get("steps") or []
         run["events"] = run.get("events") or []
         run["progress"] = int(run.get("progress") or 0)
+        run["engine"] = run.get("engine") or "python"
+        run["workflow_id"] = run.get("workflow_id") or ""
+        run["tenant_id"] = run.get("tenant_id") or "default"
+        run["workspace_id"] = run.get("workspace_id") or ""
+        run["pending_approval_round"] = int(run.get("pending_approval_round") or 0)
+        run["approval_round"] = int(run.get("approval_round") or 0)
+        run["revision_round"] = int(run.get("revision_round") or 0)
+        run["last_request_id"] = run.get("last_request_id") or ""
         return run
 
-    def create_run(self, template_id: str, name: str, input_data: dict[str, Any], created_by: str) -> dict[str, Any]:
+    def create_run(self, template_id: str, name: str, input_data: dict[str, Any], created_by: str,
+                   *, tenant_id: str = "default", workspace_id: str = "", engine: str = "python") -> dict[str, Any]:
         template = next((item for item in TEMPLATES if item["id"] == template_id), None)
         if not template:
             raise ValueError("unknown workflow template")
         now = _now()
+        run_id = f"wf_{uuid4().hex[:12]}"
+        temporal = (engine or "python") == "temporal"
         run = {
-            "id": f"wf_{uuid4().hex[:12]}",
+            "id": run_id,
             "template_id": template_id,
             "template_name": template["name"],
             "name": name.strip() or template["name"],
@@ -279,11 +337,19 @@ class SqlWorkflowStore(EnterpriseWorkflowStore):
             "events": [{"type": "created", "at": now, "actor": created_by or "anonymous"}],
             "created_at": now,
             "updated_at": now,
+            "engine": "temporal" if temporal else "python",
+            "workflow_id": f"enterprise-{run_id}" if temporal else "",
+            "tenant_id": tenant_id or "default",
+            "workspace_id": workspace_id or "",
+            "pending_approval_round": 0,
+            "approval_round": 0,
+            "revision_round": 0,
+            "last_request_id": "",
         }
         with self._connect() as conn:
             conn.execute(
                 f"""INSERT INTO enterprise_workflow_runs ({self._COLUMNS})
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 self._dump(run),
             )
         return deepcopy(run)
@@ -313,7 +379,9 @@ class SqlWorkflowStore(EnterpriseWorkflowStore):
         with self._connect() as conn:
             conn.execute(
                 """UPDATE enterprise_workflow_runs
-                SET status=?, current_step=?, progress=?, steps=?, input=?, approval=?, events=?, updated_at=?
+                SET status=?, current_step=?, progress=?, steps=?, input=?, approval=?, events=?, updated_at=?,
+                    engine=?, workflow_id=?, tenant_id=?, workspace_id=?,
+                    pending_approval_round=?, approval_round=?, revision_round=?, last_request_id=?
                 WHERE id=?""",
                 (
                     run["status"],
@@ -324,6 +392,14 @@ class SqlWorkflowStore(EnterpriseWorkflowStore):
                     json.dumps(run["approval"], ensure_ascii=False) if run.get("approval") is not None else None,
                     json.dumps(run.get("events") or [], ensure_ascii=False),
                     run["updated_at"],
+                    run.get("engine") or "python",
+                    run.get("workflow_id") or "",
+                    run.get("tenant_id") or "default",
+                    run.get("workspace_id") or "",
+                    int(run.get("pending_approval_round") or 0),
+                    int(run.get("approval_round") or 0),
+                    int(run.get("revision_round") or 0),
+                    run.get("last_request_id") or "",
                     run["id"],
                 ),
             )

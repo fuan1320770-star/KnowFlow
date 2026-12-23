@@ -43,7 +43,7 @@ export function setCurrentWorkspaceId(workspaceId: string): void {
   }
 }
 
-function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+export function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
   const headers: Record<string, string> = { ...extra }
   const token = getAuthToken()
   if (token) headers.Authorization = `Bearer ${token}`

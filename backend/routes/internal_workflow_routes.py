@@ -294,3 +294,255 @@ def workflow_audit(task_id: str):
         "llm_calls": store.list_llm_calls(task_id),
         "node_audit": store.list_node_audit(task_id),
     }), 200
+
+
+# ── 阶段 4：企业审核流（TS Workflow 的 Activity 回调）──
+
+
+@internal_workflow_bp.post("/enterprise/retrieve")
+def enterprise_retrieve():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import enterprise_runtime
+
+    data = _json_body()
+    run_id = str(data.get("run_id") or "")
+    if not run_id:
+        return jsonify({"success": False, "error": "run_id is required"}), 400
+    result = enterprise_runtime.retrieve_for_run(
+        run_id,
+        tenant_id=str(data.get("tenant_id") or ""),
+        topic=str(data.get("topic") or ""),
+        department=str(data.get("department") or ""),
+    )
+    return jsonify(result), _error_status(result)
+
+
+@internal_workflow_bp.post("/enterprise/draft")
+def enterprise_draft():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import enterprise_runtime
+
+    data = _json_body()
+    run_id = str(data.get("run_id") or "")
+    if not run_id:
+        return jsonify({"success": False, "error": "run_id is required"}), 400
+    citations = data.get("citations") if isinstance(data.get("citations"), list) else None
+    result = enterprise_runtime.draft_for_run(
+        run_id,
+        tenant_id=str(data.get("tenant_id") or ""),
+        topic=str(data.get("topic") or ""),
+        evidence=str(data.get("evidence") or ""),
+        round_no=int(data.get("round") or 0),
+        feedback=str(data.get("feedback") or ""),
+        citations=citations,
+    )
+    return jsonify(result), _error_status(result)
+
+
+@internal_workflow_bp.post("/enterprise/awaiting")
+def enterprise_awaiting():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import enterprise_runtime
+
+    data = _json_body()
+    run_id = str(data.get("run_id") or "")
+    if not run_id:
+        return jsonify({"success": False, "error": "run_id is required"}), 400
+    citations = data.get("citations") if isinstance(data.get("citations"), list) else None
+    result = enterprise_runtime.record_awaiting(
+        run_id,
+        tenant_id=str(data.get("tenant_id") or ""),
+        round_no=int(data.get("round") or 0),
+        revision_round=int(data.get("revision_round") or 0),
+        draft=str(data.get("draft") or ""),
+        citations=citations,
+    )
+    return jsonify(result), _error_status(result)
+
+
+@internal_workflow_bp.post("/enterprise/decision")
+def enterprise_decision():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import enterprise_runtime
+
+    data = _json_body()
+    run_id = str(data.get("run_id") or "")
+    if not run_id:
+        return jsonify({"success": False, "error": "run_id is required"}), 400
+    result = enterprise_runtime.apply_decision(
+        run_id,
+        tenant_id=str(data.get("tenant_id") or ""),
+        round_no=int(data.get("round") or 0),
+        action=str(data.get("action") or ""),
+        comment=str(data.get("comment") or ""),
+        actor=str(data.get("actor") or ""),
+        request_id=str(data.get("request_id") or ""),
+    )
+    return jsonify(result), _error_status(result)
+
+
+@internal_workflow_bp.post("/enterprise/begin-revision")
+def enterprise_begin_revision():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import enterprise_runtime
+
+    data = _json_body()
+    run_id = str(data.get("run_id") or "")
+    if not run_id:
+        return jsonify({"success": False, "error": "run_id is required"}), 400
+    result = enterprise_runtime.begin_revision(
+        run_id,
+        tenant_id=str(data.get("tenant_id") or ""),
+        revision_round=int(data.get("revision_round") or 0),
+        comment=str(data.get("comment") or ""),
+    )
+    return jsonify(result), _error_status(result)
+
+
+@internal_workflow_bp.post("/enterprise/fail")
+def enterprise_fail():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import enterprise_runtime
+
+    data = _json_body()
+    run_id = str(data.get("run_id") or "")
+    if not run_id:
+        return jsonify({"success": False, "error": "run_id is required"}), 400
+    citations = data.get("citations") if isinstance(data.get("citations"), list) else None
+    result = enterprise_runtime.fail_run(
+        run_id,
+        tenant_id=str(data.get("tenant_id") or ""),
+        error=str(data.get("error") or ""),
+        detail=str(data.get("detail") or ""),
+        draft=str(data.get("draft") or ""),
+        citations=citations,
+    )
+    return jsonify(result), _error_status(result)
+
+
+@internal_workflow_bp.post("/enterprise/cancel")
+def enterprise_cancel():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import enterprise_runtime
+
+    data = _json_body()
+    run_id = str(data.get("run_id") or "")
+    if not run_id:
+        return jsonify({"success": False, "error": "run_id is required"}), 400
+    result = enterprise_runtime.cancel_run(
+        run_id,
+        tenant_id=str(data.get("tenant_id") or ""),
+        actor=str(data.get("actor") or "workflow"),
+        detail=str(data.get("detail") or ""),
+    )
+    return jsonify(result), _error_status(result)
+
+
+# ── 阶段 4：Stagehand 发布（账号解析 / 显式确认 / 执行 / 回执对账 / 终态回写）──
+
+
+@internal_workflow_bp.post("/publish/account/resolve")
+def publish_account_resolve():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import publish_job_service as pjs
+
+    data = _json_body()
+    result = pjs.resolve_publish_account(
+        platform=str(data.get("platform") or ""),
+        tenant_id=str(data.get("tenant_id") or "default"),
+        workspace_id=str(data.get("workspace_id") or ""),
+        user_id=str(data.get("user_id") or ""),
+        account_id=str(data.get("account_id") or ""),
+        job_id=str(data.get("job_id") or ""),
+    )
+    return jsonify(result), 200
+
+
+@internal_workflow_bp.post("/publish/confirm")
+def publish_confirm():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import publish_job_service as pjs
+
+    data = _json_body()
+    job_id = str(data.get("job_id") or "")
+    request_id = str(data.get("request_id") or "")
+    action = str(data.get("action") or "")
+    if not job_id or not request_id or action not in ("approve", "reject"):
+        return jsonify({"success": False, "error": "job_id, request_id and approve/reject action are required"}), 400
+    service = pjs.PublishJobService()
+    job = service.get_job(job_id)
+    if not job:
+        return jsonify({"recorded": False, "error": "publish job not found"}), 404
+    tenant_id = str(data.get("tenant_id") or "")
+    if tenant_id and str(job.get("tenant_id") or "default") != tenant_id:
+        return jsonify({"recorded": False, "error": "tenant mismatch"}), 403
+    try:
+        inserted, updated = service.record_confirmation(
+            job_id,
+            round_no=int(data.get("round") or 0),
+            request_id=request_id,
+            action=action,
+            actor=str(data.get("actor") or ""),
+            comment=str(data.get("comment") or ""),
+            platform=str(data.get("platform") or job.get("platform") or ""),
+            account_ref=str(data.get("account_ref") or job.get("account_ref") or ""),
+        )
+    except KeyError:
+        return jsonify({"recorded": False, "error": "publish job not found"}), 404
+    except ValueError as exc:
+        return jsonify({"recorded": False, "error": str(exc)}), 400
+    return jsonify({"recorded": True, "duplicate": not inserted, "job_status": (updated or {}).get("status")}), 202
+
+
+@internal_workflow_bp.post("/publish/execute")
+def publish_execute():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import publish_job_service as pjs
+
+    data = _json_body()
+    result = pjs.execute_publish(dict(data))
+    return jsonify(result), 200
+
+
+@internal_workflow_bp.post("/publish/reconcile")
+def publish_reconcile():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import publish_job_service as pjs
+
+    data = _json_body()
+    result = pjs.reconcile_publish(dict(data))
+    return jsonify(result), 200
+
+
+@internal_workflow_bp.post("/publish/outcome")
+def publish_outcome():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import publish_job_service as pjs
+
+    data = _json_body()
+    result = pjs.record_outcome(dict(data))
+    return jsonify(result), 200

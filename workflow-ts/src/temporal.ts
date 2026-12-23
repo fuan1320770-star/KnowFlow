@@ -1,8 +1,27 @@
 /** Temporal Client 封装：启动/查询/取消/发 Signal（Workflow ID 稳定，重复启动返回既有实例）。 */
 import { Client, Connection } from "@temporalio/client";
 import type { Client as TemporalClient } from "@temporalio/client";
-import { blogGenerationWorkflow, approvalSignal, cancelSignal } from "./workflows/index.js";
-import type { ApprovalSignal, BlogTaskInput } from "./contracts.js";
+import {
+  blogGenerationWorkflow,
+  approvalSignal,
+  cancelSignal,
+  enterpriseReviewWorkflow,
+  enterpriseApprovalSignal,
+  enterpriseCancelSignal,
+  enterpriseStateQuery,
+  publishStagehandWorkflow,
+  publishConfirmationSignal,
+  publishCancelSignal,
+  publishStateQuery,
+} from "./workflows/index.js";
+import type {
+  ApprovalSignal,
+  BlogTaskInput,
+  EnterpriseApprovalSignal,
+  EnterpriseReviewInput,
+  PublishConfirmationSignal,
+  PublishJobInput,
+} from "./contracts.js";
 
 export interface TemporalConfig {
   address: string;
@@ -23,6 +42,11 @@ export interface WorkflowInfo {
   run_id: string;
   status: string;
   pending_approval_round?: number;
+}
+
+export interface DescribeQuery {
+  name: string;
+  map: (state: Record<string, unknown> | undefined) => number;
 }
 
 export class TemporalGateway {
@@ -68,15 +92,15 @@ export class TemporalGateway {
     }
   }
 
-  async describeWorkflow(workflowId: string): Promise<WorkflowInfo | null> {
+  async describeWorkflow(workflowId: string, query: DescribeQuery = { name: "state", map: (s) => Number(s?.awaiting_round || 0) }): Promise<WorkflowInfo | null> {
     const client = await this.client();
     try {
       const handle = client.workflow.getHandle(workflowId);
       const desc = await handle.describe();
       let pendingRound = 0;
       try {
-        const state = await handle.query<{ awaiting_round?: number; current_round?: number }>("state");
-        pendingRound = Number(state?.awaiting_round || 0);
+        const state = await handle.query<Record<string, unknown>>(query.name);
+        pendingRound = query.map(state);
       } catch {
         // 查询未注册或已结束：忽略
       }
@@ -93,11 +117,11 @@ export class TemporalGateway {
     return { delivered: true };
   }
 
-  async cancelWorkflow(workflowId: string, _payload: Record<string, unknown>): Promise<{ cancelled: boolean; status: string }> {
+  async cancelWorkflow(workflowId: string, _payload: Record<string, unknown>, signalDef: typeof cancelSignal = cancelSignal): Promise<{ cancelled: boolean; status: string }> {
     const client = await this.client();
     const handle = client.workflow.getHandle(workflowId);
     try {
-      await handle.signal(cancelSignal, _payload);
+      await handle.signal(signalDef || cancelSignal, _payload);
     } catch {
       // Signal 失败时退回直接 cancel
     }
@@ -119,6 +143,100 @@ export class TemporalGateway {
       await new Promise((r) => setTimeout(r, 200));
     }
     return { cancelled: false, status: "pending" };
+  }
+
+  // ── 阶段 4：企业审核流 ──
+
+  async startEnterpriseWorkflow(input: EnterpriseReviewInput): Promise<{ workflow_id: string; run_id: string; already_exists: boolean }> {
+    const client = await this.client();
+    const workflowId = input.workflow_id;
+    try {
+      const existing = client.workflow.getHandle(workflowId);
+      const desc = await existing.describe();
+      return { workflow_id: workflowId, run_id: desc.runId, already_exists: true };
+    } catch {
+      // 不存在 → 启动
+    }
+    try {
+      const handle = await client.workflow.start(enterpriseReviewWorkflow, {
+        taskQueue: this.cfg.taskQueue,
+        workflowId,
+        args: [input],
+        workflowIdReusePolicy: "ALLOW_DUPLICATE_FAILED_ONLY",
+        workflowExecutionTimeout: "24 hours",
+        retry: { maximumAttempts: 1 },
+      });
+      return { workflow_id: handle.workflowId, run_id: handle.firstExecutionRunId, already_exists: false };
+    } catch {
+      const handle = client.workflow.getHandle(workflowId);
+      const desc = await handle.describe();
+      return { workflow_id: workflowId, run_id: desc.runId, already_exists: true };
+    }
+  }
+
+  async signalEnterpriseApproval(workflowId: string, payload: EnterpriseApprovalSignal): Promise<{ delivered: boolean }> {
+    const client = await this.client();
+    const handle = client.workflow.getHandle(workflowId);
+    await handle.signal(enterpriseApprovalSignal, payload);
+    return { delivered: true };
+  }
+
+  async describeEnterpriseWorkflow(workflowId: string): Promise<WorkflowInfo | null> {
+    return this.describeWorkflow(workflowId, {
+      name: "state",
+      map: (s) => Number(s?.awaiting_round || 0),
+    });
+  }
+
+  async cancelEnterpriseWorkflow(workflowId: string, payload: Record<string, unknown>): Promise<{ cancelled: boolean; status: string }> {
+    return this.cancelWorkflow(workflowId, payload, enterpriseCancelSignal);
+  }
+
+  // ── 阶段 4：Stagehand 浏览器发布 ──
+
+  async startPublishWorkflow(input: PublishJobInput): Promise<{ workflow_id: string; run_id: string; already_exists: boolean }> {
+    const client = await this.client();
+    const workflowId = input.workflow_id;
+    try {
+      const existing = client.workflow.getHandle(workflowId);
+      const desc = await existing.describe();
+      return { workflow_id: workflowId, run_id: desc.runId, already_exists: true };
+    } catch {
+      // 不存在 → 启动
+    }
+    try {
+      const handle = await client.workflow.start(publishStagehandWorkflow, {
+        taskQueue: this.cfg.taskQueue,
+        workflowId,
+        args: [input],
+        workflowIdReusePolicy: "ALLOW_DUPLICATE_FAILED_ONLY",
+        workflowExecutionTimeout: "2 hours",
+        retry: { maximumAttempts: 1 },
+      });
+      return { workflow_id: handle.workflowId, run_id: handle.firstExecutionRunId, already_exists: false };
+    } catch {
+      const handle = client.workflow.getHandle(workflowId);
+      const desc = await handle.describe();
+      return { workflow_id: workflowId, run_id: desc.runId, already_exists: true };
+    }
+  }
+
+  async signalPublishConfirmation(workflowId: string, payload: PublishConfirmationSignal): Promise<{ delivered: boolean }> {
+    const client = await this.client();
+    const handle = client.workflow.getHandle(workflowId);
+    await handle.signal(publishConfirmationSignal, payload);
+    return { delivered: true };
+  }
+
+  async describePublishWorkflow(workflowId: string): Promise<WorkflowInfo | null> {
+    return this.describeWorkflow(workflowId, {
+      name: "state",
+      map: (s) => Number(s?.awaiting_round || 0),
+    });
+  }
+
+  async cancelPublishWorkflow(workflowId: string, payload: Record<string, unknown>): Promise<{ cancelled: boolean; status: string }> {
+    return this.cancelWorkflow(workflowId, payload, publishCancelSignal);
   }
 }
 

@@ -52,9 +52,9 @@ CREATE INDEX IF NOT EXISTS idx_workspace_members_user ON workspace_members(user_
 """
 
 ROLE_PERMISSIONS: Dict[str, List[str]] = {
-    "admin": ["workspace:admin", "task:create", "task:read", "task:approve", "task:cancel", "kb:read", "kb:write", "generate:write"],
-    "creator": ["task:create", "task:read", "task:cancel", "kb:read", "generate:write"],
-    "approver": ["task:read", "task:approve", "kb:read"],
+    "admin": ["workspace:admin", "task:create", "task:read", "task:approve", "task:cancel", "kb:read", "kb:write", "generate:write", "publish:write", "publish:confirm"],
+    "creator": ["task:create", "task:read", "task:cancel", "kb:read", "generate:write", "publish:write"],
+    "approver": ["task:read", "task:approve", "kb:read", "publish:confirm"],
     "member": ["task:read", "kb:read"],
 }
 
@@ -216,7 +216,7 @@ class WorkspaceService:
         if is_admin:
             return list(ROLE_PERMISSIONS["admin"])
         if not workspace_id:
-            return ["task:create", "task:read", "task:approve", "task:cancel", "kb:read", "generate:write"]
+            return ["task:create", "task:read", "task:approve", "task:cancel", "kb:read", "generate:write", "publish:write", "publish:confirm"]
         try:
             with self._scope() as conn:
                 ensure_workspace_schema(conn)

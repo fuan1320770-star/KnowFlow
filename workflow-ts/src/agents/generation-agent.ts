@@ -191,6 +191,61 @@ async function executeToolCall<T>(
     const resp = await callPython<Record<string, unknown>>("POST", "/internal/workflow/compat/llm", payload, effectiveCfg, idempotencyKey);
     return resp as unknown as T;
   }
+  if (name === "enterprise_retrieve") {
+    const payload = { ...base, run_id: String(args.run_id ?? ""), topic: String(args.topic ?? ""), department: String(args.department ?? "") };
+    const resp = await callPython<Record<string, unknown>>("POST", "/internal/workflow/enterprise/retrieve", payload, effectiveCfg, idempotencyKey);
+    return resp as unknown as T;
+  }
+  if (name === "enterprise_draft") {
+    const payload = { ...base, run_id: String(args.run_id ?? ""), topic: String(args.topic ?? ""), evidence: String(args.evidence ?? ""), round: Number(args.round ?? 0) };
+    const resp = await callPython<Record<string, unknown>>("POST", "/internal/workflow/enterprise/draft", payload, effectiveCfg, idempotencyKey);
+    return resp as unknown as T;
+  }
+  if (name === "publish_account_resolve") {
+    const payload = { ...base, job_id: String(args.job_id ?? ""), platform: String(args.platform ?? ""), account_id: String(args.account_id ?? "") };
+    const resp = await callPython<Record<string, unknown>>("POST", "/internal/workflow/publish/account/resolve", payload, effectiveCfg, idempotencyKey);
+    return resp as unknown as T;
+  }
+  if (name === "publish_confirm") {
+    const payload = {
+      ...base,
+      job_id: String(args.job_id ?? ""),
+      round: Number(args.round ?? 0),
+      request_id: String(args.request_id ?? ""),
+      action: String(args.action ?? ""),
+      actor: String(args.actor ?? ""),
+      platform: String(args.platform ?? ""),
+      account_ref: String(args.account_ref ?? ""),
+    };
+    const resp = await callPython<Record<string, unknown>>("POST", "/internal/workflow/publish/confirm", payload, effectiveCfg, idempotencyKey);
+    return resp as unknown as T;
+  }
+  if (name === "browser_publish") {
+    const payload = {
+      ...base,
+      job_id: String(args.job_id ?? ""),
+      platform: String(args.platform ?? ""),
+      title: String(args.title ?? ""),
+      content: String(args.content ?? ""),
+      account_ref: String(args.account_ref ?? ""),
+      confirmation_request_id: String(args.confirmation_request_id ?? ""),
+      attempt: Number(args.attempt ?? 1),
+    };
+    const resp = await callPython<Record<string, unknown>>("POST", "/internal/workflow/publish/execute", payload, effectiveCfg, idempotencyKey);
+    return resp as unknown as T;
+  }
+  if (name === "publish_reconcile") {
+    const payload = {
+      ...base,
+      job_id: String(args.job_id ?? ""),
+      platform: String(args.platform ?? ""),
+      title: String(args.title ?? ""),
+      account_ref: String(args.account_ref ?? ""),
+      idempotency_key: String(args.idempotency_key ?? idempotencyKey),
+    };
+    const resp = await callPython<Record<string, unknown>>("POST", "/internal/workflow/publish/reconcile", payload, effectiveCfg, idempotencyKey);
+    return resp as unknown as T;
+  }
   throw new AdapterError(`unsupported tool: ${name}`, 400, false);
 }
 

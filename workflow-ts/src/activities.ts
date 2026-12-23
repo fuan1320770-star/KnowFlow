@@ -10,7 +10,11 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import { callPython, adapterConfigFromEnv } from "./adapters/python.js";
 import { invokeTool, citationsToText, ToolCallRecord, TaskIdentity } from "./agents/generation-agent.js";
-import type { Outline, OutlineSection, Citation, ProgressEvent, BlogResultPayload, SectionDraft, RagRetrieveResult, ResearchResult, ReviewResult } from "./contracts.js";
+import type {
+  Outline, OutlineSection, Citation, ProgressEvent, BlogResultPayload, SectionDraft, RagRetrieveResult,
+  ResearchResult, ReviewResult, EnterpriseEvidence, EnterpriseRetrieveResult, EnterpriseDraftResult,
+  PublishAccountResolution, PublishExecuteResult, PublishReconcileResult,
+} from "./contracts.js";
 import {
   conductResearch,
   generateOutline,
@@ -377,3 +381,314 @@ export async function reviewActivity(input: ReviewInput): Promise<ReviewOutput> 
 
 export { researchTextForSection };
 export type { LlmUsageRecord };
+
+// ── 阶段 4：企业审核流（TS Temporal Workflow 的 Activity；Python 侧负责状态持久化与权限核验）──
+
+export interface EnterpriseActivityBase {
+  run_id: string;
+  tenant_id: string;
+  workspace_id: string;
+  user_id: string;
+}
+
+export interface EnterpriseRetrieveInput extends EnterpriseActivityBase {
+  workflow_id: string;
+  template_id: string;
+  topic: string;
+  department: string;
+}
+
+export async function enterpriseRetrieveActivity(input: EnterpriseRetrieveInput): Promise<EnterpriseRetrieveResult> {
+  const cfg = adapterConfigFromEnv();
+  const resp = await callPython<{ results?: EnterpriseEvidence[]; degraded?: boolean }>(
+    "POST",
+    "/internal/workflow/enterprise/retrieve",
+    {
+      run_id: input.run_id,
+      tenant_id: input.tenant_id,
+      workspace_id: input.workspace_id,
+      user_id: input.user_id,
+      topic: input.topic,
+      department: input.department,
+    },
+    cfg,
+    `${input.run_id}:retrieve`,
+  );
+  return { results: resp?.results || [], degraded: Boolean(resp?.degraded) };
+}
+
+export interface EnterpriseDraftInput extends EnterpriseActivityBase {
+  workflow_id: string;
+  template_id: string;
+  topic: string;
+  revision_round: number;
+  evidence: EnterpriseEvidence[];
+  feedback?: string;
+}
+
+export async function enterpriseDraftActivity(input: EnterpriseDraftInput): Promise<EnterpriseDraftResult> {
+  const cfg = adapterConfigFromEnv();
+  const evidenceText = (input.evidence || [])
+    .map((item) => `[${item.document_id}:${item.chunk_id}] ${item.title || ""}\n${item.content || ""}`)
+    .join("\n\n")
+    .slice(0, 120_000);
+  const resp = await callPython<EnterpriseDraftResult>(
+    "POST",
+    "/internal/workflow/enterprise/draft",
+    {
+      run_id: input.run_id,
+      tenant_id: input.tenant_id,
+      workspace_id: input.workspace_id,
+      user_id: input.user_id,
+      topic: input.topic,
+      evidence: evidenceText,
+      round: input.revision_round,
+      feedback: input.feedback || "",
+      citations: input.evidence || [],
+    },
+    cfg,
+    `${input.run_id}:draft:${input.revision_round}`,
+  );
+  return { draft: String(resp?.draft || ""), source: resp?.source, citations: resp?.citations || [], degraded: Boolean(resp?.degraded) };
+}
+
+export interface EnterpriseAwaitingInput extends EnterpriseActivityBase {
+  round: number;
+  revision_round: number;
+  draft: string;
+  citations: EnterpriseEvidence[];
+}
+
+export async function enterpriseRecordAwaitingActivity(input: EnterpriseAwaitingInput): Promise<{ ok: boolean }> {
+  const cfg = adapterConfigFromEnv();
+  const resp = await callPython<{ ok?: boolean }>(
+    "POST",
+    "/internal/workflow/enterprise/awaiting",
+    { ...input, citations: input.citations || [], draft: input.draft || "" },
+    cfg,
+    `${input.run_id}:awaiting:${input.round}`,
+  );
+  return { ok: resp?.ok !== false };
+}
+
+export interface EnterpriseDecisionInput extends EnterpriseActivityBase {
+  round: number;
+  revision_round: number;
+  action: string;
+  comment: string;
+  actor: string;
+  request_id: string;
+}
+
+export async function enterpriseApplyDecisionActivity(input: EnterpriseDecisionInput): Promise<{ status: string }> {
+  const cfg = adapterConfigFromEnv();
+  const resp = await callPython<{ status?: string }>(
+    "POST",
+    "/internal/workflow/enterprise/decision",
+    { ...input } as Record<string, unknown>,
+    cfg,
+    `${input.run_id}:decision:${input.round}:${input.request_id}`,
+  );
+  return { status: String(resp?.status || "") };
+}
+
+export interface EnterpriseRevisionInput extends EnterpriseActivityBase {
+  revision_round: number;
+  comment: string;
+}
+
+export async function enterpriseBeginRevisionActivity(input: EnterpriseRevisionInput): Promise<{ ok: boolean }> {
+  const cfg = adapterConfigFromEnv();
+  await callPython("POST", "/internal/workflow/enterprise/begin-revision", { ...input } as Record<string, unknown>, cfg, `${input.run_id}:revision:${input.revision_round}`);
+  return { ok: true };
+}
+
+export interface EnterpriseFailInput extends EnterpriseActivityBase {
+  round?: number;
+  error: string;
+  detail: string;
+  draft?: string;
+  citations?: EnterpriseEvidence[];
+}
+
+export async function enterpriseFailActivity(input: EnterpriseFailInput): Promise<{ ok: boolean }> {
+  const cfg = adapterConfigFromEnv();
+  await callPython("POST", "/internal/workflow/enterprise/fail", { ...input } as Record<string, unknown>, cfg, `${input.run_id}:fail:${input.round ?? 0}`);
+  return { ok: true };
+}
+
+export interface EnterpriseCancelInput extends EnterpriseActivityBase {
+  round: number;
+  detail: string;
+}
+
+export async function enterpriseCancelActivity(input: EnterpriseCancelInput): Promise<{ ok: boolean }> {
+  const cfg = adapterConfigFromEnv();
+  await callPython("POST", "/internal/workflow/enterprise/cancel", { ...input } as Record<string, unknown>, cfg, `${input.run_id}:cancel:${input.round}`);
+  return { ok: true };
+}
+
+// ── 阶段 4：Stagehand 浏览器发布（账号隔离 / 显式确认 / 远端回执对账）──
+
+export interface PublishResolveInput {
+  job_id: string;
+  tenant_id: string;
+  workspace_id: string;
+  user_id: string;
+  platform: string;
+  account_id: string;
+}
+
+export async function publishResolveAccountActivity(input: PublishResolveInput): Promise<PublishAccountResolution> {
+  const cfg = adapterConfigFromEnv();
+  const resp = await callPython<PublishAccountResolution>(
+    "POST",
+    "/internal/workflow/publish/account/resolve",
+    { ...input } as Record<string, unknown>,
+    cfg,
+    `${input.job_id}:account-resolve`,
+  );
+  return {
+    ok: Boolean(resp?.ok),
+    platform: resp?.platform,
+    account_ref: resp?.account_ref,
+    storage_state_path: resp?.storage_state_path,
+    isolated: resp?.isolated,
+    error: resp?.error,
+    code: resp?.code,
+  };
+}
+
+export interface PublishConfirmInput {
+  job_id: string;
+  tenant_id: string;
+  workspace_id: string;
+  user_id: string;
+  round: number;
+  request_id: string;
+  action: string;
+  actor: string;
+  platform: string;
+  account_ref: string;
+}
+
+export async function publishRecordConfirmationActivity(input: PublishConfirmInput): Promise<{ recorded: boolean }> {
+  const cfg = adapterConfigFromEnv();
+  const resp = await callPython<{ recorded?: boolean }>(
+    "POST",
+    "/internal/workflow/publish/confirm",
+    { ...input } as Record<string, unknown>,
+    cfg,
+    `${input.job_id}:confirm:${input.round}:${input.request_id}`,
+  );
+  return { recorded: resp?.recorded !== false };
+}
+
+export interface PublishExecuteInput {
+  job_id: string;
+  tenant_id: string;
+  workspace_id: string;
+  user_id: string;
+  platform: string;
+  title: string;
+  content: string;
+  tags: string[];
+  category: string;
+  article_type: string;
+  pub_type: string;
+  history_id: string;
+  account_ref: string;
+  confirmation_request_id: string;
+  attempt: number;
+  idempotency_key: string;
+}
+
+export async function publishExecuteActivity(input: PublishExecuteInput): Promise<PublishExecuteResult> {
+  const cfg = { ...adapterConfigFromEnv(), timeoutMs: Number(process.env.PUBLISH_EXECUTE_TIMEOUT_MS || "240000") };
+  try {
+    const resp = await callPython<PublishExecuteResult>(
+      "POST",
+      "/internal/workflow/publish/execute",
+      { ...input } as Record<string, unknown>,
+      cfg,
+      input.idempotency_key,
+    );
+    return {
+      success: Boolean(resp?.success),
+      url: resp?.url,
+      message: resp?.message,
+      remote_id: resp?.remote_id,
+      receipt: resp?.receipt,
+      uncertain: Boolean(resp?.uncertain),
+      already_published: Boolean(resp?.already_published),
+      error: resp?.error,
+      code: resp?.code,
+    };
+  } catch (err) {
+    // 网络/超时/5xx：结果未知（本次尝试可能已在远端生效）→ 交由对账 Activity 核对远端状态
+    const e = err as { statusCode?: number; ambiguous?: boolean; message?: string };
+    if (e.ambiguous || (e.statusCode === undefined) || (e.statusCode || 0) >= 500) {
+      return { success: false, uncertain: true, error: (e.message || "publish request failed").slice(0, 300), code: "result_unknown" };
+    }
+    return { success: false, uncertain: false, error: (e.message || "publish rejected").slice(0, 300), code: "request_rejected" };
+  }
+}
+
+export interface PublishReconcileInput {
+  job_id: string;
+  tenant_id: string;
+  workspace_id: string;
+  user_id: string;
+  platform: string;
+  title: string;
+  account_ref: string;
+  idempotency_key: string;
+}
+
+export async function publishReconcileActivity(input: PublishReconcileInput): Promise<PublishReconcileResult> {
+  const cfg = adapterConfigFromEnv();
+  try {
+    const resp = await callPython<PublishReconcileResult>(
+      "POST",
+      "/internal/workflow/publish/reconcile",
+      { ...input } as Record<string, unknown>,
+      cfg,
+      `${input.job_id}:reconcile:${input.idempotency_key}`,
+    );
+    const status = resp?.status === "published" || resp?.status === "not_published" ? resp.status : "unknown";
+    return { status, url: resp?.url, remote_id: resp?.remote_id, detail: resp?.detail, receipt: resp?.receipt };
+  } catch (err) {
+    return { status: "unknown", detail: `reconcile failed: ${(err as Error).message}`.slice(0, 300) };
+  }
+}
+
+export interface PublishOutcomeInput {
+  job_id: string;
+  tenant_id: string;
+  workspace_id: string;
+  user_id: string;
+  status: string;
+  url?: string;
+  remote_id?: string;
+  error?: string;
+  detail?: string;
+  attempts: number;
+  account_ref?: string;
+}
+
+export async function publishRecordOutcomeActivity(input: PublishOutcomeInput): Promise<{ recorded: boolean }> {
+  const cfg = adapterConfigFromEnv();
+  try {
+    const resp = await callPython<{ recorded?: boolean }>(
+      "POST",
+      "/internal/workflow/publish/outcome",
+      { ...input } as Record<string, unknown>,
+      cfg,
+      `${input.job_id}:outcome:${input.status}:${input.attempts}`,
+    );
+    return { recorded: resp?.recorded !== false };
+  } catch {
+    // 终态回写失败不阻塞 Workflow 返回；Python 侧对账可补齐
+    return { recorded: false };
+  }
+}

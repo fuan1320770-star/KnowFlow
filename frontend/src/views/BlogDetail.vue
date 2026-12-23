@@ -83,12 +83,15 @@
       :account-status="publishAccountStatus"
       :status="publishStatus"
       :show-help="showCookieHelp"
+      :pending-job="pendingPublishJob"
+      :is-confirming="isConfirmingPublish"
       @close="closePublishModal"
       @update:platform="handlePublishPlatformChange"
       @update:cookie="publishCookie = $event"
       @toggle-help="showCookieHelp = !showCookieHelp"
       @bind-account="handleBindPublishAccount"
       @publish="handlePublish"
+      @confirm-publish="handleConfirmPublish"
     />
 
     <!-- 底部备案信息 -->
@@ -162,7 +165,10 @@ const {
   closePublishModal,
   refreshPublishAccountStatus,
   bindPublishAccount,
-  doPublish
+  doPublish,
+  pendingPublishJob,
+  isConfirmingPublish,
+  confirmPublishJob
 } = usePublish()
 
 // 下载处理
@@ -202,6 +208,11 @@ const handlePublish = () => {
     (message) => showToast(message, 'error'),
     route.params.id as string
   )
+}
+
+// 阶段 4：显式确认发布（approve 才执行；reject 取消）
+const handleConfirmPublish = (action: 'approve' | 'reject') => {
+  confirmPublishJob(action, (message) => showToast(message, 'error'))
 }
 
 // 生命周期

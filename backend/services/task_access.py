@@ -88,7 +88,7 @@ def task_permissions(user, task_id: str) -> List[str]:
         if not actor or not svc.is_member(tenant, workspace_id, actor):
             return []
         perms = svc.permissions_for(tenant, workspace_id, actor)
-        return [p for p in ("task:read", "task:approve", "task:cancel", "task:create") if p == "task:read" or p in perms]
+        return [p for p in ("task:read", "task:approve", "task:cancel", "task:create", "publish:write", "publish:confirm") if p == "task:read" or p in perms]
     except Exception:
         return []
 

@@ -42,12 +42,23 @@ class PublishAccountService:
         safe_account = "".join(ch for ch in account if ch.isalnum() or ch in ("-", "_")) or "default"
         return self.base_dir / safe_account / f"{platform_id}.json"
 
-    def get_state_path(self, platform: str, account_id: Optional[str] = None) -> Optional[str]:
-        path = self._state_path(platform, account_id)
+    def scoped_account_ref(self, platform: str, *, tenant_id: str = "", workspace_id: str = "", user_id: str = "", account_id: Optional[str] = None) -> str:
+        """阶段 4：账号隔离作用域（租户/空间/用户/平台/账号 → 独立登录态目录）。"""
+        from services.publish_job_service import resolve_account_ref
+
+        return resolve_account_ref(tenant_id or "default", workspace_id or "", user_id or "", platform, account_id or self.account_id)
+
+    def _scoped_state_path(self, platform: str, account_ref: str) -> Path:
+        from services.publish_job_service import isolated_state_path
+
+        return isolated_state_path(account_ref, self._safe_platform(platform))
+
+    def get_state_path(self, platform: str, account_id: Optional[str] = None, *, account_ref: str = "") -> Optional[str]:
+        path = self._scoped_state_path(platform, account_ref) if account_ref else self._state_path(platform, account_id)
         return str(path) if path.exists() else None
 
-    def get_status(self, platform: str, account_id: Optional[str] = None) -> dict:
-        path = self._state_path(platform, account_id)
+    def get_status(self, platform: str, account_id: Optional[str] = None, *, account_ref: str = "") -> dict:
+        path = self._scoped_state_path(platform, account_ref) if account_ref else self._state_path(platform, account_id)
         platform_id = self._safe_platform(platform)
         config = self.publisher.engine.load_config(platform_id)
         stat = path.stat() if path.exists() else None
@@ -56,21 +67,23 @@ class PublishAccountService:
             "platform_name": config.get("platform", {}).get("name", platform_id),
             "bound": path.exists(),
             "account_id": (account_id or self.account_id).strip() or "default",
+            "account_ref": account_ref,
+            "isolated": bool(account_ref),
             "updated_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(stat.st_mtime)) if stat else "",
         }
 
-    def list_status(self, account_id: Optional[str] = None) -> list[dict]:
-        return [self.get_status(platform, account_id) for platform in self.publisher.get_supported_platforms()]
+    def list_status(self, account_id: Optional[str] = None, *, account_ref: str = "") -> list[dict]:
+        return [self.get_status(platform, account_id, account_ref=account_ref) for platform in self.publisher.get_supported_platforms()]
 
-    def remove(self, platform: str, account_id: Optional[str] = None) -> bool:
-        path = self._state_path(platform, account_id)
+    def remove(self, platform: str, account_id: Optional[str] = None, *, account_ref: str = "") -> bool:
+        path = self._scoped_state_path(platform, account_ref) if account_ref else self._state_path(platform, account_id)
         if path.exists():
             path.unlink()
             return True
         return False
 
-    async def bind(self, platform: str, account_id: Optional[str] = None, timeout_seconds: int = 180) -> dict:
-        """打开平台登录页，等待用户扫码登录并保存登录态。"""
+    async def bind(self, platform: str, account_id: Optional[str] = None, timeout_seconds: int = 180, *, account_ref: str = "") -> dict:
+        """打开平台登录页，等待用户扫码登录并保存登录态（account_ref 指定时写入隔离作用域目录）。"""
         platform_id = self._safe_platform(platform)
         config = self.publisher.engine.load_config(platform_id)
         platform_name = config.get("platform", {}).get("name", platform_id)
@@ -78,7 +91,7 @@ class PublishAccountService:
         if not editor_url:
             raise ValueError(f"{platform_name} 未配置 editor_url")
 
-        state_path = self._state_path(platform_id, account_id)
+        state_path = self._scoped_state_path(platform_id, account_ref) if account_ref else self._state_path(platform_id, account_id)
         state_path.parent.mkdir(parents=True, exist_ok=True)
 
         timeout_seconds = max(30, min(int(timeout_seconds or 180), 600))

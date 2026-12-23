@@ -9,16 +9,37 @@
  * - GET  /internal/workflows/by-task/<task_id>          按 task_id 查询（启动结果未知时的查询入口）
  * - GET  /internal/workflows/health                     健康检查
  * - GET  /internal/tools                                工具注册表
+ * 阶段 4：
+ * - POST /internal/workflows/enterprise                 启动企业审核流 Workflow（run_id 幂等，稳定 workflow_id）
+ * - POST /internal/workflows/enterprise/<workflow_id>/signal/approval  审批 Signal（round + request_id 去重）
+ * - POST /internal/workflows/enterprise/<workflow_id>/cancel            取消
+ * - GET  /internal/workflows/enterprise/<workflow_id>                   查询状态
+ * - POST /internal/workflows/publish                    启动 Stagehand 发布 Workflow（job_id 幂等）
+ * - POST /internal/workflows/publish/<workflow_id>/signal/confirmation  发布确认 Signal（round + request_id 去重）
+ * - POST /internal/workflows/publish/<workflow_id>/cancel               取消
+ * - GET  /internal/workflows/publish/<workflow_id>                      查询状态
  */
 import http from "node:http";
 import crypto from "node:crypto";
 import { TemporalGateway } from "./temporal.js";
 import { listTools } from "./tools.js";
-import type { ApprovalSignal, BlogTaskInput } from "./contracts.js";
+import type {
+  ApprovalSignal,
+  BlogTaskInput,
+  EnterpriseApprovalSignal,
+  EnterpriseReviewInput,
+  PublishConfirmationSignal,
+  PublishJobInput,
+} from "./contracts.js";
 import { SCHEMA_VERSION } from "./contracts.js";
 
+type GatewayLike = Pick<TemporalGateway, "startBlogWorkflow" | "describeWorkflow" | "signalApproval" | "cancelWorkflow"> &
+  Partial<Pick<TemporalGateway,
+    | "startEnterpriseWorkflow" | "signalEnterpriseApproval" | "describeEnterpriseWorkflow" | "cancelEnterpriseWorkflow"
+    | "startPublishWorkflow" | "signalPublishConfirmation" | "describePublishWorkflow" | "cancelPublishWorkflow">>;
+
 export interface ServerDeps {
-  gateway?: Pick<TemporalGateway, "startBlogWorkflow" | "describeWorkflow" | "signalApproval" | "cancelWorkflow">;
+  gateway?: GatewayLike;
   hmacSecret?: string;
   timestampWindowSeconds?: number;
 }
@@ -63,9 +84,17 @@ function sendJson(res: http.ServerResponse, status: number, payload: unknown): v
 /** workflow_id -> task_id 的本地索引（describe 查询不到时按 task 映射兜底；重启后由 TS 侧按 ID 约定重建）。 */
 const taskIndex = new Map<string, string>();
 
-function workflowIdForTask(taskId: string): string {
-  const prefix = "blog";
+function workflowIdForTask(taskId: string, prefix = "blog"): string {
   return `${prefix}-${String(taskId || "").trim() || "unknown"}`;
+}
+
+/** 企业审核流/发布 Workflow 的网关方法在旧 FakeGateway 中可能缺失：缺失时返回 503（调用方按结果未知处理）。 */
+function requireGatewayMethod<K extends keyof TemporalGateway>(gateway: GatewayLike, method: K): TemporalGateway[K] {
+  const fn = (gateway as unknown as Record<string, unknown>)[method as string];
+  if (typeof fn !== "function") {
+    throw Object.assign(new Error(`gateway method unavailable: ${String(method)}`), { unavailable: true });
+  }
+  return fn as TemporalGateway[K];
 }
 
 export function createServer(deps: ServerDeps = {}): http.Server {
@@ -147,6 +176,125 @@ export function createServer(deps: ServerDeps = {}): http.Server {
         const workflowId = decodeURIComponent(cancelMatch[1]);
         const out = await gateway.cancelWorkflow(workflowId, json);
         return sendJson(res, 202, { success: true, ...out });
+      }
+
+      // ── 阶段 4：企业审核流 ──
+      if (method === "POST" && path === "/internal/workflows/enterprise") {
+        const input = json as unknown as EnterpriseReviewInput;
+        if (!input.run_id) return sendJson(res, 400, { success: false, error: "run_id is required" });
+        if (!input.workflow_id) input.workflow_id = workflowIdForTask(input.run_id, "enterprise");
+        if (!input.schema_version) input.schema_version = SCHEMA_VERSION;
+        if (!input.input) input.input = {};
+        try {
+          const result = await requireGatewayMethod(gateway, "startEnterpriseWorkflow").call(gateway, input);
+          taskIndex.set(input.run_id, result.workflow_id);
+          return sendJson(res, 202, { success: true, ...result });
+        } catch (err) {
+          if ((err as { unavailable?: boolean }).unavailable) return sendJson(res, 503, { success: false, error: (err as Error).message });
+          throw err;
+        }
+      }
+      const entApprovalMatch = path.match(/^\/internal\/workflows\/enterprise\/([^/]+)\/signal\/approval$/);
+      if (method === "POST" && entApprovalMatch) {
+        const workflowId = decodeURIComponent(entApprovalMatch[1]);
+        const signal: EnterpriseApprovalSignal = {
+          run_id: String(json.run_id || ""),
+          round: Number(json.round || 0),
+          request_id: String(json.request_id || ""),
+          action: String(json.action || "approve") as EnterpriseApprovalSignal["action"],
+          comment: String(json.comment || ""),
+          actor: String(json.actor || ""),
+        };
+        if (!signal.request_id) return sendJson(res, 400, { success: false, error: "request_id is required" });
+        if (!["approve", "revise", "reject"].includes(signal.action)) {
+          return sendJson(res, 400, { success: false, error: "action must be approve, revise or reject" });
+        }
+        try {
+          const out = await requireGatewayMethod(gateway, "signalEnterpriseApproval").call(gateway, workflowId, signal);
+          return sendJson(res, 202, { success: true, ...out });
+        } catch (err) {
+          const message = (err as Error).message || "";
+          if ((err as { unavailable?: boolean }).unavailable) return sendJson(res, 503, { success: false, error: message });
+          if (/not found|NotFound/i.test(message)) return sendJson(res, 404, { success: false, error: message });
+          return sendJson(res, 503, { success: false, error: message });
+        }
+      }
+      const entCancelMatch = path.match(/^\/internal\/workflows\/enterprise\/([^/]+)\/cancel$/);
+      if (method === "POST" && entCancelMatch) {
+        const workflowId = decodeURIComponent(entCancelMatch[1]);
+        try {
+          const out = await requireGatewayMethod(gateway, "cancelEnterpriseWorkflow").call(gateway, workflowId, json);
+          return sendJson(res, 202, { success: true, ...out });
+        } catch (err) {
+          if ((err as { unavailable?: boolean }).unavailable) return sendJson(res, 503, { success: false, error: (err as Error).message });
+          throw err;
+        }
+      }
+      const entDescribeMatch = path.match(/^\/internal\/workflows\/enterprise\/([^/]+)$/);
+      if (method === "GET" && entDescribeMatch) {
+        const workflowId = decodeURIComponent(entDescribeMatch[1]);
+        const info = await requireGatewayMethod(gateway, "describeEnterpriseWorkflow").call(gateway, workflowId);
+        if (!info) return sendJson(res, 404, { success: false, error: "workflow not found" });
+        return sendJson(res, 200, { success: true, workflow: info, status: info.status, pending_approval_round: info.pending_approval_round || 0 });
+      }
+
+      // ── 阶段 4：Stagehand 浏览器发布 ──
+      if (method === "POST" && path === "/internal/workflows/publish") {
+        const input = json as unknown as PublishJobInput;
+        if (!input.job_id) return sendJson(res, 400, { success: false, error: "job_id is required" });
+        if (!input.workflow_id) input.workflow_id = workflowIdForTask(input.job_id, "publish");
+        if (!input.schema_version) input.schema_version = SCHEMA_VERSION;
+        try {
+          const result = await requireGatewayMethod(gateway, "startPublishWorkflow").call(gateway, input);
+          taskIndex.set(input.job_id, result.workflow_id);
+          return sendJson(res, 202, { success: true, ...result });
+        } catch (err) {
+          if ((err as { unavailable?: boolean }).unavailable) return sendJson(res, 503, { success: false, error: (err as Error).message });
+          throw err;
+        }
+      }
+      const pubConfirmMatch = path.match(/^\/internal\/workflows\/publish\/([^/]+)\/signal\/confirmation$/);
+      if (method === "POST" && pubConfirmMatch) {
+        const workflowId = decodeURIComponent(pubConfirmMatch[1]);
+        const signal: PublishConfirmationSignal = {
+          job_id: String(json.job_id || ""),
+          round: Number(json.round || 0),
+          request_id: String(json.request_id || ""),
+          action: String(json.action || "approve") as PublishConfirmationSignal["action"],
+          actor: String(json.actor || ""),
+          comment: String(json.comment || ""),
+        };
+        if (!signal.request_id) return sendJson(res, 400, { success: false, error: "request_id is required" });
+        if (signal.action !== "approve" && signal.action !== "reject") {
+          return sendJson(res, 400, { success: false, error: "action must be approve or reject" });
+        }
+        try {
+          const out = await requireGatewayMethod(gateway, "signalPublishConfirmation").call(gateway, workflowId, signal);
+          return sendJson(res, 202, { success: true, ...out });
+        } catch (err) {
+          const message = (err as Error).message || "";
+          if ((err as { unavailable?: boolean }).unavailable) return sendJson(res, 503, { success: false, error: message });
+          if (/not found|NotFound/i.test(message)) return sendJson(res, 404, { success: false, error: message });
+          return sendJson(res, 503, { success: false, error: message });
+        }
+      }
+      const pubCancelMatch = path.match(/^\/internal\/workflows\/publish\/([^/]+)\/cancel$/);
+      if (method === "POST" && pubCancelMatch) {
+        const workflowId = decodeURIComponent(pubCancelMatch[1]);
+        try {
+          const out = await requireGatewayMethod(gateway, "cancelPublishWorkflow").call(gateway, workflowId, json);
+          return sendJson(res, 202, { success: true, ...out });
+        } catch (err) {
+          if ((err as { unavailable?: boolean }).unavailable) return sendJson(res, 503, { success: false, error: (err as Error).message });
+          throw err;
+        }
+      }
+      const pubDescribeMatch = path.match(/^\/internal\/workflows\/publish\/([^/]+)$/);
+      if (method === "GET" && pubDescribeMatch) {
+        const workflowId = decodeURIComponent(pubDescribeMatch[1]);
+        const info = await requireGatewayMethod(gateway, "describePublishWorkflow").call(gateway, workflowId);
+        if (!info) return sendJson(res, 404, { success: false, error: "workflow not found" });
+        return sendJson(res, 200, { success: true, workflow: info, status: info.status, pending_approval_round: info.pending_approval_round || 0 });
       }
 
       const describeMatch = path.match(/^\/internal\/workflows\/([^/]+)$/);

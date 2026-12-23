@@ -89,6 +89,34 @@ class WorkflowTsClient:
                 return None
             raise
 
+    # ── 阶段 4：企业审核流 Workflow（TS Temporal）──
+
+    def start_enterprise_workflow(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request("POST", "/internal/workflows/enterprise", payload)
+
+    def signal_enterprise_approval(self, workflow_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request("POST", f"/internal/workflows/enterprise/{workflow_id}/signal/approval", payload)
+
+    def describe_enterprise_workflow(self, workflow_id: str) -> Dict[str, Any]:
+        return self._request("GET", f"/internal/workflows/enterprise/{workflow_id}", None)
+
+    def cancel_enterprise_workflow(self, workflow_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request("POST", f"/internal/workflows/enterprise/{workflow_id}/cancel", payload)
+
+    # ── 阶段 4：Stagehand 发布 Workflow（TS Temporal）──
+
+    def start_publish_workflow(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request("POST", "/internal/workflows/publish", payload)
+
+    def signal_publish_confirmation(self, workflow_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request("POST", f"/internal/workflows/publish/{workflow_id}/signal/confirmation", payload)
+
+    def describe_publish_workflow(self, workflow_id: str) -> Dict[str, Any]:
+        return self._request("GET", f"/internal/workflows/publish/{workflow_id}", None)
+
+    def cancel_publish_workflow(self, workflow_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        return self._request("POST", f"/internal/workflows/publish/{workflow_id}/cancel", payload)
+
 
 def get_client() -> WorkflowTsClient:
     return WorkflowTsClient()

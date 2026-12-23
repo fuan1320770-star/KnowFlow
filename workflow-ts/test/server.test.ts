@@ -27,6 +27,40 @@ class FakeGateway {
     this.cancelled.push(workflowId);
     return { cancelled: true, status: "cancelled" };
   }
+  enterpriseStarted: unknown[] = [];
+  enterpriseSignals: { workflowId: string; signal: unknown }[] = [];
+  publishStarted: unknown[] = [];
+  publishSignals: { workflowId: string; signal: unknown }[] = [];
+  async startEnterpriseWorkflow(input: { workflow_id: string }) {
+    this.enterpriseStarted.push(input);
+    return { workflow_id: input.workflow_id, run_id: "run-e1", already_exists: false };
+  }
+  async signalEnterpriseApproval(workflowId: string, signal: unknown) {
+    this.enterpriseSignals.push({ workflowId, signal });
+    return { delivered: true };
+  }
+  async describeEnterpriseWorkflow(workflowId: string) {
+    return { workflow_id: workflowId, run_id: "run-e1", status: "running", pending_approval_round: 1 };
+  }
+  async cancelEnterpriseWorkflow(workflowId: string, _payload: unknown) {
+    this.cancelled.push(workflowId);
+    return { cancelled: true, status: "cancelled" };
+  }
+  async startPublishWorkflow(input: { workflow_id: string }) {
+    this.publishStarted.push(input);
+    return { workflow_id: input.workflow_id, run_id: "run-p1", already_exists: false };
+  }
+  async signalPublishConfirmation(workflowId: string, signal: unknown) {
+    this.publishSignals.push({ workflowId, signal });
+    return { delivered: true };
+  }
+  async describePublishWorkflow(workflowId: string) {
+    return { workflow_id: workflowId, run_id: "run-p1", status: "running", pending_approval_round: 1 };
+  }
+  async cancelPublishWorkflow(workflowId: string, _payload: unknown) {
+    this.cancelled.push(workflowId);
+    return { cancelled: true, status: "cancelled" };
+  }
 }
 
 async function request(server: http.Server, method: string, path: string, payload?: unknown, opts: { signed?: boolean; timestamp?: number } = {}) {
@@ -111,5 +145,83 @@ describe("workflow-ts internal API", () => {
     const desc = await request(server, "GET", "/internal/workflows/blog-t2");
     expect(desc.json.status).toBe("running");
     expect(desc.json.pending_approval_round).toBe(1);
+  });
+});
+describe("workflow-ts internal API — phase 4 (enterprise review + stagehand publish)", () => {
+  let server: http.Server;
+  let gateway: FakeGateway;
+
+  async function setup() {
+    gateway = new FakeGateway();
+    server = createServer({ gateway: gateway as never, hmacSecret: SECRET });
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+  }
+
+  afterEach(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it("starts an enterprise review workflow with stable id and rejects unsigned calls", async () => {
+    await setup();
+    const input = { run_id: "wf_abc", template_id: "knowledge_qa", name: "n", input: { topic: "t" } };
+    const unsigned = await request(server, "POST", "/internal/workflows/enterprise", input, { signed: false });
+    expect(unsigned.status).toBe(401);
+    const resp = await request(server, "POST", "/internal/workflows/enterprise", input);
+    expect(resp.status).toBe(202);
+    expect(resp.json.workflow_id).toBe("enterprise-wf_abc");
+    expect(gateway.enterpriseStarted.length).toBe(1);
+  });
+
+  it("delivers enterprise approval signal and validates action", async () => {
+    await setup();
+    const bad = await request(server, "POST", "/internal/workflows/enterprise/enterprise-wf_abc/signal/approval", {
+      run_id: "wf_abc", round: 1, request_id: "r1", action: "maybe",
+    });
+    expect(bad.status).toBe(400);
+    const resp = await request(server, "POST", "/internal/workflows/enterprise/enterprise-wf_abc/signal/approval", {
+      run_id: "wf_abc", round: 1, request_id: "r1", action: "revise", comment: "tighten",
+    });
+    expect(resp.status).toBe(202);
+    expect(gateway.enterpriseSignals[0].workflowId).toBe("enterprise-wf_abc");
+    expect((gateway.enterpriseSignals[0].signal as { action: string }).action).toBe("revise");
+    const desc = await request(server, "GET", "/internal/workflows/enterprise/enterprise-wf_abc");
+    expect(desc.status).toBe(200);
+    expect(desc.json.pending_approval_round).toBe(1);
+  });
+
+  it("starts a publish workflow and delivers confirmation signals only with approve/reject", async () => {
+    await setup();
+    const input = { job_id: "job_1", platform: "csdn", title: "t", content: "c" };
+    const started = await request(server, "POST", "/internal/workflows/publish", input);
+    expect(started.status).toBe(202);
+    expect(started.json.workflow_id).toBe("publish-job_1");
+    const bad = await request(server, "POST", "/internal/workflows/publish/publish-job_1/signal/confirmation", {
+      job_id: "job_1", round: 1, request_id: "c1", action: "confirm",
+    });
+    expect(bad.status).toBe(400);
+    const ok = await request(server, "POST", "/internal/workflows/publish/publish-job_1/signal/confirmation", {
+      job_id: "job_1", round: 1, request_id: "c1", action: "approve", actor: "u1",
+    });
+    expect(ok.status).toBe(202);
+    expect(gateway.publishSignals[0].workflowId).toBe("publish-job_1");
+    const cancelled = await request(server, "POST", "/internal/workflows/publish/publish-job_1/cancel", { job_id: "job_1" });
+    expect(cancelled.status).toBe(202);
+    expect(gateway.cancelled).toContain("publish-job_1");
+  });
+
+  it("reports 503 when the gateway lacks phase 4 methods (older gateway contracts)", async () => {
+    const minimal = new FakeGateway();
+    server = createServer({
+      gateway: {
+        startBlogWorkflow: minimal.startBlogWorkflow.bind(minimal),
+        describeWorkflow: minimal.describeWorkflow.bind(minimal),
+        signalApproval: minimal.signalApproval.bind(minimal),
+        cancelWorkflow: minimal.cancelWorkflow.bind(minimal),
+      } as never,
+      hmacSecret: SECRET,
+    });
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const resp = await request(server, "POST", "/internal/workflows/publish", { job_id: "j2", platform: "csdn", title: "t", content: "c" });
+    expect(resp.status).toBe(503);
   });
 });

@@ -71,6 +71,7 @@
         </div>
 
         <button
+          v-if="!pendingJob"
           class="publish-submit-btn"
           :disabled="isPublishing"
           @click="$emit('publish')"
@@ -83,6 +84,28 @@
           </svg>
           {{ isPublishing ? '发布中...' : '立即发布' }}
         </button>
+
+        <!-- 阶段 4：显式发布确认（未确认不会执行到平台） -->
+        <div v-if="pendingJob" class="publish-confirm-card" data-testid="publish-confirm-card">
+          <div class="publish-confirm-title">请确认发布到 {{ accountStatus?.platform_name || platform }}</div>
+          <div class="publish-confirm-desc">将使用当前账号绑定的登录态发布文章，确认后才会真正执行。</div>
+          <div class="publish-confirm-actions">
+            <button
+              class="publish-confirm-btn primary"
+              :disabled="isConfirming"
+              @click="$emit('confirm-publish', 'approve')"
+            >
+              {{ isConfirming ? '确认中...' : '确认发布' }}
+            </button>
+            <button
+              class="publish-confirm-btn"
+              :disabled="isConfirming"
+              @click="$emit('confirm-publish', 'reject')"
+            >
+              取消
+            </button>
+          </div>
+        </div>
 
         <div v-if="status.show" class="publish-status" :class="{ success: status.success }">
           {{ status.message }}
@@ -109,6 +132,12 @@ interface PublishAccountStatus {
   updated_at: string
 }
 
+interface PendingPublishJob {
+  job_id: string
+  status: string
+  pending_confirmation_round?: number
+}
+
 interface Props {
   show?: boolean
   platform?: string
@@ -118,6 +147,8 @@ interface Props {
   accountStatus?: PublishAccountStatus | null
   status?: PublishStatus
   showHelp?: boolean
+  pendingJob?: PendingPublishJob | null
+  isConfirming?: boolean
 }
 
 defineProps<Props>()
@@ -128,6 +159,7 @@ defineEmits<{
   toggleHelp: []
   bindAccount: []
   publish: []
+  'confirm-publish': [action: 'approve' | 'reject']
 }>()
 </script>
 

@@ -154,3 +154,110 @@ export interface ProgressEvent {
   data: Record<string, unknown>;
   ts: string;
 }
+
+// ── 阶段 4：企业审核流（TS Temporal 迁移）──
+
+export interface EnterpriseReviewInput {
+  run_id: string;
+  workflow_id: string;
+  tenant_id: string;
+  workspace_id: string;
+  user_id: string;
+  template_id: string;
+  name: string;
+  input: Record<string, unknown>;
+  approval_timeout_seconds?: number;
+  max_rounds?: number;
+  schema_version?: string;
+}
+
+export interface EnterpriseApprovalSignal {
+  run_id: string;
+  round: number;
+  request_id: string;
+  action: "approve" | "revise" | "reject";
+  comment?: string;
+  actor?: string;
+}
+
+export interface EnterpriseEvidence {
+  document_id: string;
+  chunk_id: string;
+  title: string;
+  content: string;
+  score?: number;
+}
+
+export interface EnterpriseRetrieveResult {
+  results: EnterpriseEvidence[];
+  degraded?: boolean;
+}
+
+export interface EnterpriseDraftResult {
+  draft: string;
+  source?: string;
+  citations?: EnterpriseEvidence[];
+  degraded?: boolean;
+}
+
+// ── 阶段 4：Stagehand 浏览器发布（账号隔离 / 发布确认 / 远端回执对账）──
+
+export interface PublishJobInput {
+  job_id: string;
+  workflow_id: string;
+  tenant_id: string;
+  workspace_id: string;
+  user_id: string;
+  platform: string;
+  account_id?: string;
+  title: string;
+  content: string;
+  tags?: string[];
+  category?: string;
+  article_type?: string;
+  pub_type?: string;
+  history_id?: string;
+  approval_timeout_seconds?: number;
+  max_attempts?: number;
+  schema_version?: string;
+}
+
+export interface PublishConfirmationSignal {
+  job_id: string;
+  round: number;
+  request_id: string;
+  action: "approve" | "reject";
+  actor?: string;
+  comment?: string;
+}
+
+export interface PublishAccountResolution {
+  ok: boolean;
+  platform?: string;
+  account_ref?: string;
+  storage_state_path?: string;
+  isolated?: boolean;
+  error?: string;
+  code?: string;
+}
+
+export interface PublishExecuteResult {
+  success: boolean;
+  url?: string;
+  message?: string;
+  remote_id?: string;
+  receipt?: Record<string, unknown>;
+  /** 结果未知（超时/网络中断等）：先核对远端状态，再决定重试或转人工 */
+  uncertain?: boolean;
+  already_published?: boolean;
+  error?: string;
+  code?: string;
+}
+
+export interface PublishReconcileResult {
+  status: "published" | "not_published" | "unknown";
+  url?: string;
+  remote_id?: string;
+  detail?: string;
+  receipt?: Record<string, unknown>;
+}
