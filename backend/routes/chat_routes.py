@@ -254,11 +254,10 @@ def generate(session_id):
         return err, code
     from services.task_service import get_task_manager
     from services.task_dispatcher import is_redis_queue_mode, submit_task
+    import uuid as _uuid
 
-    task_id = task_manager.create_task() if not is_redis_queue_mode() else None
     if is_redis_queue_mode():
-        import uuid as _uuid
-        task_id = _uuid.uuid4().hex[:8]
+        task_id = f"task_{_uuid.uuid4().hex[:12]}"
         try:
             submit_task(
                 task_id, "chat",
@@ -270,6 +269,8 @@ def generate(session_id):
         except Exception as exc:
             return jsonify({"error": f"任务队列不可用: {exc}"}), 503
     else:
+        task_manager = get_task_manager()
+        task_id = task_manager.create_task()
         from services.chat.generate_service import run_chat_generate
         from flask import current_app
         run_chat_generate(
