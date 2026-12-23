@@ -61,6 +61,12 @@ def submit_task(
         target_length=payload.get("target_length", "medium") or "medium",
         image_style=payload.get("image_style") or None,
     )
+    try:
+        from services.workflow_engine.handoff import resolve_engine
+
+        engine = resolve_engine(payload.get("workflow_engine"), payload) if kind == "blog" else "python"
+    except Exception:
+        engine = "python"
     task = BlogTask(
         id=task_id,
         name=name or f"博客: {str(topic)[:30]}",
@@ -73,6 +79,7 @@ def submit_task(
         kind=kind,
         session_id=session_id,
         idempotency_key=idempotency_key,
+        engine=engine,
         payload=dict(payload),
     )
     db = TaskDB()
@@ -90,6 +97,21 @@ def submit_task(
 
     actual_id, created = run_coroutine_sync(_submit())
     if created:
+        # 持久化任务映射（引擎归属 / 稳定 workflow_id / 租户 / 空间 / 所有者）；重复提交返回同一份映射
+        try:
+            from services.workflow_engine.handoff import prepare_task
+
+            prepare_task(actual_id, payload, engine=payload.get("workflow_engine"), user=None)
+        except Exception as exc:
+            logger.warning("[Dispatcher] 持久化任务映射失败（不影响入队）: %s", exc)
         redis_queue.enqueue(actual_id, task.priority.value, kind=kind)
         logger.info("[Dispatcher] 入队 task=%s kind=%s priority=%s", actual_id, kind, task.priority.value)
+    else:
+        # 重复提交：沿用既有任务映射（同一 task_id / workflow_id），不重复入队
+        try:
+            from services.workflow_engine.handoff import prepare_task
+
+            prepare_task(actual_id, payload, engine=payload.get("workflow_engine"), user=None)
+        except Exception:
+            pass
     return actual_id

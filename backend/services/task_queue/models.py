@@ -130,6 +130,8 @@ class BlogTask(BaseModel):
     error: Optional[str] = None
     interrupt_worker: Optional[str] = None
     interrupt_expires_at: Optional[datetime] = None
+    # 引擎归属：python（旧 LangGraph 路径）/ temporal（TS + Temporal 持久化执行）
+    engine: str = "python"
     payload: Optional[dict] = None  # 生成参数（JSON，存于 generation_config 的 __payload__ 键）
 
     def to_row_dict(self) -> dict:
@@ -171,6 +173,7 @@ class BlogTask(BaseModel):
             "error": self.error,
             "interrupt_worker": self.interrupt_worker,
             "interrupt_expires_at": self.interrupt_expires_at.isoformat() if self.interrupt_expires_at else None,
+            "engine": self.engine,
         }
 
 

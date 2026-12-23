@@ -207,6 +207,7 @@ TASK_QUEUE_EXTRA_COLUMNS: List[Tuple[str, str]] = [
     ("error", "TEXT"),
     ("interrupt_worker", "TEXT"),
     ("interrupt_expires_at", "TIMESTAMP"),
+    ("engine", "TEXT DEFAULT 'python'"),
 ]
 
 OWNERSHIP_INDEXES: List[Tuple[str, str, str]] = [

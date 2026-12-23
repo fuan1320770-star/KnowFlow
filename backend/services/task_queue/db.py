@@ -540,6 +540,7 @@ class TaskDB:
             error=row.get('error'),
             interrupt_worker=row.get('interrupt_worker'),
             interrupt_expires_at=TaskDB._parse_dt(row.get('interrupt_expires_at')),
+            engine=row.get('engine') or 'python',
             payload=payload,
         )
 

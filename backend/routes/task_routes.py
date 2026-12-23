@@ -182,6 +182,35 @@ def _stream_from_redis(task_id: str):
         if terminal:
             return
 
+        # 1.5) 先倒逼一次待投递事件补发（Redis 中断恢复后，事件在库里的 pending 记录）
+        try:
+            from services.workflow_engine.events import get_projector
+
+            get_projector(stream=stream).flush(task_id)
+        except Exception:
+            pass
+        for event in stream.replay(task_id, last_id=cursor):
+            yield _format_sse(event)
+            cursor = event['stream_id']
+            if _is_terminal_event(event['event'], event['data']):
+                terminal = True
+                break
+        if terminal:
+            return
+
+        # 1.6) 游标失效/缺口：以业务状态快照补报待审批与终态（按逻辑事件去重，不倒退）
+        try:
+            from services.workflow_engine.terminal import TerminalHandler
+
+            settlement = TerminalHandler().store.get_settlement(task_id)
+            if settlement is not None:
+                status = settlement.get('status') or 'completed'
+                event_type = 'complete' if status == 'completed' else ('cancelled' if status == 'cancelled' else 'error')
+                yield f"event: {event_type}\ndata: {json.dumps({'status': status, 'result_ref': settlement.get('result_ref'), 'from_snapshot': True}, ensure_ascii=False)}\n\n"
+                return
+        except Exception:
+            pass
+
         # 2) 持续阻塞读取
         while True:
             try:
@@ -318,20 +347,29 @@ def get_task_status(task_id: str):
 
         row = run_coroutine_sync(TaskDB().get_task(task_id))
         if row is not None:
-            return jsonify({
-                'success': True,
-                'task': {
-                    'task_id': row.id,
-                    'status': row.status.value,
-                    'current_stage': row.current_stage,
-                    'stage_progress': row.progress,
-                    'overall_progress': row.progress,
-                    'message': row.stage_detail,
-                    'error': row.error,
-                    'worker_id': row.worker_id,
-                    'attempts': row.attempts,
-                }
-            })
+            payload = {
+                'task_id': row.id,
+                'status': row.status.value,
+                'current_stage': row.current_stage,
+                'stage_progress': row.progress,
+                'overall_progress': row.progress,
+                'message': row.stage_detail,
+                'error': row.error,
+                'worker_id': row.worker_id,
+                'attempts': row.attempts,
+            }
+            # Temporal 引擎任务：附带审批轮次/引擎归属（来自持久化映射）
+            try:
+                from services.workflow_engine.store import WorkflowStore
+
+                mapping = WorkflowStore().get_map(task_id)
+                if mapping:
+                    payload['engine'] = mapping.get('engine') or 'temporal'
+                    payload['workflow_id'] = mapping.get('workflow_id')
+                    payload['pending_approval_round'] = int(mapping.get('pending_approval_round') or 0)
+            except Exception:
+                pass
+            return jsonify({'success': True, 'task': payload})
 
     return jsonify({'success': False, 'error': '任务不存在'}), 404
 
@@ -342,6 +380,23 @@ def cancel_task(task_id: str):
     denied = _task_access_denied(task_id)
     if denied is not None:
         return denied
+
+    # 按任务映射分派：Temporal 任务请求 Temporal 取消并等待确认
+    try:
+        from services.workflow_engine.approval import get_approval_handler
+
+        handler = get_approval_handler()
+        if handler.is_temporal_task(task_id):
+            body = request.get_json(silent=True) or {}
+            status, payload = handler.cancel(
+                task_id,
+                request_id=str(body.get('request_id') or request.headers.get('X-Request-Id') or ''),
+            )
+            return jsonify(payload), status
+    except Exception as exc:
+        logger.warning("Temporal 取消转发失败: %s", exc, exc_info=True)
+        return jsonify({'success': False, 'error': '取消服务暂不可用'}), 503
+
     task_manager = get_task_manager()
 
     if task_manager.cancel_task(task_id):

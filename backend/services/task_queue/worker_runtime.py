@@ -109,6 +109,7 @@ class WorkerRuntime:
             asyncio.create_task(self._resume_loop(stop)),
             asyncio.create_task(self._memory_sync_loop(stop)),
             asyncio.create_task(self._archive_loop(stop)),
+            asyncio.create_task(self._workflow_reconcile_loop(stop)),
         ]
         try:
             await asyncio.gather(*workers)
@@ -307,8 +308,15 @@ class WorkerRuntime:
                 self.worker_id, task.id, duration_ms, task.attempts,
             )
             # executor 正常返回但未写终态（自定义 executor / 无终态路径）→ 兜底标 completed
+            # 例外：Temporal 引擎任务交接成功即释放执行槽，终态由 TS -> Python 终态回写结算
             fresh = await self.db.get_task(task.id)
             if fresh and fresh.status.value in ("running", "assigned"):
+                if (task.kind or "blog").lower() == "blog" and _engine_for_task(task) == "temporal":
+                    # 交接成功：保留 running（等待 Temporal 终态回写），ACK 释放执行槽
+                    self.queue.ack(message.stream, message.message_id)
+                    self.queue.release_task_lock(task.id)
+                    logger.info("[Worker %s] 任务 %s 已交接 Temporal，释放执行槽", self.worker_id, task.id)
+                    return
                 await self.db.finish_task(
                     task.id, QueueStatus.COMPLETED.value,
                     progress=100, stage="done", detail="任务执行完成",
@@ -444,6 +452,42 @@ class WorkerRuntime:
                     break
                 logger.warning("[Worker %s] 归档任务异常: %s", self.worker_id, exc)
                 await asyncio.sleep(60)
+
+    async def _workflow_reconcile_loop(self, stop: asyncio.Event) -> None:
+        """持久化工作流对账（方案 §2 第 5 条）：补发待投递事件、补投审批 Signal、修复终态未回写任务。"""
+        if os.getenv("WORKFLOW_RECONCILE_ENABLED", "true").lower() == "false":
+            return
+        try:
+            from services.workflow_engine.config import get_config
+
+            if get_config().default_engine != "temporal":
+                # 未启用 Temporal 链路时仍做事件补发（成本低，能自愈 Redis 抖动导致的遗留事件）
+                pass
+        except Exception:
+            return
+        try:
+            from services.workflow_engine.reconcile import Reconciler
+
+            reconciler = Reconciler()
+        except Exception as exc:
+            logger.debug("[Worker %s] 对账初始化失败: %s", self.worker_id, exc)
+            return
+        interval = max(5.0, float(os.getenv("WORKFLOW_RECONCILE_INTERVAL_SECONDS", "30")))
+        loop = asyncio.get_running_loop()
+        while not self._stopping and not stop.is_set():
+            try:
+                await asyncio.sleep(interval)
+                if self._stopping:
+                    break
+                stats = await loop.run_in_executor(None, reconciler.run_once)
+                if stats.get("settled") or stats.get("events_flushed") or stats.get("approvals_resent"):
+                    logger.info("[Worker %s] 对账完成: %s", self.worker_id, stats)
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                if self._stopping:
+                    break
+                logger.debug("[Worker %s] 对账循环异常: %s", self.worker_id, exc)
 
     # ── 心跳 / 续租 ──
 
@@ -659,7 +703,9 @@ def default_executor(task: BlogTask, runtime: "WorkerRuntime") -> None:
         queue_bridge.set_runtime_context(db=runtime.db, queue=runtime.queue, worker_id=runtime.worker_id)
         try:
             kind = (task.kind or "blog").lower()
-            if kind == "xhs":
+            if kind == "blog" and _engine_for_task(task) == "temporal":
+                _handoff_temporal_task(task, task_manager, runtime)
+            elif kind == "xhs":
                 _execute_xhs(task, task_manager)
             elif kind == "chat":
                 _execute_chat(task, task_manager)
@@ -681,6 +727,37 @@ def default_executor(task: BlogTask, runtime: "WorkerRuntime") -> None:
                 pass
         reset_request_user(scope_token)
         task_id_context.reset(token)
+
+
+def _engine_for_task(task: BlogTask) -> str:
+    """引擎归属：任务行上持久化的 engine 字段优先（提交时写入），否则 payload，再否则环境默认。"""
+    for candidate in (getattr(task, "engine", None), (task.payload or {}).get("workflow_engine"), (task.payload or {}).get("engine")):
+        if candidate in ("python", "temporal"):
+            return candidate
+    try:
+        from services.workflow_engine.config import get_config
+
+        return get_config().default_engine
+    except Exception:
+        return "python"
+
+
+def _handoff_temporal_task(task: BlogTask, task_manager, runtime: "WorkerRuntime") -> None:
+    """Temporal 引擎：用稳定 workflow_id 启动 Workflow；确认已接收后 ACK 并释放执行槽。
+
+    交接成功后任务状态由 Python 映射与终态回写维护（等待大纲确认期间不再占用 Worker 执行槽）。
+    交接失败（TS 服务不可达且查询不到）时按普通失败写入终态，由用户重试（重试按同一 task_id / workflow_id 幂等）。
+    """
+    from services.workflow_engine.handoff import handoff_to_temporal
+
+    payload = dict(task.payload or {})
+    payload.setdefault("topic", task.generation.topic)
+    payload.setdefault("user_id", task.user_id)
+    ok, workflow_id = handoff_to_temporal(task.id, payload)
+    if ok:
+        logger.info("[Worker %s] 任务 %s 已交接 Temporal（workflow=%s），释放执行槽", runtime.worker_id, task.id, workflow_id)
+        return
+    raise RuntimeError(f"Temporal 交接失败（workflow={workflow_id}）")
 
 
 def _execute_blog(task: BlogTask, task_manager) -> None:

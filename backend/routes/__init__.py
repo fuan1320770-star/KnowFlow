@@ -25,6 +25,7 @@ def register_all_blueprints(app):
     from routes.memory_routes import memory_bp
     from routes.archive_routes import archive_bp
     from routes.workflow_routes import workflow_bp
+    from routes.internal_workflow_routes import internal_workflow_bp
     from routes.connector_routes import connector_bp
     from routes.knowledge_base_routes import knowledge_base_bp
 
@@ -45,5 +46,6 @@ def register_all_blueprints(app):
     app.register_blueprint(memory_bp)
     app.register_blueprint(archive_bp)
     app.register_blueprint(workflow_bp)
+    app.register_blueprint(internal_workflow_bp)
     app.register_blueprint(connector_bp)
     app.register_blueprint(knowledge_base_bp)

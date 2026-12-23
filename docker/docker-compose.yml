@@ -90,6 +90,46 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # ── 阶段 1：TypeScript + Temporal 博客生成链路（默认 WORKFLOW_ENGINE=python，不接流量）──
+  workflow-ts:
+    build:
+      context: ../workflow-ts
+      dockerfile: Dockerfile
+    container_name: vibe-blog-workflow-ts
+    command: ["node", "dist/server.js"]
+    environment:
+      - NODE_ENV=production
+      - WORKFLOW_TS_PORT=8787
+      - WORKFLOW_TS_HMAC_SECRET=${WORKFLOW_TS_HMAC_SECRET:-vibe-blog-workflow-dev-secret}
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - TEMPORAL_TASK_QUEUE=${TEMPORAL_TASK_QUEUE:-vibe-blog-workflows}
+      - PYTHON_BACKEND_URL=http://backend:5000
+    ports:
+      - "8787:8787"
+    depends_on:
+      temporal:
+        condition: service_healthy
+    restart: unless-stopped
+
+  workflow-worker-ts:
+    build:
+      context: ../workflow-ts
+      dockerfile: Dockerfile
+    container_name: vibe-blog-workflow-worker-ts
+    command: ["node", "dist/worker.js"]
+    environment:
+      - NODE_ENV=production
+      - WORKFLOW_TS_HMAC_SECRET=${WORKFLOW_TS_HMAC_SECRET:-vibe-blog-workflow-dev-secret}
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - TEMPORAL_TASK_QUEUE=${TEMPORAL_TASK_QUEUE:-vibe-blog-workflows}
+      - PYTHON_BACKEND_URL=http://backend:5000
+    depends_on:
+      temporal:
+        condition: service_healthy
+    restart: unless-stopped
+
   # 知识库向量检索（Chroma）
   chroma:
     image: chromadb/chroma:0.5.23
@@ -164,6 +204,13 @@ services:
       - FEISHU_APP_SECRET=${FEISHU_APP_SECRET:-}
       - FEISHU_VERIFICATION_TOKEN=${FEISHU_VERIFICATION_TOKEN:-}
       - FEISHU_ENCRYPT_KEY=${FEISHU_ENCRYPT_KEY:-}
+      # 持久化执行编排（阶段 1；WORKFLOW_ENGINE=temporal 才会把新博客任务交给 workflow-ts）
+      - WORKFLOW_ENGINE=${WORKFLOW_ENGINE:-python}
+      - WORKFLOW_TS_URL=${WORKFLOW_TS_URL:-http://workflow-ts:8787}
+      - WORKFLOW_TS_HMAC_SECRET=${WORKFLOW_TS_HMAC_SECRET:-vibe-blog-workflow-dev-secret}
+      - TEMPORAL_ADDRESS=${TEMPORAL_ADDRESS:-temporal:7233}
+      - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
+      - TEMPORAL_TASK_QUEUE=${TEMPORAL_TASK_QUEUE:-vibe-blog-workflows}
     depends_on:
       mysql:
         condition: service_healthy
@@ -219,6 +266,11 @@ services:
       - MEMORY_ENABLED=${MEMORY_ENABLED:-false}
       - ARCHIVE_ENABLED=${ARCHIVE_ENABLED:-false}
       - MODELGUARD_ENABLED=${MODELGUARD_ENABLED:-false}
+      # 持久化执行编排（阶段 1）：engine=temporal 的博客任务交接给 workflow-ts，终态由 TS -> Python 回写
+      - WORKFLOW_ENGINE=${WORKFLOW_ENGINE:-python}
+      - WORKFLOW_TS_URL=${WORKFLOW_TS_URL:-http://workflow-ts:8787}
+      - WORKFLOW_TS_HMAC_SECRET=${WORKFLOW_TS_HMAC_SECRET:-vibe-blog-workflow-dev-secret}
+      - WORKFLOW_RECONCILE_ENABLED=${WORKFLOW_RECONCILE_ENABLED:-true}
     depends_on:
       mysql:
         condition: service_healthy

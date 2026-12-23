@@ -783,6 +783,12 @@ def resume_task(task_id):
         if denied is not None:
             return denied
 
+        # 按持久化引擎归属分派：Temporal 任务走审批 Signal（round + request_id 去重）；
+        # 旧任务（无映射 / engine=python）走原 Worker 恢复通道
+        temporal_resp = _resume_via_temporal(task_id, action, outline, data)
+        if temporal_resp is not None:
+            return temporal_resp
+
         if _use_redis_queue():
             return _resume_via_worker(task_id, action, outline)
 
@@ -795,6 +801,35 @@ def resume_task(task_id):
     except Exception as e:
         logger.error(f"任务恢复失败: {e}", exc_info=True)
         return jsonify({'success': False, 'error': str(e)}), 500
+
+
+def _resume_via_temporal(task_id: str, action: str, outline, data=None):
+    """Temporal 路径审批转发；任务不属于 Temporal 引擎时返回 None（回落旧路径）。"""
+    try:
+        from services.auth.context import current_user_context
+        from services.workflow_engine.approval import get_approval_handler
+
+        handler = get_approval_handler()
+        if not handler.is_temporal_task(task_id):
+            return None
+        data = data or {}
+        user = current_user_context()
+        request_id = str(data.get('request_id') or request.headers.get('X-Request-Id') or '')
+        round_no = data.get('round')
+        status, body = handler.submit_approval(
+            task_id,
+            action,
+            outline,
+            request_id=request_id,
+            actor=user.user_id,
+            round_no=int(round_no) if round_no is not None else None,
+        )
+        if body.get('duplicate'):
+            body['message'] = '审批请求已处理（幂等）'
+        return jsonify(body), status
+    except Exception as exc:
+        logger.warning(f"Temporal 审批转发失败: {exc}", exc_info=True)
+        return jsonify({'success': False, 'error': '审批服务暂不可用'}), 503
 
 
 def _resume_via_worker(task_id: str, action: str, outline):
