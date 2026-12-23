@@ -20,6 +20,32 @@ jobs:
       matrix:
         python-version: ['3.10', '3.11', '3.12']
 
+    services:
+      # 阶段 D：真实 MySQL / Redis 集成测试（test_infra_integration.py + test_db_dialect.py 的 MySQL 用例）
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: rootpass
+          MYSQL_DATABASE: vibe_blog_it
+          MYSQL_USER: vb
+          MYSQL_PASSWORD: vbpass
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -prootpass --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -43,6 +69,8 @@ jobs:
           pytest -v --cov --cov-report=xml --cov-report=term-missing -m "not llm"
         env:
           PYTHONPATH: ${{ github.workspace }}/backend
+          TEST_MYSQL_URL: mysql+pymysql://vb:vbpass@127.0.0.1:3306/vibe_blog_it?charset=utf8mb4
+          TEST_REDIS_URL: redis://127.0.0.1:6379/0
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4

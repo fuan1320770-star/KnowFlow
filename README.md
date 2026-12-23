@@ -56,6 +56,10 @@ cp backend/.env.example backend/.env
 docker compose -f docker/docker-compose.yml up -d
 ```
 
+compose 默认包含 `mysql`、`redis`、`backend`（gunicorn `API_WORKERS × API_THREADS`）、`worker`（独立任务 Worker）、`frontend`、`nginx`。
+不配置 `DB_BACKEND`/`QUEUE_BACKEND` 时默认走 MySQL + Redis + Worker；本地回退可在 `backend/.env` 设 `DB_BACKEND=sqlite`、`QUEUE_BACKEND=local`。
+部署、压测、归档、多用户与 ModelGuard 插件说明见 [docs/high-concurrency-deploy.md](./docs/high-concurrency-deploy.md)。
+
 启动后访问：
 
 - 前端：`http://localhost:3000`
@@ -115,6 +119,14 @@ npm run dev
 | `ZAI_SEARCH_API_KEY` | 智谱搜索密钥 |
 | `NANO_BANANA_API_KEY` | 图像生成服务密钥 |
 | `TRACE_ENABLED` | 是否启用 Langfuse 链路追踪 |
+| `DB_BACKEND` / `DATABASE_URL` | 存储后端：`sqlite`（默认）/ `mysql` 及连接串 |
+| `QUEUE_BACKEND` / `REDIS_URL` | 队列后端：`local`（默认）/ `redis`（Redis Streams + 独立 Worker） |
+| `API_WORKERS` / `API_THREADS` | gunicorn 进程数/线程数（SSE 长连接占线程） |
+| `RATE_LIMIT_BACKEND` | 限流后端：`local` / `redis` |
+| `MEMORY_ENABLED` | 长期记忆（MySQL/SQLite + Chroma + Outbox + 混合召回）开关，默认关闭 |
+| `ARCHIVE_ENABLED` | 会话归档（热/温/冷）开关，默认关闭 |
+| `USER_AUTH_REQUIRED` / `USER_ADMIN_IDS` | 多用户身份与管理员；默认兼容 `X-User-Id` |
+| `MODELGUARD_ENABLED` | ModelGuard 插件（网关/ToolGate/审计事件）开关，默认关闭 |
 
 ## 项目结构
 
@@ -163,6 +175,8 @@ npm run test:frontend
 ```
 
 ## 相关文档
+
+- [高并发部署指南（MySQL + Redis + Worker）](./docs/high-concurrency-deploy.md)
 
 - [CHANGELOG.md](./CHANGELOG.md)
 - [TESTING.md](./TESTING.md)
