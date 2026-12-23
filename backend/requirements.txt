@@ -17,7 +17,7 @@ langchain-google-genai>=1.0.0
 # LangGraph 工作流引擎 (博客生成)
 langgraph>=1.0.0
 # Enterprise workflow production adapters (optional locally; enabled by env)
-psycopg[binary]>=3.2.0
+# 企业工作流存储已统一到 MySQL/SQLite（见 services/enterprise_workflow.py），不再依赖 PostgreSQL/psycopg。
 redis>=5.0.0
 celery>=5.4.0
 

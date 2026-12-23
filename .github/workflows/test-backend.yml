@@ -2,12 +2,12 @@ name: Backend Tests
 
 on:
   push:
-    branches: [main, develop, feature/**]
+    branches: [main, master, develop, feature/**]
     paths:
       - 'backend/**'
       - '.github/workflows/test-backend.yml'
   pull_request:
-    branches: [main, develop]
+    branches: [main, master, develop]
     paths:
       - 'backend/**'
       - '.github/workflows/test-backend.yml'

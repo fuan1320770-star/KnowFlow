@@ -582,13 +582,9 @@ def _find_latest_queue_task_for_topic(topic):
     if not topic:
         return None
     try:
-        import sqlite3
-        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'task_queue.db')
-        if not os.path.exists(db_path):
-            return None
-        con = sqlite3.connect(db_path)
-        con.row_factory = sqlite3.Row
-        try:
+        from services.db.connection import connection_scope
+
+        with connection_scope() as con:
             rows = con.execute(
                 """
                 SELECT id, name, status, progress, current_stage, stage_detail, created_at, updated_at
@@ -615,8 +611,6 @@ def _find_latest_queue_task_for_topic(topic):
             if err:
                 task['error'] = err['error']
             return task
-        finally:
-            con.close()
     except Exception:
         logger.debug('读取 task_queue 兜底状态失败: topic=%s', topic, exc_info=True)
         return None
@@ -625,10 +619,7 @@ def _find_latest_queue_task_for_topic(topic):
 def _load_feishu_task_records(user_id, chat_id, limit=8):
     """读取飞书相关的定时/队列任务，包含尚未生成 writing_session 的失败任务。"""
     try:
-        import sqlite3
-        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'data', 'task_queue.db')
-        if not os.path.exists(db_path):
-            return []
+        from services.db.connection import connection_scope
 
         records = []
 
@@ -653,9 +644,7 @@ def _load_feishu_task_records(user_id, chat_id, limit=8):
                     return tag.split(':', 1)[1].strip()
             return ''
 
-        con = sqlite3.connect(db_path)
-        con.row_factory = sqlite3.Row
-        try:
+        with connection_scope() as con:
             cron_rows = con.execute(
                 """
                 SELECT id, name, enabled, schedule_kind, schedule_at, next_run_at,
@@ -732,8 +721,6 @@ def _load_feishu_task_records(user_id, chat_id, limit=8):
                     'error': latest_errors.get(data.get('id')) or (data.get('stage_detail') if data.get('status') == 'failed' else ''),
                     'updated_at': data.get('updated_at') or data.get('created_at'),
                 })
-        finally:
-            con.close()
 
         unique = {}
         for item in records:

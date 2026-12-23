@@ -173,69 +173,91 @@ def _can_access(run: dict[str, Any], principal: dict[str, Any] | None) -> bool:
     return not department or department == principal.get("department")
 
 
-class PostgresWorkflowStore:
-    """PostgreSQL-backed store. Requires psycopg and DATABASE_URL."""
+ENTERPRISE_WORKFLOW_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS enterprise_workflow_runs (
+    id TEXT PRIMARY KEY,
+    template_id TEXT NOT NULL,
+    template_name TEXT NOT NULL,
+    name TEXT NOT NULL,
+    input TEXT NOT NULL DEFAULT '{}',
+    created_by TEXT NOT NULL,
+    status TEXT NOT NULL,
+    current_step TEXT NOT NULL,
+    progress INTEGER NOT NULL DEFAULT 0,
+    steps TEXT NOT NULL DEFAULT '[]',
+    approval TEXT,
+    events TEXT NOT NULL DEFAULT '[]',
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL
+);
 
-    def __init__(self, dsn: str) -> None:
-        try:
-            import psycopg
-        except ImportError as exc:  # pragma: no cover - depends on deployment extras
-            raise RuntimeError("PostgreSQL workflow storage requires psycopg[binary]") from exc
-        self._psycopg = psycopg
-        self.dsn = dsn
+CREATE INDEX IF NOT EXISTS idx_enterprise_workflow_status ON enterprise_workflow_runs(status);
+CREATE INDEX IF NOT EXISTS idx_enterprise_workflow_created_by ON enterprise_workflow_runs(created_by);
+"""
+
+
+class SqlWorkflowStore(EnterpriseWorkflowStore):
+    """统一存储层（SQLite / MySQL）上的企业工作流存储，接口与内存版一致。
+
+    存储后端与业务库共用 `services.db.connection`（DB_BACKEND / DATABASE_URL），
+    不再依赖独立的 PostgreSQL。
+    """
+
+    def __init__(self, db_path: str | None = None) -> None:
+        super().__init__()
+        self.db_path = db_path
         self._init_schema()
 
     def _connect(self):
-        return self._psycopg.connect(self.dsn)
+        from services.db.connection import connection_scope
+
+        return connection_scope(self.db_path)
 
     def _init_schema(self) -> None:
+        from services.db.dialect import apply_ddl, get_dialect
+
         with self._connect() as conn:
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS enterprise_workflow_runs (
-                    id TEXT PRIMARY KEY,
-                    template_id TEXT NOT NULL,
-                    template_name TEXT NOT NULL,
-                    name TEXT NOT NULL,
-                    input JSONB NOT NULL DEFAULT '{}'::jsonb,
-                    created_by TEXT NOT NULL,
-                    status TEXT NOT NULL,
-                    current_step TEXT NOT NULL,
-                    progress INTEGER NOT NULL DEFAULT 0,
-                    steps JSONB NOT NULL DEFAULT '[]'::jsonb,
-                    approval JSONB,
-                    events JSONB NOT NULL DEFAULT '[]'::jsonb,
-                    created_at TIMESTAMPTZ NOT NULL,
-                    updated_at TIMESTAMPTZ NOT NULL
-                )
-                """
-            )
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_enterprise_workflow_status ON enterprise_workflow_runs(status)")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_enterprise_workflow_created_by ON enterprise_workflow_runs(created_by)")
+            apply_ddl(conn, ENTERPRISE_WORKFLOW_SCHEMA_SQL, get_dialect())
+
+    _COLUMNS = (
+        "id, template_id, template_name, name, input, created_by, status, "
+        "current_step, progress, steps, approval, events, created_at, updated_at"
+    )
 
     @staticmethod
-    def _dump(run: dict[str, Any]) -> tuple[Any, ...]:
+    def _dump(run: dict[str, Any]) -> tuple:
         return (
-            run["id"], run["template_id"], run["template_name"], run["name"],
-            json.dumps(run["input"], ensure_ascii=False), run["created_by"], run["status"],
-            run["current_step"], run["progress"], json.dumps(run["steps"]),
-            json.dumps(run["approval"]) if run["approval"] is not None else None,
-            json.dumps(run["events"], ensure_ascii=False), run["created_at"], run["updated_at"],
+            run["id"],
+            run["template_id"],
+            run["template_name"],
+            run["name"],
+            json.dumps(run.get("input") or {}, ensure_ascii=False),
+            run["created_by"],
+            run["status"],
+            run["current_step"],
+            int(run.get("progress") or 0),
+            json.dumps(run.get("steps") or [], ensure_ascii=False),
+            json.dumps(run["approval"], ensure_ascii=False) if run.get("approval") is not None else None,
+            json.dumps(run.get("events") or [], ensure_ascii=False),
+            run["created_at"],
+            run["updated_at"],
         )
 
     @staticmethod
     def _load(row: Any) -> dict[str, Any]:
-        names = ["id", "template_id", "template_name", "name", "input", "created_by", "status", "current_step", "progress", "steps", "approval", "events", "created_at", "updated_at"]
-        run = dict(zip(names, row))
+        run = dict(row)
         for key in ("input", "steps", "approval", "events"):
-            if isinstance(run[key], str):
-                run[key] = json.loads(run[key])
+            value = run.get(key)
+            if isinstance(value, str):
+                run[key] = json.loads(value) if value else (None if key == "approval" else ([] if key in ("steps", "events") else {}))
         for key in ("created_at", "updated_at"):
-            run[key] = run[key].isoformat() if hasattr(run[key], "isoformat") else str(run[key])
+            value = run.get(key)
+            run[key] = value.isoformat() if hasattr(value, "isoformat") else str(value)
+        run["input"] = run.get("input") or {}
+        run["steps"] = run.get("steps") or []
+        run["events"] = run.get("events") or []
+        run["progress"] = int(run.get("progress") or 0)
         return run
-
-    def list_templates(self) -> list[dict[str, Any]]:
-        return deepcopy(TEMPLATES)
 
     def create_run(self, template_id: str, name: str, input_data: dict[str, Any], created_by: str) -> dict[str, Any]:
         template = next((item for item in TEMPLATES if item["id"] == template_id), None)
@@ -243,89 +265,147 @@ class PostgresWorkflowStore:
             raise ValueError("unknown workflow template")
         now = _now()
         run = {
-            "id": f"wf_{uuid4().hex[:12]}", "template_id": template_id,
-            "template_name": template["name"], "name": name.strip() or template["name"],
-            "input": input_data, "created_by": created_by or "anonymous",
-            "status": "queued", "current_step": "intake", "progress": 0,
+            "id": f"wf_{uuid4().hex[:12]}",
+            "template_id": template_id,
+            "template_name": template["name"],
+            "name": name.strip() or template["name"],
+            "input": input_data,
+            "created_by": created_by or "anonymous",
+            "status": "queued",
+            "current_step": "intake",
+            "progress": 0,
             "steps": [{"name": step, "status": "pending"} for step in template["steps"]],
-            "approval": None, "events": [{"type": "created", "at": now, "actor": created_by or "anonymous"}],
-            "created_at": now, "updated_at": now,
+            "approval": None,
+            "events": [{"type": "created", "at": now, "actor": created_by or "anonymous"}],
+            "created_at": now,
+            "updated_at": now,
         }
         with self._connect() as conn:
             conn.execute(
-                """INSERT INTO enterprise_workflow_runs
-                (id, template_id, template_name, name, input, created_by, status, current_step, progress, steps, approval, events, created_at, updated_at)
-                VALUES (%s, %s, %s, %s, %s::jsonb, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s, %s)""",
+                f"""INSERT INTO enterprise_workflow_runs ({self._COLUMNS})
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 self._dump(run),
             )
         return deepcopy(run)
 
     def list_runs(self, principal: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         with self._connect() as conn:
-            rows = conn.execute("SELECT id, template_id, template_name, name, input, created_by, status, current_step, progress, steps, approval, events, created_at, updated_at FROM enterprise_workflow_runs ORDER BY updated_at DESC").fetchall()
+            rows = conn.execute(
+                f"SELECT {self._COLUMNS} FROM enterprise_workflow_runs ORDER BY updated_at DESC"
+            ).fetchall()
         return [run for row in rows if _can_access(run := self._load(row), principal)]
 
     def get_run(self, run_id: str, principal: dict[str, Any] | None = None) -> dict[str, Any] | None:
         with self._connect() as conn:
-            row = conn.execute("SELECT id, template_id, template_name, name, input, created_by, status, current_step, progress, steps, approval, events, created_at, updated_at FROM enterprise_workflow_runs WHERE id = %s", (run_id,)).fetchone()
+            row = conn.execute(
+                f"SELECT {self._COLUMNS} FROM enterprise_workflow_runs WHERE id = ?", (run_id,)
+            ).fetchone()
         if not row:
             return None
         run = self._load(row)
         return run if _can_access(run, principal) else None
 
-    def _transition(self, run_id: str, action: str, comment: str, actor: str) -> dict[str, Any]:
-        run = self.get_run(run_id, {"id": actor, "roles": ["admin"]})
-        if not run:
-            raise KeyError("workflow run not found")
-        if action not in {"approve", "revise", "reject", "cancel"}:
-            raise ValueError("invalid workflow action")
-        if action != "cancel" and run["status"] != "pending_review":
-            raise ValueError("workflow run is not awaiting review")
-        now = _now()
-        run["events"].append({"type": action, "at": now, "actor": actor or "anonymous", "comment": comment})
-        run["updated_at"] = now
-        if action == "approve":
-            run.update(status="completed", current_step="completed", progress=100)
-            run["steps"][-1]["status"] = "completed"
-        elif action == "reject":
-            run.update(status="rejected", current_step="human_review", progress=80)
-        elif action == "revise":
-            run.update(status="running", current_step="draft", progress=60)
-        else:
-            if run["status"] in {"completed", "rejected", "cancelled"}:
-                raise ValueError("workflow run cannot be cancelled")
-            run.update(status="cancelled", current_step="cancelled")
-        run["approval"] = {"action": action, "comment": comment, "actor": actor or "anonymous", "at": now} if action != "cancel" else run.get("approval")
+    def clear(self) -> None:
         with self._connect() as conn:
-            conn.execute("""UPDATE enterprise_workflow_runs SET status=%s, current_step=%s, progress=%s, approval=%s::jsonb, events=%s::jsonb, updated_at=%s WHERE id=%s""", (run["status"], run["current_step"], run["progress"], json.dumps(run["approval"]), json.dumps(run["events"], ensure_ascii=False), now, run_id))
+            conn.execute("DELETE FROM enterprise_workflow_runs")
+
+    def _update(self, run: dict[str, Any]) -> dict[str, Any]:
+        with self._connect() as conn:
+            conn.execute(
+                """UPDATE enterprise_workflow_runs
+                SET status=?, current_step=?, progress=?, steps=?, input=?, approval=?, events=?, updated_at=?
+                WHERE id=?""",
+                (
+                    run["status"],
+                    run["current_step"],
+                    int(run.get("progress") or 0),
+                    json.dumps(run.get("steps") or [], ensure_ascii=False),
+                    json.dumps(run.get("input") or {}, ensure_ascii=False),
+                    json.dumps(run["approval"], ensure_ascii=False) if run.get("approval") is not None else None,
+                    json.dumps(run.get("events") or [], ensure_ascii=False),
+                    run["updated_at"],
+                    run["id"],
+                ),
+            )
         return run
 
     def approve(self, run_id: str, action: str, comment: str, actor: str) -> dict[str, Any]:
-        return self._transition(run_id, action, comment, actor)
+        if action not in {"approve", "revise", "reject"}:
+            raise ValueError("action must be approve, revise, or reject")
+        run = self.get_run(run_id, {"id": "system", "roles": ["admin"]})
+        if not run:
+            raise KeyError("workflow run not found")
+        if run["status"] != "pending_review":
+            raise ValueError("workflow run is not awaiting review")
+        now = _now()
+        run["approval"] = {"action": action, "comment": comment, "actor": actor or "anonymous", "at": now}
+        run["events"].append({"type": action, "at": now, "actor": actor or "anonymous", "comment": comment})
+        run["updated_at"] = now
+        if action == "approve":
+            run["status"] = "completed"
+            run["current_step"] = "completed"
+            run["progress"] = 100
+            if run["steps"]:
+                run["steps"][-1]["status"] = "completed"
+        elif action == "reject":
+            run["status"] = "rejected"
+            run["current_step"] = "human_review"
+            run["progress"] = 80
+        else:
+            run["status"] = "running"
+            run["current_step"] = "draft"
+            run["progress"] = 60
+            for step in run["steps"]:
+                if step["name"] == "draft":
+                    step["status"] = "running"
+        return deepcopy(self._update(run))
 
     def cancel(self, run_id: str, actor: str) -> dict[str, Any]:
-        return self._transition(run_id, "cancel", "", actor)
+        run = self.get_run(run_id, {"id": "system", "roles": ["admin"]})
+        if not run:
+            raise KeyError("workflow run not found")
+        if run["status"] in {"completed", "rejected", "cancelled"}:
+            raise ValueError("workflow run cannot be cancelled")
+        now = _now()
+        run["status"] = "cancelled"
+        run["current_step"] = "cancelled"
+        run["updated_at"] = now
+        run["events"].append({"type": "cancelled", "at": now, "actor": actor or "anonymous"})
+        return deepcopy(self._update(run))
 
     def update_execution(self, run_id: str, **changes: Any) -> dict[str, Any]:
         run = self.get_run(run_id, {"id": "system", "roles": ["admin"]})
         if not run:
             raise KeyError("workflow run not found")
         run.update(changes, updated_at=_now())
-        with self._connect() as conn:
-            conn.execute("UPDATE enterprise_workflow_runs SET status=%s, current_step=%s, progress=%s, steps=%s::jsonb, input=%s::jsonb, events=%s::jsonb, updated_at=%s WHERE id=%s", (run["status"], run["current_step"], run["progress"], json.dumps(run["steps"]), json.dumps(run["input"], ensure_ascii=False), json.dumps(run["events"], ensure_ascii=False), run["updated_at"], run_id))
-        return run
+        return deepcopy(self._update(run))
 
 
 def create_workflow_store() -> Any:
-    dsn = os.getenv("DATABASE_URL", "").strip()
-    if dsn:
+    """企业工作流存储选择。
+
+    - DB_BACKEND=mysql（生产主库）或 ENTERPRISE_WORKFLOW_STORE=sql：统一 SQL 存储层（MySQL / SQLite）；
+    - 其余（本地开发与测试默认 SQLite）：沿用进程内存储，保持既有同步执行语义。
+    已移除独立 PostgreSQL（psycopg）依赖。
+    """
+    mode = os.getenv("ENTERPRISE_WORKFLOW_STORE", "").strip().lower()
+    if mode in ("sql", "mysql", "db") or _is_mysql():
         try:
-            store = PostgresWorkflowStore(dsn)
-            logger.info("Enterprise workflow storage: PostgreSQL")
+            store = SqlWorkflowStore()
+            logger.info("Enterprise workflow storage: SQL (%s)", "mysql" if _is_mysql() else "sqlite")
             return store
         except Exception:
-            logger.exception("PostgreSQL workflow storage unavailable; using development fallback")
+            logger.exception("SQL workflow storage unavailable; using in-memory fallback")
     return workflow_store
+
+
+def _is_mysql() -> bool:
+    try:
+        from services.db.connection import is_mysql_backend
+
+        return is_mysql_backend()
+    except Exception:
+        return False
 
 
 def init_workflow_store() -> Any:

@@ -169,14 +169,21 @@ class MysqlDialect(SqlDialect):
                 statement,
                 re.IGNORECASE | re.S,
             )
-            if not match:
+            if match:
+                table = match.group(1).lower()
+                cols = indexed_columns.setdefault(table, set())
+                for part in match.group(2).split(","):
+                    col = part.strip().split()[0].strip("`").lower() if part.strip() else ""
+                    if col:
+                        cols.add(col)
                 continue
-            table = match.group(1).lower()
-            cols = indexed_columns.setdefault(table, set())
-            for part in match.group(2).split(","):
-                col = part.strip().split()[0].strip("`").lower() if part.strip() else ""
-                if col:
-                    cols.add(col)
+            # 表级 UNIQUE(...) 约束同样会建索引：MySQL 不允许 TEXT/LONGTEXT 参与
+            # 唯一索引（没有前缀长度），这些列必须在 CREATE TABLE 翻译时降级为 VARCHAR。
+            if statement.lstrip().upper().startswith("CREATE TABLE"):
+                table = _table_name_of(statement)
+                for unique_cols in _table_unique_columns(statement):
+                    cols = indexed_columns.setdefault(table, set())
+                    cols.update(unique_cols)
         for statement in raw_statements:
             head = statement.lstrip().upper()
             if head.startswith("CREATE TABLE"):
@@ -353,6 +360,28 @@ def _table_name_of(statement: str) -> str:
     return match.group(1).lower() if match else ""
 
 
+def _table_unique_columns(statement: str) -> List[set]:
+    """收集 CREATE TABLE 的表级 `UNIQUE (a, b)` 列组（用于 MySQL 索引列降级判断）。"""
+    open_paren = statement.find("(")
+    close_paren = statement.rfind(")")
+    if open_paren == -1 or close_paren == -1 or close_paren < open_paren:
+        return []
+    groups: List[set] = []
+    for part in _split_top_level(statement[open_paren + 1:close_paren]):
+        stripped = part.strip()
+        match = re.match(r"UNIQUE\s*\(([^)]*)\)", stripped, re.IGNORECASE)
+        if not match:
+            continue
+        cols = {
+            item.strip().strip("`").lower()
+            for item in match.group(1).split(",")
+            if item.strip()
+        }
+        if cols:
+            groups.append(cols)
+    return groups
+
+
 def _translate_create_table(statement: str, indexed_columns: Optional[set] = None) -> str:
     open_paren = statement.find("(")
     close_paren = statement.rfind(")")
@@ -438,7 +467,9 @@ def rewrite_dml_for_mysql(sql: str) -> str:
     把 SQLite 风格的写入语句改写为 MySQL 等价语句：
       - `INSERT OR IGNORE INTO t (cols) VALUES (...)` -> `INSERT IGNORE INTO ...`
       - `INSERT OR REPLACE INTO t (cols) VALUES (...)` -> `INSERT INTO ... ON DUPLICATE KEY UPDATE col=VALUES(col), ...`
-    `INSERT INTO ... ON CONFLICT(...) DO UPDATE` 不支持自动改写（本项目未使用）。
+      - `INSERT INTO t (...) VALUES (...) ON CONFLICT(a, b) DO UPDATE SET x=excluded.x, ...`
+        -> `INSERT INTO t (...) VALUES (...) AS _new ON DUPLICATE KEY UPDATE x=_new.x, ...`
+        （MySQL 8.0.19+ 支持行别名；用别名替代 VALUES() 避免 8.0.20 弃用告警）
     """
     match = re.match(
         r"(\s*)INSERT\s+OR\s+IGNORE\s+INTO\s+([`\w]+)\s*\(([^)]*)\)",
@@ -472,6 +503,17 @@ def rewrite_dml_for_mysql(sql: str) -> str:
             + sql[match.end():].rstrip()
             + f" ON DUPLICATE KEY UPDATE {updates}"
         )
+    conflict = re.search(
+        r"ON\s+CONFLICT\s*\([^)]*\)\s+DO\s+UPDATE\s+SET\s+(.*)$",
+        sql,
+        re.IGNORECASE | re.S,
+    )
+    if conflict:
+        set_clause = conflict.group(1)
+        # excluded.col -> _new.col（MySQL 8.0.19+ INSERT ... AS _new 行别名）
+        rewritten = re.sub(r"\bexcluded\.", "_new.", set_clause)
+        head = sql[: conflict.start()].rstrip()
+        return f"{head} AS _new ON DUPLICATE KEY UPDATE {rewritten.strip()}"
     return sql
 
 
@@ -493,6 +535,24 @@ def apply_ddl(conn, script: str, dialect: SqlDialect) -> None:
             if _mysql_index_exists(conn, statement.guard_index):
                 continue
         conn.execute(statement.sql)
+
+
+def mysql_column_decl(sqlite_decl: str) -> str:
+    """把 SQLite 列声明转成 MySQL 可用的 ALTER TABLE ADD COLUMN 声明。
+
+    MySQL 不允许 TEXT/LONGTEXT 带字面 DEFAULT，也不允许无前缀长度的索引：
+    带 DEFAULT 的 TEXT 统一降级为 VARCHAR(255)，TIMESTAMP 降级为 DATETIME。
+    """
+    decl = (sqlite_decl or "").strip()
+    decl = re.sub(r"\bTIMESTAMP\b", "DATETIME", decl, flags=re.IGNORECASE)
+    match = re.match(r"TEXT\b(.*)$", decl, re.IGNORECASE | re.S)
+    if match:
+        tail = match.group(1)
+        if re.search(r"\bDEFAULT\b", tail, re.IGNORECASE):
+            decl = "VARCHAR(255)" + tail
+        else:
+            decl = "LONGTEXT" + tail
+    return decl
 
 
 def _mysql_index_exists(conn, index_name: str) -> bool:

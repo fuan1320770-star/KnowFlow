@@ -20,8 +20,8 @@ logger = logging.getLogger(__name__)
 
 def _ensure_worker_services() -> None:
     """Initialize services when running inside a standalone Celery worker."""
-    if os.getenv("DATABASE_URL") and not isinstance(
-        enterprise_workflow.workflow_store, enterprise_workflow.PostgresWorkflowStore
+    if not isinstance(
+        enterprise_workflow.workflow_store, enterprise_workflow.SqlWorkflowStore
     ):
         enterprise_workflow.init_workflow_store()
 

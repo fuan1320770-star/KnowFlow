@@ -59,10 +59,9 @@ def init_reviewer_tables(db_path: str = None):
         
         # 数据库迁移：添加新列（如果不存在）
         try:
-            columns = _dialect.table_columns(conn, "reviewer_issues")
-            if 'original_text' not in columns:
-                conn.execute("ALTER TABLE reviewer_issues ADD COLUMN original_text TEXT")
-                logger.info("数据库迁移：添加 original_text 列")
+            from services.db.dialect import ensure_column
+
+            ensure_column(conn, "reviewer_issues", "original_text", "LONGTEXT" if _dialect.name == "mysql" else "TEXT", _dialect)
         except Exception as e:
             logger.debug(f"数据库迁移检查: {e}")
     

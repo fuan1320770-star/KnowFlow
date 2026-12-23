@@ -17,7 +17,7 @@ from services.db.connection import (
     is_mysql_backend,
     resolve_db_config,
 )
-from services.db.dialect import ensure_column, ensure_index, get_dialect
+from services.db.dialect import ensure_column, ensure_index, get_dialect, mysql_column_decl
 from services.db.schema import (
     ARCHIVE_COLUMNS,
     OWNERSHIP_COLUMNS,
@@ -79,6 +79,14 @@ class DatabaseService:
 
     def _table_columns(self, conn, table: str) -> List[str]:
         return self._dialect.table_columns(conn, table)
+
+    def _migrate_add_column(self, conn, table: str, column: str, decl: str) -> bool:
+        """幂等补列；MySQL 下把 SQLite 声明翻译成可执行声明（TEXT DEFAULT -> VARCHAR，TIMESTAMP -> DATETIME）。"""
+        target = mysql_column_decl(decl) if self._mysql else decl
+        return ensure_column(conn, table, column, target, self._dialect)
+
+    def _migrate_ensure_index(self, conn, index_name: str, table: str, columns: str) -> None:
+        ensure_index(conn, index_name, table, columns, self._dialect)
 
     def _init_tables(self):
         """初始化数据库表"""
@@ -311,11 +319,9 @@ class DatabaseService:
             ensure_columns(conn, self._dialect, ARCHIVE_COLUMNS)
     
     def _migrate_tables(self):
-        """数据库迁移：检查并添加新字段"""
+        """数据库迁移：检查并添加新字段（SQLite / MySQL 同一路径，列名查询走方言层）"""
         with self.get_connection() as conn:
             # 迁移 history_records 表
-            columns = self._table_columns(conn, "history_records")
-            
             new_columns = {
                 'target_sections_count': 'INTEGER',
                 'target_images_count': 'INTEGER',
@@ -324,68 +330,46 @@ class DatabaseService:
                 'book_id': 'TEXT',
                 'summary': 'TEXT',  # 博客摘要
                 'citations': 'TEXT',  # 引用来源（JSON）
-            }
-            
-            for col_name, col_type in new_columns.items():
-                if col_name not in columns:
-                    logger.info(f"迁移数据库：添加 history_records.{col_name} 列")
-                    conn.execute(f"ALTER TABLE history_records ADD COLUMN {col_name} {col_type}")
-            
-            # 迁移 books 表 - 添加首页相关字段
-            book_columns = self._table_columns(conn, "books")
-            
-            book_new_columns = {
-                'homepage_content': 'TEXT',   # 首页完整内容（JSON 格式）
-                'full_outline': 'TEXT',       # 完整大纲（包含待建设章节）
-                'highlights': 'TEXT',         # 项目亮点（JSON 格式）
-                'target_audience': 'TEXT',    # 目标受众（JSON 格式）
-                'prerequisites': 'TEXT'       # 前置要求（JSON 格式）
-            }
-            
-            for col_name, col_type in book_new_columns.items():
-                if col_name not in book_columns:
-                    logger.info(f"迁移数据库：添加 books.{col_name} 列")
-                    conn.execute(f"ALTER TABLE books ADD COLUMN {col_name} {col_type}")
-            
-            # 迁移后创建依赖新字段的索引
-            conn.execute('CREATE INDEX IF NOT EXISTS idx_history_book_id ON history_records(book_id)')
-            
-            # ========== 小红书支持迁移 ==========
-            xhs_columns = {
-                # 内容类型区分
+                # ========== 小红书支持迁移 ==========
                 'content_type': "TEXT DEFAULT 'blog'",      # 'blog' | 'xhs'
-                
-                # 记录关联
                 'source_id': 'TEXT',                        # 来源记录ID（小红书来源于哪个博客）
-                'derived_ids': 'TEXT',                      # 衍生记录ID（JSON数组，博客衍生了哪些小红书）
-                
-                # 小红书专属字段
+                'derived_ids': 'TEXT',                      # 衍生记录ID（JSON数组）
                 'xhs_style': 'TEXT',                        # hand_drawn | claymation
                 'xhs_layout_type': 'TEXT',                  # 布局类型
                 'xhs_image_urls': 'TEXT',                   # 图片URL列表（JSON）
                 'xhs_copy_text': 'TEXT',                    # 小红书文案
                 'xhs_hashtags': 'TEXT',                     # 话题标签（JSON）
                 'xhs_publish_url': 'TEXT',                  # 小红书发布链接
-                
-                # 多平台发布状态
-                'publish_platforms': 'TEXT'                 # JSON格式
+                'publish_platforms': 'TEXT',                # JSON格式
             }
-            
-            for col_name, col_type in xhs_columns.items():
-                if col_name not in columns:
+            for col_name, col_type in new_columns.items():
+                if self._migrate_add_column(conn, "history_records", col_name, col_type):
                     logger.info(f"迁移数据库：添加 history_records.{col_name} 列")
-                    conn.execute(f"ALTER TABLE history_records ADD COLUMN {col_name} {col_type}")
-            
-            # 创建小红书相关索引
-            conn.execute('CREATE INDEX IF NOT EXISTS idx_history_content_type ON history_records(content_type)')
-            conn.execute('CREATE INDEX IF NOT EXISTS idx_history_source_id ON history_records(source_id)')
+
+            # 迁移 books 表 - 添加首页相关字段
+            book_new_columns = {
+                'homepage_content': 'TEXT',   # 首页完整内容（JSON 格式）
+                'full_outline': 'TEXT',       # 完整大纲（包含待建设章节）
+                'highlights': 'TEXT',         # 项目亮点（JSON 格式）
+                'target_audience': 'TEXT',    # 目标受众（JSON 格式）
+                'prerequisites': 'TEXT',      # 前置要求（JSON 格式）
+            }
+            for col_name, col_type in book_new_columns.items():
+                if self._migrate_add_column(conn, "books", col_name, col_type):
+                    logger.info(f"迁移数据库：添加 books.{col_name} 列")
+
+            # 迁移后创建依赖新字段的索引
+            self._migrate_ensure_index(conn, 'idx_history_book_id', 'history_records', 'book_id')
+            self._migrate_ensure_index(conn, 'idx_history_content_type', 'history_records', 'content_type')
+            self._migrate_ensure_index(conn, 'idx_history_source_id', 'history_records', 'source_id')
 
             # ========== 知识分块 embedding 字段迁移 ==========
-            chunk_columns = self._table_columns(conn, "knowledge_chunks")
             chunk_new_columns = {
                 'parent_id': 'TEXT',
                 'heading_path': 'TEXT',
                 'image_index': 'INTEGER',
+                'page_num': 'INTEGER',
+                'slide_num': 'INTEGER',
                 'token_count': 'INTEGER',
                 'search_text': 'TEXT',
                 'embedding': 'TEXT',
@@ -394,11 +378,9 @@ class DatabaseService:
                 'unified_document': 'TEXT',
             }
             for col_name, col_type in chunk_new_columns.items():
-                if col_name not in chunk_columns:
+                if self._migrate_add_column(conn, "knowledge_chunks", col_name, col_type):
                     logger.info(f"迁移数据库：添加 knowledge_chunks.{col_name} 列")
-                    conn.execute(f"ALTER TABLE knowledge_chunks ADD COLUMN {col_name} {col_type}")
 
-            image_columns = self._table_columns(conn, "document_images")
             image_new_columns = {
                 'ocr_text': 'TEXT',
                 'image_embedding': 'TEXT',
@@ -407,12 +389,10 @@ class DatabaseService:
                 'slide_num': 'INTEGER',
             }
             for col_name, col_type in image_new_columns.items():
-                if col_name not in image_columns:
+                if self._migrate_add_column(conn, "document_images", col_name, col_type):
                     logger.info(f"迁移数据库：添加 document_images.{col_name} 列")
-                    conn.execute(f"ALTER TABLE document_images ADD COLUMN {col_name} {col_type}")
 
             # ========== 文档级 embedding 迁移 ==========
-            document_columns = self._table_columns(conn, "documents")
             document_new_columns = {
                 'embedding': 'TEXT',
                 'embedding_model': 'TEXT',
@@ -429,9 +409,8 @@ class DatabaseService:
                 'deleted_at': 'TIMESTAMP',
             }
             for col_name, col_type in document_new_columns.items():
-                if col_name not in document_columns:
+                if self._migrate_add_column(conn, "documents", col_name, col_type):
                     logger.info(f"迁移数据库：添加 documents.{col_name} 列")
-                    conn.execute(f"ALTER TABLE documents ADD COLUMN {col_name} {col_type}")
 
             for table_name in (
                 'connector_sync_records',
@@ -439,25 +418,15 @@ class DatabaseService:
                 'connector_sync_schedules',
                 'connector_sync_dead_letters',
             ):
-                cols = self._table_columns(conn, table_name)
-                if 'tenant_id' not in cols:
-                    conn.execute(f"ALTER TABLE {table_name} ADD COLUMN tenant_id TEXT DEFAULT 'default'")
-                if 'owner_id' not in cols:
-                    conn.execute(f"ALTER TABLE {table_name} ADD COLUMN owner_id TEXT DEFAULT 'anonymous'")
+                self._migrate_add_column(conn, table_name, 'tenant_id', "TEXT DEFAULT 'default'")
+                self._migrate_add_column(conn, table_name, 'owner_id', "TEXT DEFAULT 'anonymous'")
 
-            cursor = conn.execute("PRAGMA table_info(knowledge_chunks)")
-            chunk_columns = [row[1] for row in cursor.fetchall()]
-            for col_name, col_type in {'page_num': 'INTEGER', 'slide_num': 'INTEGER'}.items():
-                if col_name not in chunk_columns:
-                    conn.execute(f"ALTER TABLE knowledge_chunks ADD COLUMN {col_name} {col_type}")
-
-            conn.execute('CREATE INDEX IF NOT EXISTS idx_documents_tenant_status ON documents(tenant_id, status)')
-            conn.execute('CREATE INDEX IF NOT EXISTS idx_connector_sync_connector ON connector_sync_records(connector_id)')
-            sync_columns = {row[1] for row in conn.execute("PRAGMA table_info(connector_sync_records)").fetchall()}
             for column, column_type in {'change_type': 'TEXT', 'sync_duration_ms': 'INTEGER'}.items():
-                if column not in sync_columns:
-                    conn.execute(f'ALTER TABLE connector_sync_records ADD COLUMN {column} {column_type}')
-    
+                self._migrate_add_column(conn, 'connector_sync_records', column, column_type)
+
+            self._migrate_ensure_index(conn, 'idx_documents_tenant_status', 'documents', 'tenant_id, status')
+            self._migrate_ensure_index(conn, 'idx_connector_sync_connector', 'connector_sync_records', 'connector_id')
+
     # ========== 文档操作 ==========
     
     def create_document(

@@ -53,6 +53,31 @@ _ALL_FIELDS = {
     "key_concepts", "code_blocks", "images", "markdown_content", "active_task_id", "publish_results", "status",
 }
 
+_WRITING_SESSIONS_DDL = """
+CREATE TABLE IF NOT EXISTS writing_sessions (
+    session_id TEXT PRIMARY KEY,
+    topic TEXT NOT NULL,
+    user_id TEXT DEFAULT '',
+    article_type TEXT DEFAULT 'problem-solution',
+    target_audience TEXT DEFAULT 'beginner',
+    target_length TEXT DEFAULT 'medium',
+    outline TEXT,
+    sections TEXT,
+    search_results TEXT,
+    document_ids TEXT,
+    research_summary TEXT,
+    key_concepts TEXT,
+    code_blocks TEXT,
+    images TEXT,
+    markdown_content TEXT DEFAULT '',
+    active_task_id TEXT DEFAULT '',
+    publish_results TEXT,
+    status TEXT DEFAULT 'created',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+"""
+
 
 class WritingSessionManager:
     def __init__(self, db_path: str = ":memory:", force_sqlite: bool = False):
@@ -63,39 +88,16 @@ class WritingSessionManager:
         self._create_table()
 
     def _create_table(self):
-        self._conn.execute("""
-            CREATE TABLE IF NOT EXISTS writing_sessions (
-                session_id TEXT PRIMARY KEY,
-                topic TEXT NOT NULL,
-                user_id TEXT DEFAULT '',
-                article_type TEXT DEFAULT 'problem-solution',
-                target_audience TEXT DEFAULT 'beginner',
-                target_length TEXT DEFAULT 'medium',
-                outline TEXT,
-                sections TEXT,
-                search_results TEXT,
-                document_ids TEXT,
-                research_summary TEXT,
-                key_concepts TEXT,
-                code_blocks TEXT,
-                images TEXT,
-                markdown_content TEXT DEFAULT '',
-                active_task_id TEXT DEFAULT '',
-                publish_results TEXT,
-                status TEXT DEFAULT 'created',
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            )
-        """)
-        self._conn.commit()
-        self._migrate()
+        from services.db.dialect import apply_ddl, mysql_column_decl
 
-    def _migrate(self):
+        apply_ddl(self._conn, _WRITING_SESSIONS_DDL, self._conn.dialect)
+        self._conn.commit()
+        self._migrate(mysql_column_decl)
+
+    def _migrate(self, decl_fn):
         columns = set(self._conn.dialect.table_columns(self._conn, "writing_sessions"))
-        if "user_id" not in columns:
-            self._conn.execute("ALTER TABLE writing_sessions ADD COLUMN user_id TEXT DEFAULT ''")
-            self._conn.commit()
         migrations = {
+            "user_id": "TEXT DEFAULT ''",
             "document_ids": "TEXT",
             "markdown_content": "TEXT DEFAULT ''",
             "active_task_id": "TEXT DEFAULT ''",
@@ -103,7 +105,8 @@ class WritingSessionManager:
         }
         for name, ddl in migrations.items():
             if name not in columns:
-                self._conn.execute(f"ALTER TABLE writing_sessions ADD COLUMN {name} {ddl}")
+                target = decl_fn(ddl)
+                self._conn.execute(f"ALTER TABLE writing_sessions ADD COLUMN {name} {target}")
                 self._conn.commit()
 
     def _row_to_session(self, row) -> WritingSession:

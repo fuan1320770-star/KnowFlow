@@ -220,13 +220,9 @@ OWNERSHIP_INDEXES: List[Tuple[str, str, str]] = [
 
 def _mysql_decl(sqlite_decl: str) -> str:
     """把 SQLite 列声明转成 MySQL 可用声明（TEXT -> VARCHAR，TIMESTAMP -> DATETIME）。"""
-    decl = sqlite_decl
-    decl = decl.replace("TIMESTAMP", "DATETIME")
-    if decl.startswith("TEXT"):
-        if "DEFAULT" in decl:
-            return decl.replace("TEXT", "VARCHAR(255)", 1)
-        return decl.replace("TEXT", "LONGTEXT", 1)
-    return decl
+    from .dialect import mysql_column_decl
+
+    return mysql_column_decl(sqlite_decl)
 
 
 def ensure_columns(

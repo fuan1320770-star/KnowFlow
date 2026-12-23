@@ -132,6 +132,19 @@ class TestRewriteDmlForMysql:
         sql = "INSERT INTO t (a) VALUES (?)"
         assert rewrite_dml_for_mysql(sql) == sql
 
+    def test_on_conflict_do_update_rewritten_to_mysql(self):
+        sql = (
+            "INSERT INTO connector_sync_records (id, connector_id, source_id, checksum) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT(connector_id, source_id) DO UPDATE SET "
+            "checksum=excluded.checksum, last_synced_at=CURRENT_TIMESTAMP"
+        )
+        out = rewrite_dml_for_mysql(sql)
+        assert out.startswith("INSERT INTO connector_sync_records (id, connector_id, source_id, checksum) VALUES (?, ?, ?, ?)")
+        assert "AS _new ON DUPLICATE KEY UPDATE" in out
+        assert "checksum=_new.checksum" in out
+        assert "excluded." not in out
+        assert "ON CONFLICT" not in out
+
 
 # ══════════════════════════ Dialect: DDL translation ══════════════════════════
 
@@ -194,6 +207,29 @@ class TestDdlTranslation:
         """
         out = translate_sqlite_ddl_to_mysql(sql)
         assert "status VARCHAR(255) DEFAULT 'new'" in out
+
+    def test_mysql_table_unique_constraint_columns_become_varchar(self):
+        # MySQL 不允许 LONGTEXT 参与唯一索引（无前缀长度）：表级 UNIQUE 列必须降级
+        sql = """
+        CREATE TABLE IF NOT EXISTS connector_sync_records (
+            id TEXT PRIMARY KEY,
+            connector_id TEXT NOT NULL,
+            source_id TEXT NOT NULL,
+            UNIQUE(connector_id, source_id)
+        );
+        """
+        out = translate_sqlite_ddl_to_mysql(sql)
+        assert "connector_id VARCHAR(255) NOT NULL" in out
+        assert "source_id VARCHAR(255) NOT NULL" in out
+        assert "LONGTEXT" not in out
+
+    def test_mysql_column_decl(self):
+        from services.db.dialect import mysql_column_decl
+
+        assert mysql_column_decl("TEXT DEFAULT '[]'") == "VARCHAR(255) DEFAULT '[]'"
+        assert mysql_column_decl("TEXT") == "LONGTEXT"
+        assert mysql_column_decl("TIMESTAMP") == "DATETIME"
+        assert mysql_column_decl("INTEGER") == "INTEGER"
 
     def test_mysql_view_false_literal(self):
         out = translate_sqlite_ddl_to_mysql(self.SCRIPT)
@@ -621,3 +657,58 @@ class TestMigrationScriptHelpers:
         coerced = mod._coerce_row(row)
         assert coerced == ["ab", "中文"]
         conn.close()
+
+
+# ══════════════════════════ MySQL 兼容性修复（阶段 0） ══════════════════════════
+
+
+class TestPhase0SqlCompatibility:
+    def test_sql_workflow_store_roundtrip_sqlite(self, tmp_path):
+        from services.enterprise_workflow import SqlWorkflowStore
+
+        store = SqlWorkflowStore(db_path=str(tmp_path / "wf.db"))
+        run = store.create_run("knowledge_qa", "demo", {"topic": "CRM", "department": "eng"}, "u1")
+        assert run["status"] == "queued"
+        fetched = store.get_run(run["id"], {"id": "u1", "roles": []})
+        assert fetched and fetched["input"]["topic"] == "CRM"
+        finished = store.update_execution(
+            run["id"], status="pending_review", current_step="human_review", progress=80
+        )
+        assert finished["status"] == "pending_review"
+        approved = store.approve(run["id"], "approve", "ok", "mgr")
+        assert approved["status"] == "completed" and approved["progress"] == 100
+        assert [r["id"] for r in store.list_runs({"id": "mgr", "roles": ["admin"]})] == [run["id"]]
+        store.clear()
+        assert store.get_run(run["id"]) is None
+
+    def test_published_article_service_uses_unified_connection(self, tmp_path):
+        from services.published_article_service import PublishedArticleService
+
+        svc = PublishedArticleService(str(tmp_path / "pub.db"))
+        rec = svc.record(platform="csdn", title="t1", url="http://x", source_id="b1")
+        assert rec["id"].startswith("pa_")
+        assert svc.get(rec["id"])["title"] == "t1"
+        assert svc.list_by_source_ids(["b1"])["b1"][0]["id"] == rec["id"]
+        assert svc.update_metrics(rec["id"], {"views": 3})["metrics"] == {"views": 3}
+        assert svc.list(platform="csdn")[0]["id"] == rec["id"]
+
+    def test_database_service_migration_uses_dialect_layer(self, tmp_path, monkeypatch):
+        # 确认迁移路径不再直接执行 PRAGMA / CREATE INDEX IF NOT EXISTS（MySQL 不可用）
+        import inspect
+
+        from services.database_service import DatabaseService
+
+        source = inspect.getsource(DatabaseService._migrate_tables)
+        assert "PRAGMA" not in source
+        assert "CREATE INDEX IF NOT EXISTS" not in source
+        db = DatabaseService(str(tmp_path / "svc.db"))
+        with db.get_connection() as conn:
+            columns = db._table_columns(conn, "documents")
+        for expected in ("tenant_id", "owner_id", "visibility", "user_id"):
+            assert expected in columns
+
+    def test_feishu_routes_no_direct_sqlite3(self):
+        from pathlib import Path
+
+        source = (Path(__file__).resolve().parents[2] / "routes" / "feishu_routes.py").read_text(encoding="utf-8")
+        assert "import sqlite3" not in source

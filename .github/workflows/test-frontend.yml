@@ -2,12 +2,12 @@ name: Frontend Tests
 
 on:
   push:
-    branches: [main, develop, feature/**]
+    branches: [main, master, develop, feature/**]
     paths:
       - 'frontend/**'
       - '.github/workflows/test-frontend.yml'
   pull_request:
-    branches: [main, develop]
+    branches: [main, master, develop]
     paths:
       - 'frontend/**'
       - '.github/workflows/test-frontend.yml'

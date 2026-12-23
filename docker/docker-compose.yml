@@ -36,6 +36,60 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # Temporal 持久化执行（阶段 1 博客试点；编排在 TypeScript 服务 workflow-ts）
+  # 本地自建：temporal-postgres（仅 Temporal 自身的持久化，不承载业务库）+ temporal + temporal-ui
+  temporal-postgres:
+    image: postgres:16-alpine
+    container_name: vibe-blog-temporal-postgres
+    environment:
+      POSTGRES_DB: temporal
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: temporal
+    volumes:
+      - temporal-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal -d temporal"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  temporal:
+    image: temporalio/auto-setup:1.25.2
+    container_name: vibe-blog-temporal
+    environment:
+      - DB=postgres12
+      - DB_PORT=5432
+      - POSTGRES_USER=temporal
+      - POSTGRES_PWD=temporal
+      - POSTGRES_SEEDS=temporal-postgres
+      - TEMPORAL_ADDRESS=temporal:7233
+      - DYNAMIC_CONFIG_FILE_PATH=/etc/temporal/config/dynamicconfig/docker.yaml
+    ports:
+      - "7233:7233"
+    depends_on:
+      temporal-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "namespace", "list", "--address", "temporal:7233"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+    restart: unless-stopped
+
+  temporal-ui:
+    image: temporalio/ui:2.32.0
+    container_name: vibe-blog-temporal-ui
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_CORS_ORIGINS=http://localhost:3000
+    ports:
+      - "8088:8080"
+    depends_on:
+      temporal:
+        condition: service_healthy
+    restart: unless-stopped
+
   # 知识库向量检索（Chroma）
   chroma:
     image: chromadb/chroma:0.5.23
@@ -231,3 +285,4 @@ volumes:
   redis-data:
   chroma-data:
   elasticsearch-data:
+  temporal-postgres-data:
