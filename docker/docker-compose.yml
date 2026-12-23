@@ -1,4 +1,51 @@
 services:
+  chroma:
+    image: chromadb/chroma:0.5.23
+    container_name: enterprise-knowledge-chroma
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma-data:/chroma/chroma
+    restart: unless-stopped
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+    container_name: enterprise-knowledge-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: vibe-blog-postgres
+    environment:
+      POSTGRES_DB: vibe_blog
+      POSTGRES_USER: vibe_blog
+      POSTGRES_PASSWORD: vibe_blog_dev
+    volumes:
+      - workflow-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vibe_blog -d vibe_blog"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: vibe-blog-redis
+    volumes:
+      - workflow-redis-data:/data
+
   # Flask 后端 - vibe-blog
   backend:
     build:
@@ -22,6 +69,13 @@ services:
       - LOG_DIR=/app/logs
       - OUTPUT_FOLDER=/app/outputs
       - UPLOAD_FOLDER=/app/uploads
+      - DATABASE_URL=postgresql://vibe_blog:vibe_blog_dev@postgres:5432/vibe_blog
+      - REDIS_URL=redis://redis:6379/0
+      - VIBE_BLOG_INTERNAL=http://backend:5000
+      - DOCUMENT_VECTOR_STORE=chroma
+      - CHROMA_HOST=chroma
+      - CHROMA_PORT=8000
+      - ELASTICSEARCH_URL=http://elasticsearch:9200
       # 飞书机器人（对话式写作入口）
       - FEISHU_APP_ID=${FEISHU_APP_ID:-}
       - FEISHU_APP_SECRET=${FEISHU_APP_SECRET:-}
@@ -33,6 +87,15 @@ services:
         max-size: "50m"
         max-file: "3"
     restart: unless-stopped
+    depends_on:
+      chroma:
+        condition: service_started
+      elasticsearch:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
       interval: 30s
@@ -51,6 +114,24 @@ services:
       - backend
     restart: unless-stopped
 
+  workflow-worker:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: vibe-blog-workflow-worker
+    command: celery -A services.enterprise_workflow_executor.celery_app worker --loglevel=INFO
+    env_file:
+      - ../backend/.env
+    environment:
+      - DATABASE_URL=postgresql://vibe_blog:vibe_blog_dev@postgres:5432/vibe_blog
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+
   # Nginx 反向代理 (生产环境)
   nginx:
     image: nginx:alpine
@@ -65,3 +146,9 @@ services:
       - backend
       - frontend
     restart: unless-stopped
+
+volumes:
+  chroma-data:
+  elasticsearch-data:
+  workflow-postgres-data:
+  workflow-redis-data:

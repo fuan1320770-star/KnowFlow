@@ -6,7 +6,6 @@ import os
 import json
 import time
 import uuid
-import asyncio
 import logging
 from queue import Empty
 
@@ -41,29 +40,58 @@ def xhs_generate():
         generate_video = data.get('generate_video', True)
 
         task_id = f"xhs_{uuid.uuid4().hex[:12]}"
+        payload = {
+            'topic': topic,
+            'count': count,
+            'style': style,
+            'content': content,
+            'generate_video': generate_video,
+        }
 
-        task_manager = get_task_manager()
-        task_manager.create_task(task_id, 'xhs_generate')
+        from services.task_dispatcher import is_redis_queue_mode, submit_task
+        from services.auth.context import current_user_context
+        from services.auth.quotas import get_user_quota_service
 
-        from services.xhs_service import XHSService
+        user = current_user_context()
+        quota = get_user_quota_service()
+        decision = quota.check_can_submit(user.user_id, is_admin=user.is_admin)
+        if not decision.allowed:
+            resp = jsonify({'success': False, 'error': '已超过配额限制', 'reason': decision.reason})
+            resp.status_code = 429
+            resp.headers['Retry-After'] = str(max(1, decision.retry_after or 30))
+            return resp
+        payload['user_id'] = user.user_id
+        quota.record_submit(user.user_id)
 
-        xhs_service = XHSService(
-            llm_client=get_llm_service(),
-            image_service=get_image_service(),
-            video_service=get_video_service(),
-            oss_service=None
-        )
+        if is_redis_queue_mode():
+            try:
+                submit_task(task_id, "xhs", payload, name=f"小红书: {topic[:30]}", user_id=user.user_id)
+            except Exception as exc:
+                logger.error(f"小红书任务入队失败: {exc}")
+                return jsonify({'success': False, 'error': f'任务队列不可用: {exc}'}), 503
+        else:
+            task_manager = get_task_manager()
+            task_manager.create_task(task_id, 'xhs_generate', user_id=user.user_id)
 
-        xhs_service.generate_async(
-            task_id=task_id,
-            topic=topic,
-            count=count,
-            style=style,
-            content=content,
-            generate_video=generate_video,
-            task_manager=task_manager,
-            app=current_app._get_current_object()
-        )
+            from services.xhs_service import XHSService
+
+            xhs_service = XHSService(
+                llm_client=get_llm_service(),
+                image_service=get_image_service(),
+                video_service=get_video_service(),
+                oss_service=None
+            )
+
+            xhs_service.generate_async(
+                task_id=task_id,
+                topic=topic,
+                count=count,
+                style=style,
+                content=content,
+                generate_video=generate_video,
+                task_manager=task_manager,
+                app=current_app._get_current_object()
+            )
 
         logger.info(f"小红书生成任务已创建: {task_id}")
 
@@ -182,19 +210,15 @@ def xhs_explanation_video():
             oss_service=get_oss_service()
         )
 
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            video_url = loop.run_until_complete(xhs_service.generate_explanation_video(
-                images=images,
-                scripts=scripts,
-                style=style,
-                target_duration=target_duration,
-                bgm_url=bgm_url,
-                video_model=video_model
-            ))
-        finally:
-            loop.close()
+        from utils.async_runtime import run_coroutine_sync
+        video_url = run_coroutine_sync(xhs_service.generate_explanation_video(
+            images=images,
+            scripts=scripts,
+            style=style,
+            target_duration=target_duration,
+            bgm_url=bgm_url,
+            video_model=video_model
+        ))
 
         if video_url:
             return jsonify({
@@ -236,16 +260,12 @@ def xhs_outline():
             oss_service=None
         )
 
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            outline, pages, article = loop.run_until_complete(xhs_service._generate_outline(
-                topic=topic,
-                count=count,
-                content=content
-            ))
-        finally:
-            loop.close()
+        from utils.async_runtime import run_coroutine_sync
+        outline, pages, article = run_coroutine_sync(xhs_service._generate_outline(
+            topic=topic,
+            count=count,
+            content=content
+        ))
 
         return jsonify({
             'success': True,
@@ -313,10 +333,9 @@ def xhs_publish():
 
         publisher = Publisher()
 
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
+        from utils.async_runtime import run_coroutine_sync
         try:
-            result = loop.run_until_complete(publisher.publish(
+            result = run_coroutine_sync(publisher.publish(
                 platform_id='xiaohongshu',
                 cookies=cookies,
                 title=title,
@@ -326,11 +345,10 @@ def xhs_publish():
                 headless=False
             ))
         finally:
-            loop.close()
             import shutil
             try:
                 shutil.rmtree(temp_dir)
-            except:
+            except Exception:
                 pass
 
         if result.get('success'):

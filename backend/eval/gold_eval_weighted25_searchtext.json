@@ -1,0 +1,2960 @@
+{
+  "summary": {
+    "queries": 120,
+    "positive_queries": 115,
+    "negative_queries": 5,
+    "documents": 15,
+    "chunks": 197,
+    "ranking_mode": "rrf",
+    "candidate_k": 24,
+    "query_expansion": false,
+    "rrf_weights": {
+      "bm25": 2.5,
+      "vector": 1.0
+    },
+    "document_hit@5": 0.3652,
+    "chunk_hit@5": 0.3565,
+    "mrr": 0.1696,
+    "no_answer_label_accuracy": 1.0,
+    "by_category": {
+      "code": {
+        "queries": 20,
+        "positive_queries": 20,
+        "document_hit@5": 0.45,
+        "chunk_hit@5": 1.0,
+        "mrr": 0.525
+      },
+      "document_recall": {
+        "queries": 10,
+        "positive_queries": 10,
+        "document_hit@5": 0.3,
+        "chunk_hit@5": 0.0,
+        "mrr": 0.0
+      },
+      "generation_topic": {
+        "queries": 5,
+        "positive_queries": 5,
+        "document_hit@5": 0.6,
+        "chunk_hit@5": 0.8,
+        "mrr": 0.3733
+      },
+      "image": {
+        "queries": 15,
+        "positive_queries": 15,
+        "document_hit@5": 0.3333,
+        "chunk_hit@5": 0.3333,
+        "mrr": 0.1522
+      },
+      "no_answer": {
+        "queries": 5,
+        "positive_queries": 0,
+        "document_hit@5": null,
+        "chunk_hit@5": null,
+        "mrr": null
+      },
+      "parent_child": {
+        "queries": 15,
+        "positive_queries": 15,
+        "document_hit@5": 0.0,
+        "chunk_hit@5": 0.3333,
+        "mrr": 0.1411
+      },
+      "table": {
+        "queries": 15,
+        "positive_queries": 15,
+        "document_hit@5": 0.3333,
+        "chunk_hit@5": 0.3333,
+        "mrr": 0.1522
+      },
+      "text": {
+        "queries": 35,
+        "positive_queries": 35,
+        "document_hit@5": 0.4857,
+        "chunk_hit@5": 0.0571,
+        "mrr": 0.0129
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "eval_001",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：--- doc_id: doc_chroma_vector_store ",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_hnsw_indexing",
+        "doc_rag_evaluation_metrics"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_table_chunking_qa_12"
+      ]
+    },
+    {
+      "id": "eval_002",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 5,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：Chroma 向量索引与检索：collection、metadata filter 与 HNSW",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_pdf_markdown_parser",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_chroma_vector_store_20",
+        "chunk_doc_chroma_vector_store_12",
+        "chunk_doc_hnsw_indexing_12",
+        "chunk_doc_hnsw_indexing_21",
+        "chunk_doc_chroma_vector_store_3"
+      ]
+    },
+    {
+      "id": "eval_003",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：概述",
+      "top_documents": [
+        "doc_hnsw_indexing",
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_chroma_vector_store",
+        "doc_rag_evaluation_metrics"
+      ],
+      "top_chunks": [
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_sqlite_chunk_storage_12"
+      ]
+    },
+    {
+      "id": "eval_004",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：metadata filter",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_rag_evaluation_metrics",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_chroma_vector_store_12",
+        "chunk_doc_chroma_vector_store_20",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14"
+      ]
+    },
+    {
+      "id": "eval_005",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：HNSW 配置",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_chroma_vector_store",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_chroma_vector_store_12",
+        "chunk_doc_hnsw_indexing_12",
+        "chunk_doc_table_chunking_qa_12"
+      ]
+    },
+    {
+      "id": "eval_006",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：表格资产",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_table_chunking_qa_12",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_table_chunking_qa_21"
+      ]
+    },
+    {
+      "id": "eval_007",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：代码资产",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_hnsw_indexing",
+        "doc_rag_evaluation_metrics",
+        "doc_chroma_vector_store"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_sqlite_chunk_storage_20"
+      ]
+    },
+    {
+      "id": "eval_008",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：图片资产",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_table_chunking_qa",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_pdf_markdown_parser_21"
+      ]
+    },
+    {
+      "id": "eval_009",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：建议标注",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_rag_evaluation_metrics",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_rag_retrieval_pipeline_7",
+        "chunk_doc_markdown_chunking_strategy_19"
+      ]
+    },
+    {
+      "id": "eval_010",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：--- doc_id: doc_rag_evaluation_metri",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_hnsw_indexing",
+        "doc_sqlite_chunk_storage",
+        "doc_chroma_vector_store",
+        "doc_rag_evaluation_metrics"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_table_chunking_qa_12"
+      ]
+    },
+    {
+      "id": "eval_011",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 4,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：RAG 评测体系：Hit@K、MRR、nDCG、No-answer 与引用准确率",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_pdf_markdown_parser",
+        "doc_markdown_chunking_strategy",
+        "doc_hnsw_indexing",
+        "doc_chroma_vector_store"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_evaluation_metrics_24",
+        "chunk_doc_rag_evaluation_metrics_14",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_rag_evaluation_metrics_3",
+        "chunk_doc_rag_evaluation_metrics_9"
+      ]
+    },
+    {
+      "id": "eval_012",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：概述",
+      "top_documents": [
+        "doc_hnsw_indexing",
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_chroma_vector_store",
+        "doc_rag_evaluation_metrics"
+      ],
+      "top_chunks": [
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_sqlite_chunk_storage_12"
+      ]
+    },
+    {
+      "id": "eval_013",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：检索指标",
+      "top_documents": [
+        "doc_hnsw_indexing",
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_python_ast_chunking",
+        "doc_chroma_vector_store"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_chroma_vector_store_12",
+        "chunk_doc_embedding_retrieval_12",
+        "chunk_doc_sqlite_chunk_storage_12"
+      ]
+    },
+    {
+      "id": "eval_014",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：no-answer",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_chroma_vector_store",
+        "doc_rag_evaluation_metrics"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_rag_evaluation_metrics_24",
+        "chunk_doc_rag_evaluation_metrics_14"
+      ]
+    },
+    {
+      "id": "eval_015",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：引用准确率",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_hnsw_indexing",
+        "doc_chroma_vector_store"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_evaluation_metrics_24",
+        "chunk_doc_rag_evaluation_metrics_14",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_rag_retrieval_pipeline_7"
+      ]
+    },
+    {
+      "id": "eval_016",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：表格资产",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_table_chunking_qa_12",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_table_chunking_qa_21"
+      ]
+    },
+    {
+      "id": "eval_017",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：代码资产",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_hnsw_indexing",
+        "doc_rag_evaluation_metrics",
+        "doc_chroma_vector_store"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_sqlite_chunk_storage_20"
+      ]
+    },
+    {
+      "id": "eval_018",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：图片资产",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_table_chunking_qa",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_pdf_markdown_parser_21"
+      ]
+    },
+    {
+      "id": "eval_019",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：建议标注",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_rag_evaluation_metrics",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_rag_retrieval_pipeline_7",
+        "chunk_doc_markdown_chunking_strategy_19"
+      ]
+    },
+    {
+      "id": "eval_020",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：--- doc_id: doc_hnsw_indexing title:",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_pdf_markdown_parser",
+        "doc_rag_evaluation_metrics"
+      ],
+      "top_chunks": [
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_table_chunking_qa_12"
+      ]
+    },
+    {
+      "id": "eval_021",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：HNSW 向量索引：M、ef_construction 与 ef_search",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_hnsw_indexing_12",
+        "chunk_doc_hnsw_indexing_21",
+        "chunk_doc_chroma_vector_store_12",
+        "chunk_doc_chroma_vector_store_20",
+        "chunk_doc_rag_retrieval_pipeline_7"
+      ]
+    },
+    {
+      "id": "eval_022",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：概述",
+      "top_documents": [
+        "doc_hnsw_indexing",
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_chroma_vector_store",
+        "doc_rag_evaluation_metrics"
+      ],
+      "top_chunks": [
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_sqlite_chunk_storage_12"
+      ]
+    },
+    {
+      "id": "eval_023",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：建库参数",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_sse_flask_streaming",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_table_chunking_qa_12"
+      ]
+    },
+    {
+      "id": "eval_024",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：查询参数",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_python_ast_chunking",
+        "doc_chroma_vector_store"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_table_chunking_qa_12",
+        "chunk_doc_hnsw_indexing_12"
+      ]
+    },
+    {
+      "id": "eval_025",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：表格资产",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_table_chunking_qa_12",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_table_chunking_qa_21"
+      ]
+    },
+    {
+      "id": "eval_026",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：代码资产",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_hnsw_indexing",
+        "doc_rag_evaluation_metrics",
+        "doc_chroma_vector_store"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_sqlite_chunk_storage_20"
+      ]
+    },
+    {
+      "id": "eval_027",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：图片资产",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_table_chunking_qa",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_pdf_markdown_parser_21"
+      ]
+    },
+    {
+      "id": "eval_028",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：建议标注",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_rag_evaluation_metrics",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_rag_retrieval_pipeline_7",
+        "chunk_doc_markdown_chunking_strategy_19"
+      ]
+    },
+    {
+      "id": "eval_029",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：--- doc_id: doc_cross_encoder_rerank",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_hnsw_indexing",
+        "doc_sqlite_chunk_storage",
+        "doc_pdf_markdown_parser",
+        "doc_chroma_vector_store"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_table_chunking_qa_12"
+      ]
+    },
+    {
+      "id": "eval_030",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：Cross-Encoder Rerank：精排原理与成本边界",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_chroma_vector_store",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_cross_encoder_rerank_21",
+        "chunk_doc_cross_encoder_rerank_12",
+        "chunk_doc_bm25_sparse_retrieval_20",
+        "chunk_doc_bm25_sparse_retrieval_12",
+        "chunk_doc_rag_retrieval_pipeline_23"
+      ]
+    },
+    {
+      "id": "eval_031",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：概述",
+      "top_documents": [
+        "doc_hnsw_indexing",
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_chroma_vector_store",
+        "doc_rag_evaluation_metrics"
+      ],
+      "top_chunks": [
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_sqlite_chunk_storage_12"
+      ]
+    },
+    {
+      "id": "eval_032",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：为什么不做全库召回",
+      "top_documents": [
+        "doc_chroma_vector_store",
+        "doc_hnsw_indexing",
+        "doc_sqlite_chunk_storage",
+        "doc_python_ast_chunking",
+        "doc_markdown_chunking_strategy"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_embedding_retrieval_12"
+      ]
+    },
+    {
+      "id": "eval_033",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：输入候选控制",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_chroma_vector_store",
+        "doc_table_chunking_qa"
+      ],
+      "top_chunks": [
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_cross_encoder_rerank_21",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_table_chunking_qa_21"
+      ]
+    },
+    {
+      "id": "eval_034",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：表格资产",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_table_chunking_qa_12",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_table_chunking_qa_21"
+      ]
+    },
+    {
+      "id": "eval_035",
+      "category": "text",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请根据文档回答这一段主要说明什么：代码资产",
+      "top_documents": [
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_hnsw_indexing",
+        "doc_rag_evaluation_metrics",
+        "doc_chroma_vector_store"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_sqlite_chunk_storage_20"
+      ]
+    },
+    {
+      "id": "eval_036",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python class VectorStoreClient:     def __ini",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_pdf_markdown_parser",
+        "doc_sqlite_chunk_storage",
+        "doc_multimodal_retrieval"
+      ],
+      "top_chunks": [
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_cross_encoder_rerank_15",
+        "chunk_doc_python_ast_chunking_15",
+        "chunk_doc_sqlite_chunk_storage_7"
+      ]
+    },
+    {
+      "id": "eval_037",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 2,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python def hit_at_k(ranked_ids, relevant_ids,",
+      "top_documents": [
+        "doc_langgraph_blog_agent",
+        "doc_markdown_chunking_strategy",
+        "doc_python_ast_chunking",
+        "doc_multimodal_retrieval",
+        "doc_sqlite_chunk_storage"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_9",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_sqlite_chunk_storage_7"
+      ]
+    },
+    {
+      "id": "eval_038",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 2,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python def reciprocal_rank(ranked_ids, releva",
+      "top_documents": [
+        "doc_langgraph_blog_agent",
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_multimodal_retrieval",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_9",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_sqlite_chunk_storage_7"
+      ]
+    },
+    {
+      "id": "eval_039",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 2,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python def should_return_not_found(top_score,",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_python_ast_chunking",
+        "doc_langgraph_blog_agent",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_9",
+        "chunk_doc_rag_evaluation_metrics_19",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_sqlite_chunk_storage_7",
+        "chunk_doc_embedding_retrieval_15"
+      ]
+    },
+    {
+      "id": "eval_040",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 2,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python import hnswlib  def build_hnsw_index(v",
+      "top_documents": [
+        "doc_multimodal_retrieval",
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_langgraph_blog_agent",
+        "doc_sqlite_chunk_storage"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_hnsw_indexing_15",
+        "chunk_doc_hnsw_indexing_16",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_embedding_retrieval_15"
+      ]
+    },
+    {
+      "id": "eval_041",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 2,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python import hnswlib  def query_hnsw_index(i",
+      "top_documents": [
+        "doc_multimodal_retrieval",
+        "doc_langgraph_blog_agent",
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_9",
+        "chunk_doc_hnsw_indexing_16",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_hnsw_indexing_15",
+        "chunk_doc_embedding_retrieval_15"
+      ]
+    },
+    {
+      "id": "eval_042",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python class Candidate:     def __init__(self",
+      "top_documents": [
+        "doc_langgraph_blog_agent",
+        "doc_multimodal_retrieval",
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_cross_encoder_rerank_15",
+        "chunk_doc_python_ast_chunking_15",
+        "chunk_doc_sqlite_chunk_storage_15",
+        "chunk_doc_bm25_sparse_retrieval_15",
+        "chunk_doc_chroma_vector_store_15"
+      ]
+    },
+    {
+      "id": "eval_043",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python def rerank_candidates(query, candidate",
+      "top_documents": [
+        "doc_langgraph_blog_agent",
+        "doc_multimodal_retrieval",
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_cross_encoder_rerank"
+      ],
+      "top_chunks": [
+        "chunk_doc_cross_encoder_rerank_21",
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_cross_encoder_rerank_16",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_cross_encoder_rerank_15"
+      ]
+    },
+    {
+      "id": "eval_044",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python from typing import TypedDict, List  cl",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_langgraph_blog_agent",
+        "doc_sqlite_chunk_storage",
+        "doc_multimodal_retrieval"
+      ],
+      "top_chunks": [
+        "chunk_doc_langgraph_blog_agent_15",
+        "chunk_doc_langgraph_blog_agent_16",
+        "chunk_doc_langgraph_blog_agent_17",
+        "chunk_doc_langgraph_blog_agent_18",
+        "chunk_doc_langgraph_blog_agent_19"
+      ]
+    },
+    {
+      "id": "eval_045",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python from typing import TypedDict, List  de",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_multimodal_retrieval",
+        "doc_sqlite_chunk_storage",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_langgraph_blog_agent_15",
+        "chunk_doc_langgraph_blog_agent_16",
+        "chunk_doc_langgraph_blog_agent_17",
+        "chunk_doc_langgraph_blog_agent_18"
+      ]
+    },
+    {
+      "id": "eval_046",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python from typing import TypedDict, List  de",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_multimodal_retrieval",
+        "doc_sqlite_chunk_storage",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_langgraph_blog_agent_15",
+        "chunk_doc_langgraph_blog_agent_16",
+        "chunk_doc_langgraph_blog_agent_17",
+        "chunk_doc_langgraph_blog_agent_18"
+      ]
+    },
+    {
+      "id": "eval_047",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 2,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python from typing import TypedDict, List  de",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_multimodal_retrieval",
+        "doc_sqlite_chunk_storage",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_langgraph_blog_agent_15",
+        "chunk_doc_langgraph_blog_agent_16",
+        "chunk_doc_langgraph_blog_agent_17",
+        "chunk_doc_langgraph_blog_agent_18"
+      ]
+    },
+    {
+      "id": "eval_048",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python from typing import TypedDict, List  de",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_multimodal_retrieval",
+        "doc_sqlite_chunk_storage",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_langgraph_blog_agent_15",
+        "chunk_doc_langgraph_blog_agent_16",
+        "chunk_doc_langgraph_blog_agent_17",
+        "chunk_doc_langgraph_blog_agent_18"
+      ]
+    },
+    {
+      "id": "eval_049",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python from flask import Flask, Response, req",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_pdf_markdown_parser",
+        "doc_multimodal_retrieval",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_sse_flask_streaming_12",
+        "chunk_doc_sse_flask_streaming_21",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_sse_flask_streaming_16",
+        "chunk_doc_sse_flask_streaming_15"
+      ]
+    },
+    {
+      "id": "eval_050",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python from flask import Flask, Response, req",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_pdf_markdown_parser",
+        "doc_multimodal_retrieval",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_sse_flask_streaming_12",
+        "chunk_doc_sse_flask_streaming_21",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_sse_flask_streaming_16",
+        "chunk_doc_sse_flask_streaming_15"
+      ]
+    },
+    {
+      "id": "eval_051",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python import ast  class ASTChunker(ast.NodeV",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_multimodal_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_langgraph_blog_agent",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_python_ast_chunking_9",
+        "chunk_doc_python_ast_chunking_15",
+        "chunk_doc_python_ast_chunking_16"
+      ]
+    },
+    {
+      "id": "eval_052",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python import ast  def split_python_code_by_a",
+      "top_documents": [
+        "doc_langgraph_blog_agent",
+        "doc_multimodal_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_markdown_chunking_strategy",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_9",
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_python_ast_chunking_16",
+        "chunk_doc_sse_flask_streaming_7"
+      ]
+    },
+    {
+      "id": "eval_053",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python def parse_markdown_blocks(markdown_tex",
+      "top_documents": [
+        "doc_langgraph_blog_agent",
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_cross_encoder_rerank",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_9",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_markdown_chunking_strategy_15",
+        "chunk_doc_sqlite_chunk_storage_7",
+        "chunk_doc_embedding_retrieval_15"
+      ]
+    },
+    {
+      "id": "eval_054",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 2,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python def attach_table_header(table_rows, he",
+      "top_documents": [
+        "doc_langgraph_blog_agent",
+        "doc_markdown_chunking_strategy",
+        "doc_python_ast_chunking",
+        "doc_sqlite_chunk_storage",
+        "doc_cross_encoder_rerank"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_9",
+        "chunk_doc_table_chunking_qa_15",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_sqlite_chunk_storage_7",
+        "chunk_doc_table_chunking_qa_16"
+      ]
+    },
+    {
+      "id": "eval_055",
+      "category": "code",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "请定位与这段代码最相关的实现：```python def normalize_table_chunk(markdown_tab",
+      "top_documents": [
+        "doc_langgraph_blog_agent",
+        "doc_multimodal_retrieval",
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_12",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_sqlite_chunk_storage_7",
+        "chunk_doc_python_ast_chunking_9"
+      ]
+    },
+    {
+      "id": "eval_056",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_057",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_058",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_059",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 5,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_060",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_061",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_062",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_063",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 4,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_064",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_065",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_066",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_067",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 2,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_068",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_069",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_070",
+      "category": "table",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
+      "query_expanded": false,
+      "retrieval_query": "请找到包含该表格信息的 chunk：表格资产 - Table 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_12"
+      ]
+    },
+    {
+      "id": "eval_071",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_072",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_073",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_074",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_075",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_076",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 5,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_077",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_078",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 4,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_079",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_080",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 2,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_081",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_082",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_083",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_084",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_085",
+      "category": "image",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "请找到与这张图最相关的 image chunk：图片资产 - Image 1",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_086",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：--- doc_id: doc_chroma_vector_store title:",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_bm25_sparse_retrieval",
+        "doc_multimodal_retrieval",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_markdown_chunking_strategy_1",
+        "chunk_doc_sqlite_chunk_storage_7"
+      ]
+    },
+    {
+      "id": "eval_087",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：# Chroma 向量索引与检索：collection、metadata filte",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_multimodal_retrieval"
+      ],
+      "top_chunks": [
+        "chunk_doc_chroma_vector_store_20",
+        "chunk_doc_chroma_vector_store_12",
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_markdown_chunking_strategy_3",
+        "chunk_doc_hnsw_indexing_21"
+      ]
+    },
+    {
+      "id": "eval_088",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：## 概述  Chroma 可用于保存 chunk embedding，并通过 co",
+      "top_documents": [
+        "doc_multimodal_retrieval",
+        "doc_bm25_sparse_retrieval",
+        "doc_hnsw_indexing",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_chroma_vector_store_5",
+        "chunk_doc_markdown_chunking_strategy_7",
+        "chunk_doc_sqlite_chunk_storage_7"
+      ]
+    },
+    {
+      "id": "eval_089",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 5,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：## metadata filter  查询时可以根据 document_id、co",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_multimodal_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_chroma_vector_store_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_chroma_vector_store_7"
+      ]
+    },
+    {
+      "id": "eval_090",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：## HNSW 配置  单节点 Chroma collection 通常使用 HNS",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_sqlite_chunk_storage",
+        "doc_langgraph_blog_agent",
+        "doc_table_chunking_qa"
+      ],
+      "top_chunks": [
+        "chunk_doc_chroma_vector_store_12",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_chroma_vector_store_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_hnsw_indexing_21"
+      ]
+    },
+    {
+      "id": "eval_091",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：## 表格资产",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_multimodal_retrieval",
+        "doc_table_chunking_qa"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_cross_encoder_rerank_21",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_sqlite_chunk_storage_12"
+      ]
+    },
+    {
+      "id": "eval_092",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：## 代码资产",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_bm25_sparse_retrieval",
+        "doc_hnsw_indexing",
+        "doc_sqlite_chunk_storage",
+        "doc_multimodal_retrieval"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_19",
+        "chunk_doc_markdown_chunking_strategy_3",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_21"
+      ]
+    },
+    {
+      "id": "eval_093",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：## 图片资产  ![Chroma error screenshot](images",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_pdf_markdown_parser",
+        "doc_table_chunking_qa",
+        "doc_rag_evaluation_metrics",
+        "doc_sqlite_chunk_storage"
+      ],
+      "top_chunks": [
+        "chunk_doc_chroma_vector_store_20",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_cross_encoder_rerank_21"
+      ]
+    },
+    {
+      "id": "eval_094",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：## 建议标注  - 至少标注 3 个 text chunk。 - 表格整体作为 t",
+      "top_documents": [
+        "doc_markdown_chunking_strategy",
+        "doc_rag_evaluation_metrics",
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_multimodal_retrieval"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_markdown_chunking_strategy_19",
+        "chunk_doc_sqlite_chunk_storage_19",
+        "chunk_doc_hnsw_indexing_20"
+      ]
+    },
+    {
+      "id": "eval_095",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：--- doc_id: doc_rag_evaluation_metrics tit",
+      "top_documents": [
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_bm25_sparse_retrieval",
+        "doc_multimodal_retrieval",
+        "doc_sqlite_chunk_storage"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_cross_encoder_rerank_21",
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_rag_retrieval_pipeline_14"
+      ]
+    },
+    {
+      "id": "eval_096",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 4,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：# RAG 评测体系：Hit@K、MRR、nDCG、No-answer 与引用准确率",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_markdown_chunking_strategy",
+        "doc_hnsw_indexing",
+        "doc_sqlite_chunk_storage",
+        "doc_bm25_sparse_retrieval"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_evaluation_metrics_24",
+        "chunk_doc_rag_evaluation_metrics_14",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_rag_evaluation_metrics_3",
+        "chunk_doc_rag_evaluation_metrics_9"
+      ]
+    },
+    {
+      "id": "eval_097",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：## 概述  离线评测集应同时标注文档级相关性、chunk 级相关性、答案、内容类型",
+      "top_documents": [
+        "doc_bm25_sparse_retrieval",
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_multimodal_retrieval",
+        "doc_markdown_chunking_strategy"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_rag_evaluation_metrics_5",
+        "chunk_doc_markdown_chunking_strategy_19",
+        "chunk_doc_markdown_chunking_strategy_5"
+      ]
+    },
+    {
+      "id": "eval_098",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：## 检索指标  Hit@K 判断 Top-K 是否命中相关项；MRR 衡量第一个相",
+      "top_documents": [
+        "doc_hnsw_indexing",
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage",
+        "doc_bm25_sparse_retrieval",
+        "doc_chroma_vector_store"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_embedding_retrieval_12",
+        "chunk_doc_rag_evaluation_metrics_14",
+        "chunk_doc_rag_retrieval_pipeline_14"
+      ]
+    },
+    {
+      "id": "eval_099",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：## no-answer  当文档中不存在可验证答案时，expected_answe",
+      "top_documents": [
+        "doc_multimodal_retrieval",
+        "doc_markdown_chunking_strategy",
+        "doc_embedding_retrieval",
+        "doc_hnsw_indexing",
+        "doc_chroma_vector_store"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_12",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_cross_encoder_rerank_21"
+      ]
+    },
+    {
+      "id": "eval_100",
+      "category": "parent_child",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "这个子段落属于哪个上下文主题：## 引用准确率  生成内容中的关键事实应能映射到 document_id 和 ch",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_markdown_chunking_strategy",
+        "doc_multimodal_retrieval",
+        "doc_hnsw_indexing",
+        "doc_bm25_sparse_retrieval"
+      ],
+      "top_chunks": [
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_rag_evaluation_metrics_24",
+        "chunk_doc_cross_encoder_rerank_21",
+        "chunk_doc_rag_evaluation_metrics_14",
+        "chunk_doc_markdown_chunking_strategy_12"
+      ]
+    },
+    {
+      "id": "eval_101",
+      "category": "document_recall",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "我要查阅与 doc_chroma_vector_store 对应主题最相关的资料，应优先召回哪篇文档？",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_langgraph_blog_agent",
+        "doc_sqlite_chunk_storage",
+        "doc_python_ast_chunking",
+        "doc_markdown_chunking_strategy"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ]
+    },
+    {
+      "id": "eval_102",
+      "category": "document_recall",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "我要查阅与 doc_rag_evaluation_metrics 对应主题最相关的资料，应优先召回哪篇文档？",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_langgraph_blog_agent",
+        "doc_sqlite_chunk_storage",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ]
+    },
+    {
+      "id": "eval_103",
+      "category": "document_recall",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "我要查阅与 doc_hnsw_indexing 对应主题最相关的资料，应优先召回哪篇文档？",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_langgraph_blog_agent",
+        "doc_sqlite_chunk_storage",
+        "doc_python_ast_chunking",
+        "doc_markdown_chunking_strategy"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ]
+    },
+    {
+      "id": "eval_104",
+      "category": "document_recall",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "我要查阅与 doc_cross_encoder_rerank 对应主题最相关的资料，应优先召回哪篇文档？",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_langgraph_blog_agent",
+        "doc_markdown_chunking_strategy"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ]
+    },
+    {
+      "id": "eval_105",
+      "category": "document_recall",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "我要查阅与 doc_langgraph_blog_agent 对应主题最相关的资料，应优先召回哪篇文档？",
+      "top_documents": [
+        "doc_langgraph_blog_agent",
+        "doc_pdf_markdown_parser",
+        "doc_python_ast_chunking",
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ]
+    },
+    {
+      "id": "eval_106",
+      "category": "document_recall",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "我要查阅与 doc_sse_flask_streaming 对应主题最相关的资料，应优先召回哪篇文档？",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_langgraph_blog_agent",
+        "doc_sqlite_chunk_storage",
+        "doc_hnsw_indexing",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ]
+    },
+    {
+      "id": "eval_107",
+      "category": "document_recall",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "我要查阅与 doc_python_ast_chunking 对应主题最相关的资料，应优先召回哪篇文档？",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_langgraph_blog_agent",
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ]
+    },
+    {
+      "id": "eval_108",
+      "category": "document_recall",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "我要查阅与 doc_markdown_chunking_strategy 对应主题最相关的资料，应优先召回哪篇文档？",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_sqlite_chunk_storage",
+        "doc_langgraph_blog_agent",
+        "doc_python_ast_chunking",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ]
+    },
+    {
+      "id": "eval_109",
+      "category": "document_recall",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "我要查阅与 doc_table_chunking_qa 对应主题最相关的资料，应优先召回哪篇文档？",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_langgraph_blog_agent",
+        "doc_python_ast_chunking",
+        "doc_sqlite_chunk_storage",
+        "doc_multimodal_retrieval"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_sqlite_chunk_storage_20",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ]
+    },
+    {
+      "id": "eval_110",
+      "category": "document_recall",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "我要查阅与 doc_pdf_markdown_parser 对应主题最相关的资料，应优先召回哪篇文档？",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_langgraph_blog_agent",
+        "doc_python_ast_chunking",
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy"
+      ],
+      "top_chunks": [
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_sqlite_chunk_storage_20"
+      ]
+    },
+    {
+      "id": "eval_111",
+      "category": "no_answer",
+      "negative_case": true,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "这些资料有没有说明如何把 Chroma 部署到 Kubernetes 集群？",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_python_ast_chunking",
+        "doc_rag_retrieval_pipeline",
+        "doc_sqlite_chunk_storage",
+        "doc_markdown_chunking_strategy"
+      ],
+      "top_chunks": [
+        "chunk_doc_chroma_vector_store_12",
+        "chunk_doc_chroma_vector_store_20",
+        "chunk_doc_table_chunking_qa_21",
+        "chunk_doc_rag_retrieval_pipeline_14",
+        "chunk_doc_hnsw_indexing_12"
+      ]
+    },
+    {
+      "id": "eval_112",
+      "category": "no_answer",
+      "negative_case": true,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "文档里是否给出了 Redis Streams 替代 SSE 的完整实现？",
+      "top_documents": [
+        "doc_chroma_vector_store",
+        "doc_bm25_sparse_retrieval",
+        "doc_rag_evaluation_metrics",
+        "doc_hnsw_indexing",
+        "doc_langgraph_blog_agent"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_evaluation_metrics_7",
+        "chunk_doc_sse_flask_streaming_7",
+        "chunk_doc_markdown_chunking_strategy_9",
+        "chunk_doc_rag_evaluation_metrics_5",
+        "chunk_doc_sse_flask_streaming_5"
+      ]
+    },
+    {
+      "id": "eval_113",
+      "category": "no_answer",
+      "negative_case": true,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "资料是否证明 image embedding 在所有任务上都优于 OCR？",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_embedding_retrieval",
+        "doc_table_chunking_qa",
+        "doc_multimodal_retrieval",
+        "doc_sse_flask_streaming"
+      ],
+      "top_chunks": [
+        "chunk_doc_multimodal_retrieval_21",
+        "chunk_doc_multimodal_retrieval_12",
+        "chunk_doc_embedding_retrieval_21",
+        "chunk_doc_sse_flask_streaming_12",
+        "chunk_doc_sse_flask_streaming_21"
+      ]
+    },
+    {
+      "id": "eval_114",
+      "category": "no_answer",
+      "negative_case": true,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "文档有没有给出 GPT-5.1 的官方 RAG 基准分数？",
+      "top_documents": [
+        "doc_hnsw_indexing",
+        "doc_pdf_markdown_parser",
+        "doc_langgraph_blog_agent",
+        "doc_chroma_vector_store",
+        "doc_python_ast_chunking"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_evaluation_metrics_24",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_bm25_sparse_retrieval_7",
+        "chunk_doc_embedding_retrieval_7",
+        "chunk_doc_rag_retrieval_pipeline_9"
+      ]
+    },
+    {
+      "id": "eval_115",
+      "category": "no_answer",
+      "negative_case": true,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "这些资料中是否包含 Vue 前端完整组件代码？",
+      "top_documents": [
+        "doc_rag_evaluation_metrics",
+        "doc_hnsw_indexing",
+        "doc_sqlite_chunk_storage",
+        "doc_table_chunking_qa",
+        "doc_cross_encoder_rerank"
+      ],
+      "top_chunks": [
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_rag_evaluation_metrics_5",
+        "chunk_doc_langgraph_blog_agent_24",
+        "chunk_doc_sqlite_chunk_storage_7",
+        "chunk_doc_markdown_chunking_strategy_9"
+      ]
+    },
+    {
+      "id": "eval_116",
+      "category": "generation_topic",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 1,
+      "query_expanded": false,
+      "retrieval_query": "生成一篇博客：混合检索为什么优于只用向量检索。",
+      "top_documents": [
+        "doc_multimodal_retrieval",
+        "doc_pdf_markdown_parser",
+        "doc_sqlite_chunk_storage",
+        "doc_embedding_retrieval",
+        "doc_hnsw_indexing"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_7",
+        "chunk_doc_bm25_sparse_retrieval_9",
+        "chunk_doc_cross_encoder_rerank_7",
+        "chunk_doc_chroma_vector_store_1",
+        "chunk_doc_embedding_retrieval_1"
+      ]
+    },
+    {
+      "id": "eval_117",
+      "category": "generation_topic",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "生成一篇博客：从 PDF 解析到 chunk schema 的完整链路。",
+      "top_documents": [
+        "doc_multimodal_retrieval",
+        "doc_chroma_vector_store",
+        "doc_hnsw_indexing",
+        "doc_embedding_retrieval",
+        "doc_pdf_markdown_parser"
+      ],
+      "top_chunks": [
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_rag_retrieval_pipeline_5",
+        "chunk_doc_pdf_markdown_parser_1",
+        "chunk_doc_langgraph_blog_agent_7",
+        "chunk_doc_pdf_markdown_parser_18"
+      ]
+    },
+    {
+      "id": "eval_118",
+      "category": "generation_topic",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": true,
+      "first_relevant_rank": 5,
+      "query_expanded": false,
+      "retrieval_query": "生成一篇博客：LangGraph 如何编排 retrieve、rerank、generate。",
+      "top_documents": [
+        "doc_pdf_markdown_parser",
+        "doc_chroma_vector_store",
+        "doc_sqlite_chunk_storage",
+        "doc_rag_evaluation_metrics",
+        "doc_rag_retrieval_pipeline"
+      ],
+      "top_chunks": [
+        "chunk_doc_langgraph_blog_agent_24",
+        "chunk_doc_langgraph_blog_agent_12",
+        "chunk_doc_langgraph_blog_agent_21",
+        "chunk_doc_langgraph_blog_agent_7",
+        "chunk_doc_cross_encoder_rerank_1"
+      ]
+    },
+    {
+      "id": "eval_119",
+      "category": "generation_topic",
+      "negative_case": false,
+      "document_hit": false,
+      "chunk_hit": false,
+      "first_relevant_rank": null,
+      "query_expanded": false,
+      "retrieval_query": "生成一篇博客：多模态 RAG 中图片 chunk 如何设计和检索。",
+      "top_documents": [
+        "doc_table_chunking_qa",
+        "doc_markdown_chunking_strategy",
+        "doc_langgraph_blog_agent",
+        "doc_chroma_vector_store",
+        "doc_sqlite_chunk_storage"
+      ],
+      "top_chunks": [
+        "chunk_doc_multimodal_retrieval_21",
+        "chunk_doc_markdown_chunking_strategy_20",
+        "chunk_doc_langgraph_blog_agent_7",
+        "chunk_doc_multimodal_retrieval_1",
+        "chunk_doc_rag_retrieval_pipeline_5"
+      ]
+    },
+    {
+      "id": "eval_120",
+      "category": "generation_topic",
+      "negative_case": false,
+      "document_hit": true,
+      "chunk_hit": true,
+      "first_relevant_rank": 3,
+      "query_expanded": false,
+      "retrieval_query": "生成一篇博客：SQLite 和 Chroma 在本地 RAG 中分别负责什么。",
+      "top_documents": [
+        "doc_hnsw_indexing",
+        "doc_python_ast_chunking",
+        "doc_chroma_vector_store",
+        "doc_markdown_chunking_strategy",
+        "doc_sqlite_chunk_storage"
+      ],
+      "top_chunks": [
+        "chunk_doc_rag_retrieval_pipeline_7",
+        "chunk_doc_cross_encoder_rerank_7",
+        "chunk_doc_sqlite_chunk_storage_1",
+        "chunk_doc_langgraph_blog_agent_7",
+        "chunk_doc_chroma_vector_store_1"
+      ]
+    }
+  ]
+}

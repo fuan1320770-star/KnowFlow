@@ -35,7 +35,9 @@ class FileParserService:
         mineru_token: str,
         mineru_api_base: str = "https://mineru.net",
         upload_folder: str = "",
-        pdf_max_pages: int = 15
+        pdf_max_pages: int = 15,
+        docling_enabled: bool = False,
+        docling_max_pages: int = 100,
     ):
         """
         初始化文件解析服务
@@ -53,6 +55,11 @@ class FileParserService:
         
         self.upload_folder = upload_folder or str(Path(__file__).parent.parent / 'uploads')
         self.pdf_max_pages = pdf_max_pages
+        from services.docling_parser_service import DoclingParserService
+        self.docling_parser = DoclingParserService(
+            enabled=docling_enabled,
+            max_pages=docling_max_pages,
+        )
         
         logger.info(f"FileParserService 初始化完成, upload_folder={self.upload_folder}, pdf_max_pages={self.pdf_max_pages}")
     
@@ -89,6 +96,30 @@ class FileParserService:
                 if on_progress:
                     on_progress(1, 1, "读取文本文件", filename)
                 return self._parse_text_file(file_path)
+
+            if file_ext in self.docling_parser.SUPPORTED_EXTENSIONS:
+                docling_result = self.docling_parser.parse(file_path, filename)
+                if docling_result.get('success'):
+                    if file_ext == 'pptx':
+                        docling_result = self._enrich_docling_pptx_result(file_path, docling_result)
+                    return {
+                        'success': True,
+                        'batch_id': None,
+                        'markdown': docling_result['markdown'],
+                        'images': docling_result.get('images', []),
+                        'mineru_folder': None,
+                        'unified_document': docling_result.get('unified_document'),
+                        'parser_metadata': docling_result.get('parser_metadata', {}),
+                        'error': None,
+                    }
+                if self.docling_parser.enabled:
+                    logger.warning("Docling unavailable for %s; using fallback parser: %s", filename, docling_result.get('error'))
+
+            if file_ext == 'docx':
+                return self._parse_docx_file(file_path)
+
+            if file_ext == 'pptx':
+                return self._parse_pptx_file(file_path)
             
             # PDF 文件检查页数限制
             if file_ext == 'pdf':
@@ -173,6 +204,194 @@ class FileParserService:
                 'error': f"读取文本文件失败: {e}"
             }
     
+    def _parse_docx_file(self, file_path: str) -> dict:
+        """Extract Word paragraphs, headings, tables and embedded images as Markdown."""
+        try:
+            from docx import Document
+            document = Document(file_path)
+            lines = []
+            for paragraph in document.paragraphs:
+                text = paragraph.text.strip()
+                if not text:
+                    continue
+                style = (paragraph.style.name or '').lower()
+                if style.startswith('heading'):
+                    match = re.search(r'\d+', style)
+                    level = int(match.group()) if match else 2
+                    lines.extend([f"{'#' * min(level, 6)} {text}", ''])
+                else:
+                    lines.extend([text, ''])
+            for table_number, table in enumerate(document.tables, 1):
+                rows = [[cell.text.strip().replace('\n', ' ') for cell in row.cells] for row in table.rows]
+                if not rows:
+                    continue
+                width = max(len(row) for row in rows)
+                rows = [row + [''] * (width - len(row)) for row in rows]
+                lines.extend([f'Table {table_number}', '| ' + ' | '.join(rows[0]) + ' |', '| ' + ' | '.join(['---'] * width) + ' |'])
+                lines.extend('| ' + ' | '.join(row) + ' |' for row in rows[1:])
+                lines.append('')
+            return {'success': True, 'batch_id': None, 'markdown': '\n'.join(lines).strip(),
+                    'images': self._extract_office_images(file_path, 'word/media'), 'mineru_folder': None, 'error': None}
+        except Exception as exc:
+            return {'success': False, 'batch_id': None, 'markdown': None, 'images': [], 'mineru_folder': None, 'error': f'DOCX parse failed: {exc}'}
+
+    def _parse_pptx_file(self, file_path: str) -> dict:
+        """Parse PPTX natively; defer OCR to image-led slides only."""
+        try:
+            from pptx import Presentation
+
+            presentation = Presentation(file_path)
+            lines = []
+            blocks = []
+            images = []
+            slide_layouts = []
+            for slide_number, slide in enumerate(presentation.slides, 1):
+                lines.extend([f'# Slide {slide_number}', ''])
+                title = slide.shapes.title.text.strip() if slide.shapes.title and slide.shapes.title.text else ''
+                slide_blocks = [{"type": "heading", "level": 1, "text": f"Slide {slide_number}", "slide": slide_number}]
+                if title:
+                    lines.extend([f'## {title}', ''])
+                    slide_blocks.append({"type": "heading", "level": 2, "text": title, "slide": slide_number})
+                native_text_chars = 0
+                decorative_shapes = 0
+                picture_count = 0
+                ordered_shapes = sorted(slide.shapes, key=lambda shape: (getattr(shape, 'top', 0), getattr(shape, 'left', 0)))
+                for shape in ordered_shapes:
+                    bbox = self._pptx_shape_bbox(shape)
+                    if getattr(shape, 'has_text_frame', False):
+                        text = shape.text.strip()
+                        if text and text != title:
+                            lines.extend([text, ''])
+                            native_text_chars += len(text)
+                            slide_blocks.append({"type": "paragraph", "text": text, "slide": slide_number, "bbox": bbox})
+                    if getattr(shape, 'has_table', False):
+                        rows = [[cell.text.strip().replace('\n', ' ') for cell in row.cells] for row in shape.table.rows]
+                        if rows:
+                            width = max(len(row) for row in rows)
+                            lines.extend(['| ' + ' | '.join(rows[0]) + ' |', '| ' + ' | '.join(['---'] * width) + ' |'])
+                            lines.extend('| ' + ' | '.join(row) + ' |' for row in rows[1:])
+                            lines.append('')
+                            native_text_chars += sum(len(cell) for row in rows for cell in row)
+                            slide_blocks.append({"type": "table", "headers": rows[0], "rows": rows[1:], "text": "", "slide": slide_number, "bbox": bbox})
+                    if getattr(shape, 'has_chart', False):
+                        chart_text = self._pptx_chart_text(shape.chart)
+                        if chart_text:
+                            lines.extend([chart_text, ''])
+                            native_text_chars += len(chart_text)
+                            slide_blocks.append({"type": "paragraph", "text": chart_text, "slide": slide_number, "bbox": bbox, "source_type": "chart"})
+                    picture = self._pptx_shape_image(shape)
+                    if picture:
+                        picture_count += 1
+                        images.append(self._save_pptx_image(picture, file_path, slide_number, picture_count, bbox))
+                    elif not getattr(shape, 'has_text_frame', False) and not getattr(shape, 'has_table', False) and not getattr(shape, 'has_chart', False):
+                        decorative_shapes += 1
+
+                ocr_required = native_text_chars < 24 and picture_count > 0
+                slide_area = max(1, int(presentation.slide_width) * int(presentation.slide_height))
+                for image in images:
+                    if image['slide_num'] == slide_number:
+                        image['ocr_required'] = ocr_required
+                        bbox_area = image['bbox']['width'] * image['bbox']['height']
+                        image['vision_required'] = ocr_required or (bbox_area / slide_area >= 0.10 and native_text_chars < 240)
+                slide_layouts.append({"slide_num": slide_number, "title": title, "native_text_chars": native_text_chars, "picture_count": picture_count, "decorative_shape_count": decorative_shapes, "ocr_required": ocr_required})
+                blocks.extend(slide_blocks)
+
+            unified_document = {"document_id": "", "title": Path(file_path).stem, "blocks": blocks,
+                                "metadata": {"file_name": Path(file_path).name, "parser": "python-pptx", "source_format": "pptx", "slide_layouts": slide_layouts}, "acl": {}}
+            return {'success': True, 'batch_id': None, 'markdown': '\n'.join(lines).strip(),
+                    'images': images, 'mineru_folder': None, 'unified_document': unified_document,
+                    'parser_metadata': {'parser': 'python-pptx', 'source_format': 'pptx', 'slide_layouts': slide_layouts}, 'error': None}
+        except Exception as exc:
+            return {'success': False, 'batch_id': None, 'markdown': None, 'images': [], 'mineru_folder': None, 'error': f'PPTX parse failed: {exc}'}
+
+    def _enrich_docling_pptx_result(self, file_path: str, docling_result: Dict[str, Any]) -> Dict[str, Any]:
+        """Keep Docling text/layout semantics while filling its PPTX asset gaps.
+
+        The PPTX SimplePipeline can return a correct semantic document without
+        exposing every embedded image. Native extraction is used only to attach
+        those assets, their slide positions and a conservative visual policy.
+        """
+        native_result = self._parse_pptx_file(file_path)
+        if not native_result.get('success'):
+            return docling_result
+        images = native_result.get('images', [])
+        semantics_by_slide: Dict[int, List[Dict[str, Any]]] = {}
+        for semantic in docling_result.get('picture_semantics', []):
+            slide_num = semantic.get('slide_num')
+            if slide_num is not None:
+                semantics_by_slide.setdefault(int(slide_num), []).append(semantic)
+        excluded_classes = {'logo', 'icon', 'page_thumbnail'}
+        for image in images:
+            candidates = semantics_by_slide.get(int(image.get('slide_num') or 0), [])
+            semantic = candidates.pop(0) if candidates else {}
+            classification = str(semantic.get('classification', '')).lower()
+            if classification:
+                image['docling_classification'] = classification
+            if semantic.get('caption'):
+                image['docling_caption'] = semantic['caption']
+            if classification in excluded_classes:
+                image.update({'vision_required': False, 'ocr_required': False, 'skip_indexing': True})
+
+        unified_document = docling_result.get('unified_document') or {}
+        native_metadata = (native_result.get('unified_document') or {}).get('metadata', {})
+        unified_document.setdefault('metadata', {}).update({
+            'parser': 'docling+python-pptx-assets',
+            'slide_layouts': native_metadata.get('slide_layouts', []),
+        })
+        docling_result['unified_document'] = unified_document
+        docling_result['images'] = images
+        docling_result.setdefault('parser_metadata', {}).update({
+            'parser': 'docling+python-pptx-assets',
+            'slide_layouts': native_metadata.get('slide_layouts', []),
+        })
+        return docling_result
+
+    @staticmethod
+    def _pptx_shape_bbox(shape: Any) -> Dict[str, int]:
+        return {key: int(getattr(shape, key, 0) or 0) for key in ('left', 'top', 'width', 'height')}
+
+    @staticmethod
+    def _pptx_chart_text(chart: Any) -> str:
+        """Extract chart labels and values without rasterizing the chart."""
+        values = []
+        try:
+            if chart.has_title and chart.chart_title.has_text_frame:
+                values.append(chart.chart_title.text_frame.text.strip())
+            for series in chart.series:
+                name = str(getattr(series, 'name', '') or '').strip()
+                points = ', '.join(str(point.value) for point in series.points if point.value is not None)
+                values.append(': '.join(part for part in (name, points) if part))
+        except Exception:
+            return ''
+        return '\n'.join(value for value in values if value)
+
+    @staticmethod
+    def _pptx_shape_image(shape: Any) -> Any:
+        try:
+            return shape.image
+        except (AttributeError, ValueError):
+            return None
+
+    def _save_pptx_image(self, picture: Any, file_path: str, slide_num: int, image_index: int, bbox: Dict[str, int]) -> Dict[str, Any]:
+        output_dir = Path(self.upload_folder) / 'office_images' / Path(file_path).stem
+        output_dir.mkdir(parents=True, exist_ok=True)
+        extension = str(getattr(picture, 'ext', 'png') or 'png').lower()
+        target = output_dir / f'slide_{slide_num}_image_{image_index}.{extension}'
+        target.write_bytes(picture.blob)
+        return {'image_path': str(target), 'path': str(target), 'page_num': None, 'slide_num': slide_num, 'image_index': image_index, 'bbox': bbox}
+
+    def _extract_office_images(self, file_path: str, archive_prefix: str) -> List[Dict[str, Any]]:
+        output_dir = Path(self.upload_folder) / 'office_images' / Path(file_path).stem
+        output_dir.mkdir(parents=True, exist_ok=True)
+        images = []
+        with zipfile.ZipFile(file_path) as archive:
+            names = [name for name in archive.namelist() if name.startswith(archive_prefix + '/')]
+            for index, member in enumerate(names, 1):
+                target = output_dir / Path(member).name
+                target.write_bytes(archive.read(member))
+                images.append({'image_path': str(target), 'path': str(target), 'page_num': 0, 'image_index': index})
+        return images
+
     def _parse_with_mineru(
         self, 
         file_path: str, 
@@ -925,10 +1144,16 @@ class FileParserService:
         chunks = []
         for index, group in enumerate(groups, 1):
             content = '\n'.join([*header_rows, *group])
+            title = f"{parent_title} - Table {index}" if parent_title else f"Table {index}"
             chunks.append({
                 'chunk_type': 'table',
-                'title': f"{parent_title} - Table {index}" if parent_title else f"Table {index}",
+                'title': title,
                 'content': content,
+                'search_text': self._build_table_search_text(
+                    title=title,
+                    content=content,
+                    heading_path=heading_path,
+                ),
                 'parent_id': parent_id,
                 'heading_path': heading_path,
                 'token_count': self._estimate_tokens(content),
@@ -965,10 +1190,19 @@ class FileParserService:
             if ocr_text:
                 content_parts.append(f"OCR: {ocr_text}")
             content = '\n'.join(content_parts)
+            title = f"{section_title} - Image {display_index}" if section_title else f"Image {display_index}"
             chunks.append({
                 'chunk_type': 'image',
-                'title': f"{section_title} - Image {display_index}" if section_title else f"Image {display_index}",
+                'title': title,
                 'content': content,
+                'search_text': self._build_image_search_text(
+                    title=title,
+                    heading_path=heading_path,
+                    alt_text=alt_text,
+                    caption=caption,
+                    ocr_text=ocr_text,
+                    filename=image.get('filename') or image.get('file_name') or '',
+                ),
                 'image_index': image_index,
                 'parent_id': parent_id,
                 'heading_path': heading_path,
@@ -977,6 +1211,98 @@ class FileParserService:
                 'end_pos': (position + len(content)) if position >= 0 else len(content),
             })
         return chunks
+
+    def _build_table_search_text(
+        self,
+        title: str,
+        content: str,
+        heading_path: List[str],
+    ) -> str:
+        """Build retrieval-friendly natural language for a Markdown table."""
+
+        lines = [line.strip() for line in content.splitlines() if line.strip()]
+        headers = self._parse_markdown_table_headers(lines)
+        data_rows = [
+            line for line in lines[2:]
+            if line.startswith('|') and line.endswith('|')
+        ][:5]
+        cell_terms = self._extract_table_cell_terms(data_rows, limit=24)
+        heading = " > ".join(str(part) for part in heading_path if str(part).strip())
+
+        parts = [
+            f"表格标题：{title}" if title else "",
+            f"所在章节：{heading}" if heading else "",
+            f"表头字段：{'、'.join(headers)}" if headers else "",
+            f"表格关键词：{'、'.join(cell_terms)}" if cell_terms else "",
+        ]
+        return "\n".join(part for part in parts if part)
+
+    @staticmethod
+    def _parse_markdown_table_headers(lines: List[str]) -> List[str]:
+        if not lines:
+            return []
+        header_line = next((line for line in lines if line.startswith('|') and line.endswith('|')), '')
+        if not header_line:
+            return []
+        return [
+            cell.strip()
+            for cell in header_line.strip('|').split('|')
+            if cell.strip()
+        ]
+
+    @staticmethod
+    def _extract_table_cell_terms(rows: List[str], limit: int = 24) -> List[str]:
+        terms: List[str] = []
+        seen = set()
+        for row in rows:
+            for cell in row.strip('|').split('|'):
+                value = cell.strip().replace('`', '')
+                if not value or re.fullmatch(r'[:\-\s]+', value):
+                    continue
+                for token in re.findall(r"[A-Za-z][A-Za-z0-9_+\-./#]{1,}|[\u4e00-\u9fff]{2,}", value):
+                    key = token.lower()
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    terms.append(token)
+                    if len(terms) >= limit:
+                        return terms
+        return terms
+
+    @staticmethod
+    def _build_image_search_text(
+        title: str,
+        heading_path: List[str],
+        alt_text: str = '',
+        caption: str = '',
+        ocr_text: str = '',
+        filename: str = '',
+    ) -> str:
+        """Build retrieval-friendly natural language for an image chunk."""
+
+        heading = " > ".join(str(part) for part in heading_path if str(part).strip())
+        keyword_source = " ".join([title, heading, alt_text, caption, ocr_text, filename])
+        keywords = []
+        seen = set()
+        for token in re.findall(r"[A-Za-z][A-Za-z0-9_+\-./#]{1,}|[\u4e00-\u9fff]{2,}", keyword_source):
+            key = token.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            keywords.append(token)
+            if len(keywords) >= 24:
+                break
+
+        parts = [
+            f"图片标题：{title}" if title else "",
+            f"所在章节：{heading}" if heading else "",
+            f"图片文件：{filename}" if filename else "",
+            f"Alt 文本：{alt_text}" if alt_text else "",
+            f"图片说明：{caption}" if caption else "",
+            f"OCR 文本：{ocr_text}" if ocr_text else "",
+            f"图片关键词：{'、'.join(keywords)}" if keywords else "",
+        ]
+        return "\n".join(part for part in parts if part)
 
     @staticmethod
     def _find_image_position(markdown: str, image: Dict[str, Any]) -> int:
@@ -1167,6 +1493,9 @@ class FileParserService:
             if not img_path or not os.path.exists(img_path):
                 result.append(img)
                 continue
+            if not img.get('vision_required', True):
+                result.append(img)
+                continue
             
             try:
                 # 读取图片并转为 base64
@@ -1189,12 +1518,14 @@ class FileParserService:
                 template = _jinja_env.get_template('image_caption.j2')
                 prompt = template.render(max_length=200)
                 caption = llm_service.chat_with_image(prompt, img_base64, mime_type)
-                ocr_text = llm_service.chat_with_image(
-                    "Extract all visible text from this image. Return only the visible text. "
-                    "If there is no readable text, return an empty string.",
-                    img_base64,
-                    mime_type,
-                )
+                ocr_text = ""
+                if img.get('ocr_required', True):
+                    ocr_text = llm_service.chat_with_image(
+                        "Extract all visible text from this image. Return only the visible text. "
+                        "If there is no readable text, return an empty string.",
+                        img_base64,
+                        mime_type,
+                    )
 
                 if caption:
                     img['caption'] = caption
@@ -1268,7 +1599,9 @@ def init_file_parser(
     mineru_token: str,
     mineru_api_base: str = "https://mineru.net",
     upload_folder: str = "",
-    pdf_max_pages: int = 15
+    pdf_max_pages: int = 15,
+    docling_enabled: bool = False,
+    docling_max_pages: int = 100,
 ) -> FileParserService:
     """初始化文件解析服务"""
     global _file_parser
@@ -1276,7 +1609,9 @@ def init_file_parser(
         mineru_token=mineru_token,
         mineru_api_base=mineru_api_base,
         upload_folder=upload_folder,
-        pdf_max_pages=pdf_max_pages
+        pdf_max_pages=pdf_max_pages,
+        docling_enabled=docling_enabled,
+        docling_max_pages=docling_max_pages,
     )
     return _file_parser
 
@@ -1286,5 +1621,7 @@ def create_file_parser_from_config(config) -> FileParserService:
     return FileParserService(
         mineru_token=getattr(config, 'MINERU_TOKEN', ''),
         mineru_api_base=getattr(config, 'MINERU_API_BASE', 'https://mineru.net'),
-        upload_folder=getattr(config, 'UPLOAD_FOLDER', '')
+        upload_folder=getattr(config, 'UPLOAD_FOLDER', ''),
+        docling_enabled=getattr(config, 'DOCLING_ENABLED', False),
+        docling_max_pages=getattr(config, 'DOCLING_MAX_PAGES', 100),
     )

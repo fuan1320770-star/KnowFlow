@@ -681,7 +681,8 @@ class XHSService:
                         'recoverable': False
                     })
         
-        thread = threading.Thread(target=run_in_thread, daemon=True)
+        from contextvars import copy_context
+        thread = threading.Thread(target=copy_context().run, args=(run_in_thread,), daemon=True)
         thread.start()
         logger.info(f"小红书生成任务已启动: {task_id}")
     
@@ -1007,6 +1008,7 @@ class XHSService:
                 from services.database_service import get_db_service
                 db_service = get_db_service()
                 if db_service:
+                    from services.auth.context import current_user_id, LEGACY_USER_ID
                     db_service.save_xhs_record(
                         history_id=task_id,
                         topic=topic,
@@ -1015,7 +1017,8 @@ class XHSService:
                         copy_text=result.copywriting,
                         hashtags=result.tags,
                         cover_image=result.image_urls[0] if result.image_urls else None,
-                        cover_video=video_url
+                        cover_video=video_url,
+                        user_id=current_user_id() or LEGACY_USER_ID,
                     )
                     logger.info(f"小红书记录已保存: {task_id}")
             except Exception as e:

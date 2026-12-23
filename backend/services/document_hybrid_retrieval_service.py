@@ -86,11 +86,16 @@ class DocumentHybridRetrievalService:
         self,
         ranked_lists: Dict[str, List[Dict[str, Any]]],
         top_k: int,
+        weights: Optional[Dict[str, float]] = None,
     ) -> List[Dict[str, Any]]:
         """Fuse multiple ranked lists with reciprocal rank fusion."""
         fused: Dict[str, Dict[str, Any]] = {}
+        weights = weights or {}
 
         for source, items in ranked_lists.items():
+            source_weight = float(weights.get(source, 1.0))
+            if source_weight <= 0:
+                continue
             for rank, item in enumerate(items, 1):
                 chunk_id = item.get("id")
                 if not chunk_id:
@@ -104,10 +109,11 @@ class DocumentHybridRetrievalService:
 
                 merged = fused[key]
                 merged.update(item)
-                merged["_rrf_score"] += 1.0 / (self.rrf_k + rank)
+                merged["_rrf_score"] += source_weight / (self.rrf_k + rank)
                 if source not in merged["_retrieval_sources"]:
                     merged["_retrieval_sources"].append(source)
                 merged[f"_{source}_rank"] = rank
+                merged[f"_{source}_weight"] = source_weight
 
         results = list(fused.values())
         for item in results:

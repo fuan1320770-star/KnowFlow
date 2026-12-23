@@ -527,13 +527,23 @@ class WorkflowEngine:
         if result_type == 'element_attribute':
             selector = result_config['selector']
             attribute = result_config['attribute']
+            wait_seconds = int(result_config.get('wait_seconds') or 10)
             
             # 等待元素出现（最多10秒）
-            for _ in range(10):
-                url = await page.evaluate(f'''() => {{
-                    const el = document.querySelector('{selector}');
-                    return el ? el.getAttribute('{attribute}') : null;
-                }}''')
+            for _ in range(max(1, wait_seconds)):
+                url = await page.evaluate('''({ selector, attribute }) => {
+                    const candidates = Array.from(document.querySelectorAll(selector));
+                    for (const el of candidates) {
+                        const raw = el.getAttribute(attribute);
+                        if (!raw) continue;
+                        try {
+                            return new URL(raw, window.location.href).href;
+                        } catch (_) {
+                            return raw;
+                        }
+                    }
+                    return null;
+                }''', {"selector": selector, "attribute": attribute})
                 if url:
                     return url
                 await page.wait_for_timeout(1000)

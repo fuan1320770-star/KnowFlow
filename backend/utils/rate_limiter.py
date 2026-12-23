@@ -4,6 +4,12 @@
 灵感来源：GPT-Researcher GlobalRateLimiter
 适配改造：同步/异步双模式 + 多域隔离 + 指标暴露
 
+两种后端（`RATE_LIMIT_BACKEND`）：
+- `local`（默认）：进程内 `threading.Lock` + `time.monotonic`，N 个 API 进程 = N 倍上游速率；
+- `redis`：`RedisTokenBucket` Lua 令牌桶（键 `vb:rl:<domain>`），多进程共享同一速率。
+  `min_interval` 换算为 rate = 1 / min_interval（每秒请求数），burst 默认 1。
+  Redis 不可用时抛 `RateLimiterBackendError` 快速失败（方案 §2.12：不做静默降级）。
+
 域列表：
 - 'llm': LLM API 调用限流
 - 'search_serper': Serper Google 搜索 API 限流
@@ -20,6 +26,18 @@ from dataclasses import dataclass, field
 from typing import ClassVar, Dict, Optional
 
 logger = logging.getLogger(__name__)
+
+
+class RateLimiterBackendError(RuntimeError):
+    """限流后端（Redis）不可用：快速失败，不静默降级。"""
+
+
+def rate_limit_backend() -> str:
+    return os.environ.get('RATE_LIMIT_BACKEND', 'local').strip().lower() or 'local'
+
+
+def is_redis_rate_limit_enabled() -> bool:
+    return rate_limit_backend() == 'redis'
 
 
 @dataclass
@@ -60,6 +78,7 @@ class GlobalRateLimiter:
             return
         self._domains: Dict[str, DomainConfig] = {}
         self._domain_locks: Dict[str, threading.Lock] = {}
+        self._redis_buckets: Dict[str, "object"] = {}
         self._async_locks: Dict[str, asyncio.Lock] = {}
         self._initialized = True
         self._load_env_config()
@@ -84,10 +103,47 @@ class GlobalRateLimiter:
         else:
             self._domains[domain].min_interval = min_interval
 
+    def _redis_bucket(self, domain: str, config: DomainConfig):
+        """按 (domain, min_interval) 缓存令牌桶，间隔变更时重建。"""
+        from services.queue_redis import RedisTokenBucket
+
+        key = f"{domain}:{config.min_interval}"
+        bucket = self._redis_buckets.get(key)
+        if bucket is None:
+            rate = 1.0 / config.min_interval if config.min_interval > 0 else 1.0
+            burst = max(1.0, float(os.environ.get('RATE_LIMIT_BURST', '1')))
+            max_wait = float(os.environ.get('RATE_LIMIT_MAX_WAIT_SECONDS', '30'))
+            bucket = RedisTokenBucket(domain, rate=rate, burst=burst)
+            bucket.max_wait_seconds = max_wait
+            self._redis_buckets[key] = bucket
+        return bucket
+
+    def _wait_redis_sync(self, domain: str, config: DomainConfig):
+        bucket = self._redis_bucket(domain, config)
+        started = time.monotonic()
+        try:
+            acquired = bucket.acquire(max_wait_seconds=bucket.max_wait_seconds)
+        except RateLimiterBackendError:
+            raise
+        except Exception as exc:
+            raise RateLimiterBackendError(f"Redis 限流不可用 (domain={domain}): {exc}") from exc
+        waited = time.monotonic() - started
+        if waited > 0.001:
+            config.metrics.total_waits += 1
+            config.metrics.total_wait_seconds += waited
+            config.metrics.last_wait_time = waited
+        if not acquired:
+            raise RateLimiterBackendError(
+                f"限流等待超时 (domain={domain}, waited={waited:.1f}s)"
+            )
+
     def wait_sync(self, domain: str = 'llm'):
         """同步限流等待（用于 ThreadPoolExecutor 等同步上下文）"""
         config = self._domains.get(domain)
         if not config or config.min_interval <= 0:
+            return
+        if is_redis_rate_limit_enabled():
+            self._wait_redis_sync(domain, config)
             return
         lock = self._domain_locks[domain]
         with lock:
@@ -105,6 +161,23 @@ class GlobalRateLimiter:
         """异步限流等待（用于 asyncio 上下文）"""
         config = self._domains.get(domain)
         if not config or config.min_interval <= 0:
+            return
+        if is_redis_rate_limit_enabled():
+            bucket = self._redis_bucket(domain, config)
+            started = time.monotonic()
+            try:
+                acquired = await bucket.acquire_async(max_wait_seconds=bucket.max_wait_seconds)
+            except Exception as exc:
+                raise RateLimiterBackendError(f"Redis 限流不可用 (domain={domain}): {exc}") from exc
+            waited = time.monotonic() - started
+            if waited > 0.001:
+                config.metrics.total_waits += 1
+                config.metrics.total_wait_seconds += waited
+                config.metrics.last_wait_time = waited
+            if not acquired:
+                raise RateLimiterBackendError(
+                    f"限流等待超时 (domain={domain}, waited={waited:.1f}s)"
+                )
             return
         if domain not in self._async_locks:
             self._async_locks[domain] = asyncio.Lock()
@@ -131,16 +204,24 @@ class GlobalRateLimiter:
                     **cfg.metrics.__dict__,
                 }
             return {}
-        return {
+        result = {
             d: {
                 'min_interval': c.min_interval,
                 **c.metrics.__dict__,
             }
             for d, c in self._domains.items()
         }
+        result['backend'] = rate_limit_backend()
+        return result
 
     def reset(self, domain: str = None):
         """重置状态（测试用）"""
+        if domain:
+            self._redis_buckets = {
+                k: v for k, v in self._redis_buckets.items() if not k.startswith(f"{domain}:")
+            }
+        else:
+            self._redis_buckets = {}
         if domain:
             cfg = self._domains.get(domain)
             if cfg:

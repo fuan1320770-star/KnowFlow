@@ -7,6 +7,49 @@ from config import get_config
 
 logger = logging.getLogger(__name__)
 
+
+def build_health_payload() -> tuple:
+    """返回 (payload, http_status)。database 始终探活；redis 仅在 Redis 相关后端启用时探活。"""
+    from services.db.connection import ping as db_ping
+    from services.redis_client import ping as redis_ping
+
+    db_ok = db_ping()
+    db_backend = os.environ.get('DB_BACKEND', 'sqlite').lower() or 'sqlite'
+    components = {
+        'database': {'backend': db_backend, 'ok': db_ok},
+    }
+    configured = os.environ.get('QUEUE_BACKEND', 'local').lower() == 'redis' or \
+        os.environ.get('RATE_LIMIT_BACKEND', 'local').lower() == 'redis'
+
+    redis_ok = True
+    if configured:
+        redis_ok = redis_ping()
+        components['redis'] = {'ok': redis_ok}
+        components['mysql'] = {'ok': db_ok}
+    else:
+        components['redis'] = {'ok': True, 'skipped': True}
+        components['mysql'] = {'ok': db_ok}
+
+    healthy = db_ok and redis_ok
+    strict = os.environ.get('HEALTH_STRICT', 'false').lower() == 'true'
+    payload = {
+        'status': 'ok' if healthy else 'degraded',
+        'service': 'enterprise-knowledge-base',
+        'components': components,
+        'mysql': components['mysql'],
+        'redis': components['redis'],
+    }
+    status_code = 200 if (healthy or not strict) else 503
+    return payload, status_code
+
+
+def build_health_response():
+    from flask import jsonify
+
+    payload, status_code = build_health_payload()
+    return jsonify(payload), status_code
+
+
 def create_app(config_class=None):
     """创建 Flask 应用"""
     app = Flask(__name__, 
@@ -38,10 +81,27 @@ def create_app(config_class=None):
     # 注册 Blueprints
     register_blueprints(app)
 
-    # 健康检查
+    # 阶段 H：请求级用户身份解析（Bearer token / X-User-Id / user_id）与归属上下文
+    try:
+        from services.auth.context import install_user_context
+        install_user_context(app)
+    except Exception as exc:  # pragma: no cover - 不应阻断启动
+        logger.warning("用户上下文钩子注册失败: %s", exc)
+
+    # 健康检查（§2.5：数据库 / Redis 探活；HEALTH_STRICT=true 时任一不可用返回 503）
     @app.route('/health')
     def health_check():
-        return {'status': 'ok', 'service': 'vibe-blog'}
+        return build_health_response()
+
+    @app.route('/ready')
+    def readiness_check():
+        """Lightweight readiness endpoint for local and container deployment."""
+        from services.database_service import get_db_service
+        try:
+            get_db_service().list_documents(limit=1)
+        except Exception as exc:
+            return {'status': 'not_ready', 'error': str(exc)}, 503
+        return {'status': 'ready', 'service': 'enterprise-knowledge-base'}
 
     logger.info("Vibe Blog 后端应用已启动")
     return app
@@ -59,6 +119,7 @@ def init_services(app):
     from services.database_service import init_db_service
     from services.file_parser_service import init_file_parser
     from services.knowledge_service import init_knowledge_service
+    from services.enterprise_workflow import init_workflow_store
     from routes.blog_routes import init_blog_services
 
     # 1. LLM
@@ -89,6 +150,7 @@ def init_services(app):
     init_knowledge_service(
         max_content_length=app.config.get('KNOWLEDGE_MAX_CONTENT_LENGTH', 8000)
     )
+    init_workflow_store()
     
     # 6. Search & Blog
     # 兼容旧初始化流程：这里会额外初始化 Serper / 搜狗，并保留旧日志语义。
@@ -96,7 +158,7 @@ def init_services(app):
         
     # 7. File Parser
     mineru_token = app.config.get('MINERU_TOKEN', '')
-    if mineru_token:
+    if mineru_token or app.config.get('DOCLING_ENABLED', False):
         # Uploads relative to backend root
         upload_folder = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'uploads')
         try:
@@ -111,15 +173,23 @@ def init_services(app):
             mineru_token=mineru_token,
             mineru_api_base=app.config.get('MINERU_API_BASE', 'https://mineru.net'),
             upload_folder=upload_folder,
-            pdf_max_pages=int(os.getenv('PDF_MAX_PAGES', '15'))
+            pdf_max_pages=int(os.getenv('PDF_MAX_PAGES', '15')),
+            docling_enabled=app.config.get('DOCLING_ENABLED', False),
+            docling_max_pages=app.config.get('DOCLING_MAX_PAGES', 100),
         )
         logger.info("文件解析服务已初始化")
     else:
         logger.warning("MINERU_TOKEN 未配置，PDF 解析功能不可用")
 
+    try:
+        from services.connector_schedule_service import init_connector_schedule_service
+        app.connector_schedule_service = init_connector_schedule_service(app)
+    except Exception as exc:
+        logger.warning("Connector scheduler unavailable: %s", exc)
+
     # 8. TaskQueue + CronScheduler (Optional)
     try:
-        import asyncio
+        from utils.async_runtime import run_coroutine_sync
         from services.task_queue import TaskQueueManager
         from services.task_queue.cron_scheduler import CronScheduler
         from routes.queue_routes import init_queue_routes
@@ -128,13 +198,13 @@ def init_services(app):
         backend_dir = os.path.dirname(os.path.dirname(__file__))
         db_path = os.path.join(backend_dir, 'data', 'task_queue.db')
         queue_manager = TaskQueueManager(db_path=db_path, max_concurrent=2)
-        asyncio.run(queue_manager.init())
+        run_coroutine_sync(queue_manager.init(), timeout=30)
 
         init_queue_routes(queue_manager)
         app.queue_manager = queue_manager
 
         cron_scheduler = CronScheduler(queue_manager, db_path=db_path)
-        asyncio.run(cron_scheduler.start())
+        run_coroutine_sync(cron_scheduler.start(), timeout=30)
         init_scheduler_routes(cron_scheduler)
 
         logger.info("任务排队系统已初始化 (TaskQueueManager + CronScheduler)")
@@ -151,9 +221,11 @@ def init_services(app):
         chat_db_path = os.path.join(backend_dir, 'data', 'writing_sessions.db')
         os.makedirs(os.path.dirname(chat_db_path), exist_ok=True)
         chat_session_mgr = WritingSessionManager(db_path=chat_db_path)
+        from services.knowledge_service import get_knowledge_service
         chat_dispatcher = AgentDispatcher(
             llm_client=get_llm_service(),
             search_service=get_search_service(),
+            knowledge_service=get_knowledge_service(),
         )
         init_chat_service(chat_session_mgr, chat_dispatcher)
         logger.info("对话式写作服务已初始化")

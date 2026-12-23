@@ -26,6 +26,7 @@ DEFAULT_MAX_RETRIES = int(os.environ.get('LLM_MAX_RETRIES', '3'))
 DEFAULT_BASE_WAIT = float(os.environ.get('LLM_RETRY_BASE_WAIT', '5'))
 DEFAULT_MAX_WAIT = float(os.environ.get('LLM_RETRY_MAX_WAIT', '60'))
 DEFAULT_EXPAND_RATIO = float(os.environ.get('LLM_TRUNCATION_EXPAND_RATIO', '1.1'))
+LLM_NON_RETRYABLE_COOLDOWN = int(os.environ.get('LLM_NON_RETRYABLE_COOLDOWN', '600'))
 
 # 重复检测参数
 REPEAT_TAIL_LENGTH = 50
@@ -42,6 +43,16 @@ class LLMCallTimeout(Exception):
 class ContextLengthExceeded(Exception):
     """上下文长度超限"""
     pass
+
+
+class LLMProviderUnavailable(Exception):
+    """LLM 提供商不可用/不可重试错误（鉴权、余额、配额模式等）"""
+    pass
+
+
+_provider_circuit_until = 0.0
+_provider_circuit_reason = ""
+_provider_circuit_lock = threading.Lock()
 
 
 # ============ 辅助函数 ============
@@ -87,6 +98,55 @@ def is_context_length_error(error: Exception) -> bool:
         "prompt is too long",
     ]
     return any(p in msg for p in patterns)
+
+
+def is_non_retryable_provider_error(error: Exception) -> bool:
+    """鉴权/余额/配额配置类错误，重试不会变好，应该快速失败。"""
+    msg = str(error).lower()
+    patterns = [
+        "401",
+        "403",
+        "unauthorized",
+        "forbidden",
+        "invalid api key",
+        "incorrect api key",
+        "allocationquota",
+        "freetieronly",
+        "free quota exhausted",
+        "quota exhausted",
+        "insufficient quota",
+        "add funds",
+        "billing",
+        "account_deactivated",
+    ]
+    return any(p in msg for p in patterns)
+
+
+def _provider_circuit_error():
+    now = time.time()
+    with _provider_circuit_lock:
+        if _provider_circuit_until > now:
+            remaining = int(_provider_circuit_until - now)
+            reason = _provider_circuit_reason or "provider unavailable"
+            return LLMProviderUnavailable(
+                f"LLM 提供商处于熔断中，还剩 {remaining}s，原因：{reason}"
+            )
+    return None
+
+
+def _open_provider_circuit(error: Exception):
+    global _provider_circuit_until, _provider_circuit_reason
+    if LLM_NON_RETRYABLE_COOLDOWN <= 0:
+        return
+    reason = str(error)[:300]
+    with _provider_circuit_lock:
+        _provider_circuit_until = time.time() + LLM_NON_RETRYABLE_COOLDOWN
+        _provider_circuit_reason = reason
+    logger.error(
+        "LLM 不可重试错误，已熔断 %ss，后续调用将快速失败: %s",
+        LLM_NON_RETRYABLE_COOLDOWN,
+        reason,
+    )
 
 
 @contextmanager
@@ -164,6 +224,10 @@ def resilient_chat(
     label = f"[{caller}] " if caller else ""
     current_model = model
 
+    circuit_error = _provider_circuit_error()
+    if circuit_error:
+        raise circuit_error
+
     _in_main_thread = (
         hasattr(signal, 'SIGALRM')
         and threading.current_thread() is threading.main_thread()
@@ -239,6 +303,12 @@ def resilient_chat(
             if is_context_length_error(e):
                 logger.error(f"{label}上下文长度超限，不重试: {e}")
                 raise ContextLengthExceeded(str(e)) from e
+
+            # 鉴权/余额/配额配置错误 → 快速失败 + 熔断，避免并发任务反复撞 API
+            if is_non_retryable_provider_error(e):
+                _open_provider_circuit(e)
+                logger.error(f"{label}LLM 不可重试错误，不再重试: {e}")
+                raise LLMProviderUnavailable(str(e)) from e
 
             # 429 速率限制 → 指数退避
             if '429' in str(e):

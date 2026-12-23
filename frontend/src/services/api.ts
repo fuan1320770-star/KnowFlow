@@ -34,6 +34,18 @@ export interface HistoryRecord {
   cover_video?: string
   sections_count?: number
   images_count?: number
+  code_blocks_count?: number
+  review_score?: number
+  publish_platforms?: string | Record<string, any>
+  published_articles?: Array<{
+    id?: string
+    platform: string
+    platform_name?: string
+    title?: string
+    url?: string
+    success?: boolean
+    published_at?: string
+  }>
   book_id?: string
   book_title?: string
   xhs_image_urls?: string
@@ -386,5 +398,116 @@ export async function getReviewList(): Promise<{ success: boolean; reviews?: any
 // 获取评估详情
 export async function getReviewDetail(reviewId: string): Promise<{ success: boolean; review?: any }> {
   const response = await fetch(`${API_BASE}/api/reviewer/${reviewId}`)
+  return response.json()
+}
+
+// ========== 企业工作流平台 API ==========
+
+export interface WorkflowTemplate {
+  id: string
+  name: string
+  description: string
+  steps: string[]
+  review_required: boolean
+}
+
+export interface WorkflowRun {
+  id: string
+  template_id: string
+  template_name: string
+  name: string
+  status: string
+  current_step: string
+  progress: number
+  created_at: string
+  updated_at: string
+  steps: Array<{ name: string; status: string }>
+  input: Record<string, unknown>
+  approval?: { action: string; comment?: string; actor?: string; at?: string } | null
+}
+
+export async function getWorkflowTemplates(): Promise<{ success: boolean; templates: WorkflowTemplate[] }> {
+  const response = await fetch(`${API_BASE}/api/workflows/templates`)
+  return response.json()
+}
+
+export async function getWorkflowRuns(): Promise<{ success: boolean; runs: WorkflowRun[] }> {
+  const response = await fetch(`${API_BASE}/api/workflows/runs`)
+  return response.json()
+}
+
+export async function createWorkflowRun(params: {
+  template_id: string
+  name?: string
+  input?: Record<string, unknown>
+}): Promise<{ success: boolean; run?: WorkflowRun; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workflows/runs`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params)
+  })
+  return response.json()
+}
+
+export async function reviewWorkflowRun(
+  runId: string,
+  action: 'approve' | 'revise' | 'reject',
+  comment = ''
+): Promise<{ success: boolean; run?: WorkflowRun; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workflows/runs/${runId}/approval`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action, comment })
+  })
+  return response.json()
+}
+
+export async function cancelWorkflowRun(runId: string): Promise<{ success: boolean; run?: WorkflowRun; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workflows/runs/${runId}/cancel`, { method: 'POST' })
+  return response.json()
+}
+
+export interface ConnectorDescriptor {
+  id: string
+  name: string
+  kind: string
+  status: string
+  capabilities: string[]
+  description: string
+}
+
+export interface ConnectorSyncJob {
+  id: string
+  connector_id: string
+  status: 'queued' | 'running' | 'completed' | 'failed'
+  progress: number
+  attempt_count: number
+  created_at: string
+  updated_at: string
+  error_message?: string
+  result?: Record<string, unknown>
+}
+
+export async function getConnectors(): Promise<{ success: boolean; connectors: ConnectorDescriptor[] }> {
+  const response = await fetch(`${API_BASE}/api/connectors`)
+  return response.json()
+}
+
+export async function syncConnector(connectorId: string, payload: { directory?: string; document_id?: string; async?: boolean } = {}): Promise<{ success: boolean; result?: any; job?: ConnectorSyncJob; error?: string; status?: string }> {
+  const response = await fetch(`${API_BASE}/api/connectors/${connectorId}/sync`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  })
+  return response.json()
+}
+
+export async function getConnectorSyncJobs(): Promise<{ success: boolean; jobs: ConnectorSyncJob[] }> {
+  const response = await fetch(`${API_BASE}/api/connectors/jobs`)
+  return response.json()
+}
+
+export async function retryConnectorSyncJob(jobId: string): Promise<{ success: boolean; job?: ConnectorSyncJob; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/connectors/jobs/${jobId}/retry`, { method: 'POST' })
   return response.json()
 }

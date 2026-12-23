@@ -4,9 +4,10 @@
 
 import logging
 import os
+import hashlib
 import threading
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import Dict, Any, Optional, Literal, Callable
 
 from langgraph.graph import StateGraph, START, END
@@ -182,16 +183,24 @@ class BlogGenerator:
             except Exception as e:
                 logger.warning(f"WritingSkillManager 初始化失败: {e}")
 
-        # 102.03 迁移：用户记忆存储
+        # 长期记忆（阶段 G）：MEMORY_ENABLED=true 时走 MemoryService（MySQL/SQLite 权威 +
+        # 向量索引 + 混合召回）；MEMORY_STORAGE_BACKEND=json 时保留旧 JSON 文件存储。
         self._memory_storage = None
+        self._memory_service = None
         if os.getenv('MEMORY_ENABLED', 'false').lower() == 'true':
             try:
-                from .memory import MemoryStorage, BlogMemoryConfig
-                mem_config = BlogMemoryConfig.from_env()
-                self._memory_storage = MemoryStorage(storage_path=mem_config.storage_path)
-                logger.info("102.03 MemoryStorage 已启用")
+                backend = os.getenv('MEMORY_STORAGE_BACKEND', 'hybrid').strip().lower()
+                if backend == 'json':
+                    from .memory import MemoryStorage, BlogMemoryConfig
+                    mem_config = BlogMemoryConfig.from_env()
+                    self._memory_storage = MemoryStorage(storage_path=mem_config.storage_path)
+                    logger.info("102.03 MemoryStorage(JSON) 已启用")
+                else:
+                    from services.memory import get_memory_service
+                    self._memory_service = get_memory_service()
+                    logger.info("阶段 G MemoryService 已启用（双写 + 混合召回）")
             except Exception as e:
-                logger.warning(f"MemoryStorage 初始化失败: {e}")
+                logger.warning(f"记忆存储初始化失败: {e}")
 
         # 构建工作流
         self.workflow = self._build_workflow()
@@ -410,11 +419,19 @@ class BlogGenerator:
         logger.info("=== Step 3: 内容撰写 ===")
         self._validate_layer("content", state)
 
-        # 102.03: 注入用户记忆到 background_knowledge
-        if self._memory_storage:
+        # 102.03 / 阶段 G: 注入用户记忆到 background_knowledge（混合召回：向量 + 关键字 + RRF）
+        if self._memory_storage or self._memory_service:
             try:
                 user_id = state.get('user_id', 'default')
-                memory_injection = self._memory_storage.format_for_injection(user_id)
+                if self._memory_service is not None:
+                    query = " ".join(filter(None, [
+                        state.get('topic', ''),
+                        state.get('article_type', ''),
+                        state.get('target_audience', ''),
+                    ]))
+                    memory_injection = self._memory_service.format_for_injection(user_id, query=query)
+                else:
+                    memory_injection = self._memory_storage.format_for_injection(user_id)
                 if memory_injection:
                     bg = state.get('background_knowledge', '')
                     state['background_knowledge'] = bg + "\n\n" + memory_injection if bg else memory_injection
@@ -443,7 +460,90 @@ class BlogGenerator:
         search_count = state.get('search_count', 0)
         max_count = state.get('max_search_count', 5)
         logger.info(f"=== Step 3.5: 知识空白检查 (搜索次数: {search_count}/{max_count}) ===")
-        return self.search_coordinator.run(state)
+        state = self.search_coordinator.run(state)
+        state['knowledge_gaps'] = self._normalize_knowledge_gaps(state.get('knowledge_gaps', []), state)
+        return state
+
+    def _knowledge_gap_issue_id(self, gap: dict) -> str:
+        """稳定生成知识空白 issue_id，用于跨轮去重和闭环追踪。"""
+        raw = '|'.join([
+            str(gap.get('gap_type') or ''),
+            str(gap.get('description') or gap.get('gap') or ''),
+            str(gap.get('suggested_query') or gap.get('refined_query') or ''),
+            str(gap.get('section_id') or ''),
+        ]).lower().strip()
+        return 'kg_' + hashlib.md5(raw.encode('utf-8', errors='ignore')).hexdigest()[:10]
+
+    def _normalize_knowledge_gaps(self, gaps: list, state: SharedState) -> list:
+        """为知识空白补齐 issue_id/severity/status，并过滤已闭环的重复 gap。"""
+        registry = state.setdefault('knowledge_gap_registry', {})
+        normalized = []
+        search_count = state.get('search_count', 0)
+
+        for gap in gaps or []:
+            if not isinstance(gap, dict):
+                continue
+            item = dict(gap)
+            issue_id = item.get('issue_id') or self._knowledge_gap_issue_id(item)
+            item['issue_id'] = issue_id
+
+            gap_type = item.get('gap_type') or 'unknown'
+            severity = item.get('severity') or item.get('priority')
+            if severity not in {'blocking', 'high', 'supporting', 'medium', 'nice_to_have', 'low'}:
+                severity = 'blocking' if gap_type in {'missing_data', 'vague_concept'} else 'supporting'
+            item['severity'] = severity
+
+            record = registry.get(issue_id) or {}
+            if record.get('status') in {'resolved', 'searched_no_new_evidence'}:
+                logger.info("[KnowledgeGap] 跳过已闭环 gap: %s", issue_id)
+                continue
+
+            item['status'] = record.get('status') or 'unresolved'
+            item['first_seen_round'] = record.get('first_seen_round', search_count)
+            item['last_seen_round'] = search_count
+            registry[issue_id] = {
+                **record,
+                'issue_id': issue_id,
+                'description': item.get('description') or item.get('gap') or '',
+                'gap_type': gap_type,
+                'severity': severity,
+                'status': item['status'],
+                'first_seen_round': item['first_seen_round'],
+                'last_seen_round': search_count,
+            }
+            normalized.append(item)
+
+        return normalized
+
+    def _actionable_knowledge_gaps(self, state: SharedState) -> list:
+        """只让新的、未解决的高影响知识空白触发下一轮搜索。"""
+        registry = state.get('knowledge_gap_registry', {})
+        actionable = []
+        for gap in state.get('knowledge_gaps', []) or []:
+            issue_id = gap.get('issue_id') or self._knowledge_gap_issue_id(gap)
+            record = registry.get(issue_id, {})
+            severity = gap.get('severity')
+            if severity not in {'blocking', 'high'}:
+                continue
+            if record.get('status') in {'resolved', 'searched_no_new_evidence'}:
+                continue
+            if record.get('search_attempts', 0) >= int(os.getenv('KNOWLEDGE_GAP_MAX_ATTEMPTS_PER_ISSUE', '1')):
+                continue
+            actionable.append(gap)
+        return actionable
+
+    def _mark_knowledge_gaps(self, state: SharedState, gaps: list, status: str, results_count: int = 0):
+        registry = state.setdefault('knowledge_gap_registry', {})
+        for gap in gaps or []:
+            issue_id = gap.get('issue_id') or self._knowledge_gap_issue_id(gap)
+            record = registry.get(issue_id, {})
+            registry[issue_id] = {
+                **record,
+                'issue_id': issue_id,
+                'status': status,
+                'search_attempts': record.get('search_attempts', 0) + 1,
+                'last_results_count': results_count,
+            }
     
     def _refine_search_node(self, state: SharedState) -> SharedState:
         """细化搜索节点"""
@@ -451,13 +551,22 @@ class BlogGenerator:
         max_count = state.get('max_search_count', 5)
         logger.info(f"=== Step 3.6: 细化搜索 (第 {search_count} 轮) ===")
         
-        gaps = state.get('knowledge_gaps', [])
+        gaps = self._actionable_knowledge_gaps(state)
+        state['knowledge_gaps'] = gaps
         result = self.search_coordinator.refine_search(gaps, state)
         
         if result.get('success'):
             logger.info(f"细化搜索完成: 获取 {len(result.get('results', []))} 条结果")
+            results_count = len(result.get('results', []))
+            self._mark_knowledge_gaps(
+                state,
+                gaps,
+                'searched' if results_count else 'searched_no_new_evidence',
+                results_count=results_count,
+            )
         else:
             logger.warning(f"细化搜索失败: {result.get('reason', '未知原因')}")
+            self._mark_knowledge_gaps(state, gaps, 'searched_no_new_evidence', results_count=0)
         
         return state
     
@@ -518,6 +627,8 @@ class BlogGenerator:
 
         enhanced_count = sum(1 for r in results if r.success)
         logger.info(f"知识增强完成: {enhanced_count} 个章节")
+        if enhanced_count > 0:
+            self._mark_knowledge_gaps(state, gaps, 'resolved', results_count=enhanced_count)
         state['knowledge_gaps'] = []
         return state
     
@@ -612,7 +723,9 @@ class BlogGenerator:
         evaluations = []
         needs_improvement = False
 
-        for i, section in enumerate(sections):
+        max_workers = max(1, min(int(os.getenv('BLOG_GENERATOR_MAX_WORKERS', '3')), len(sections) or 1))
+
+        def evaluate_one(i, section):
             prev_summary = sections[i - 1].get("title", "") if i > 0 else ""
             next_preview = sections[i + 1].get("title", "") if i < len(sections) - 1 else ""
 
@@ -623,13 +736,54 @@ class BlogGenerator:
                 next_preview=next_preview,
             )
             evaluation["section_idx"] = i
-            evaluations.append(evaluation)
+            evaluation["blocking_issues"] = self._normalize_section_issues(
+                evaluation.get("blocking_issues", []),
+                section_idx=i,
+                section_title=section.get("title", ""),
+            )
+            return evaluation
 
-            if evaluation["overall_quality"] < 7.0:
+        if len(sections) > 1 and max_workers > 1:
+            logger.info("段落评估并行执行: sections=%s, workers=%s", len(sections), max_workers)
+            results = {}
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                futures = {
+                    executor.submit(evaluate_one, i, section): i
+                    for i, section in enumerate(sections)
+                }
+                for future in as_completed(futures):
+                    idx = futures[future]
+                    try:
+                        results[idx] = future.result()
+                    except Exception as exc:
+                        logger.warning("段落评估失败，降级为通过: section=%s, error=%s", idx, exc)
+                        results[idx] = {
+                            "section_idx": idx,
+                            "overall_quality": 7.0,
+                            "scores": {},
+                            "issues": [],
+                        }
+            evaluations = [results[i] for i in sorted(results)]
+        else:
+            for i, section in enumerate(sections):
+                evaluations.append(evaluate_one(i, section))
+
+        improve_threshold = float(os.getenv('SECTION_IMPROVE_THRESHOLD', '6.8'))
+        critical_threshold = float(os.getenv('SECTION_IMPROVE_CRITICAL_THRESHOLD', '5.8'))
+        trigger_mode = os.getenv('SECTION_IMPROVE_TRIGGER_MODE', 'blocking_only').strip().lower()
+
+        for evaluation in evaluations:
+            blocking_issues = evaluation.get("blocking_issues") or []
+            low_quality_blocking = (
+                trigger_mode != 'blocking_only'
+                and evaluation["overall_quality"] < improve_threshold
+            ) or evaluation["overall_quality"] < critical_threshold
+            if blocking_issues or low_quality_blocking:
                 needs_improvement = True
+                section = sections[evaluation.get("section_idx", 0)]
                 logger.info(
                     f"  段落 [{section.get('title', '')}] 需改进: "
-                    f"overall={evaluation['overall_quality']}"
+                    f"overall={evaluation['overall_quality']}, blocking={len(blocking_issues or [])}"
                 )
 
         state["section_evaluations"] = evaluations
@@ -650,27 +804,55 @@ class BlogGenerator:
 
         return state
 
+    def _section_issue_id(self, section_idx: int, issue: Any) -> str:
+        if isinstance(issue, dict):
+            raw_issue = issue.get('issue') or issue.get('description') or issue.get('text') or str(issue)
+        else:
+            raw_issue = str(issue)
+        raw = f"{section_idx}|{raw_issue}".lower().strip()
+        return 'sec_' + hashlib.md5(raw.encode('utf-8', errors='ignore')).hexdigest()[:10]
+
+    def _normalize_section_issues(self, issues: list, section_idx: int, section_title: str = '') -> list:
+        normalized = []
+        for issue in issues or []:
+            if isinstance(issue, dict):
+                item = dict(issue)
+            else:
+                item = {'description': str(issue)}
+            item.setdefault('severity', 'blocking')
+            item.setdefault('section_title', section_title)
+            item['issue_id'] = item.get('issue_id') or self._section_issue_id(section_idx, item)
+            normalized.append(item)
+        return normalized
+
     def _should_improve_sections(self, state: SharedState) -> str:
         """判断是否需要段落级改进"""
         if not state.get("needs_section_improvement", False):
             return "continue"
 
         improve_count = state.get("section_improve_count", 0)
-        if improve_count >= 2:
-            logger.info("段落改进达到最大轮数(2)，跳过")
+        max_rounds = int(os.getenv('SECTION_IMPROVE_MAX_ROUNDS', '1'))
+        if improve_count >= max_rounds:
+            logger.info("段落改进达到最大轮数(%s)，跳过", max_rounds)
             return "continue"
 
-        # 收敛检测：改进幅度 < 0.3 则停止
         evaluations = state.get("section_evaluations", [])
-        curr_avg = (
-            sum(e["overall_quality"] for e in evaluations) / max(len(evaluations), 1)
-        )
-        prev_avg = state.get("prev_section_avg_score", 0)
-        if prev_avg > 0 and (curr_avg - prev_avg) < 0.3:
-            logger.info(f"段落改进收敛 ({prev_avg:.1f} → {curr_avg:.1f})，跳过")
+        current_issue_ids = set()
+        for e in evaluations:
+            for issue in e.get("blocking_issues", []) or []:
+                if isinstance(issue, dict) and issue.get('issue_id'):
+                    current_issue_ids.add(issue['issue_id'])
+
+        if not current_issue_ids:
+            logger.info("没有 blocking issue，跳过段落改进")
             return "continue"
 
-        state["prev_section_avg_score"] = curr_avg
+        previous_issue_ids = set(state.get("previous_section_blocking_issue_ids", []))
+        if improve_count > 0 and current_issue_ids == previous_issue_ids:
+            logger.info("段落 blocking issue 未发生变化，停止重复改进: %s", sorted(current_issue_ids))
+            return "continue"
+
+        state["previous_section_blocking_issue_ids"] = sorted(current_issue_ids)
         return "improve"
 
     def _section_improve_node(self, state: SharedState) -> SharedState:
@@ -678,21 +860,52 @@ class BlogGenerator:
         logger.info("=== Step 4.3: 段落精准改进 ===")
         evaluations = state.get("section_evaluations", [])
         sections = state.get("sections", [])
-        improved_count = 0
+        max_workers = max(1, min(int(os.getenv('BLOG_GENERATOR_MAX_WORKERS', '3')), len(sections) or 1))
+        tasks = []
 
         for evaluation in evaluations:
             idx = evaluation.get("section_idx", -1)
-            if evaluation["overall_quality"] >= 7.0 or idx < 0 or idx >= len(sections):
+            blocking_issues = evaluation.get("blocking_issues") or []
+            critical_threshold = float(os.getenv('SECTION_IMPROVE_CRITICAL_THRESHOLD', '5.8'))
+            if (
+                (evaluation["overall_quality"] >= critical_threshold and not blocking_issues)
+                or idx < 0
+                or idx >= len(sections)
+            ):
                 continue
+            tasks.append((idx, evaluation, sections[idx]))
 
-            section = sections[idx]
-            improved_content = self.writer.improve_section(
+        def improve_one(idx, evaluation, section):
+            return idx, self.writer.improve_section(
                 original_content=section.get("content", ""),
                 critique=evaluation,
                 section_title=section.get("title", ""),
             )
-            section["content"] = improved_content
-            improved_count += 1
+
+        improved_count = 0
+        if len(tasks) > 1 and max_workers > 1:
+            logger.info("段落改进并行执行: sections=%s, workers=%s", len(tasks), min(max_workers, len(tasks)))
+            with ThreadPoolExecutor(max_workers=min(max_workers, len(tasks))) as executor:
+                futures = {
+                    executor.submit(improve_one, idx, evaluation, section): idx
+                    for idx, evaluation, section in tasks
+                }
+                for future in as_completed(futures):
+                    idx = futures[future]
+                    try:
+                        section_idx, improved_content = future.result()
+                        sections[section_idx]["content"] = improved_content
+                        improved_count += 1
+                    except Exception as exc:
+                        logger.warning("段落改进失败，保留原文: section=%s, error=%s", idx, exc)
+        else:
+            for idx, evaluation, section in tasks:
+                try:
+                    section_idx, improved_content = improve_one(idx, evaluation, section)
+                    sections[section_idx]["content"] = improved_content
+                    improved_count += 1
+                except Exception as exc:
+                    logger.warning("段落改进失败，保留原文: section=%s, error=%s", idx, exc)
 
         state["section_improve_count"] = state.get("section_improve_count", 0) + 1
         logger.info(f"段落改进完成: 改进了 {improved_count} 个段落 (第 {state['section_improve_count']} 轮)")
@@ -793,12 +1006,25 @@ class BlogGenerator:
 
         state = self.reviewer.run(state)
 
-        # 合并一致性检查发现的问题到 review_issues
-        consistency_issues = state.get('thread_issues', []) + state.get('voice_issues', [])
+        # 合并一致性检查发现的问题到 review_issues。
+        # 职责边界：consistency_check 只负责全文级问题；只有 high 级问题会推翻最终发布裁决，
+        # medium/low 作为记录保留，避免轻微风格问题触发整轮 revision。
+        raw_consistency_issues = state.get('thread_issues', []) + state.get('voice_issues', [])
+        consistency_issues = [
+            {
+                **issue,
+                'issue_type': issue.get('issue_type') or issue.get('check_type') or 'consistency',
+                'source': issue.get('source') or 'consistency_check',
+            }
+            for issue in raw_consistency_issues
+            if issue.get('severity') in ('high', 'medium')
+        ][:5]
         if consistency_issues:
             existing = state.get('review_issues', [])
             state['review_issues'] = existing + consistency_issues
             logger.info(f"[Reviewer] 合并一致性检查问题: {len(consistency_issues)} 条")
+            if any(i.get('severity') == 'high' for i in consistency_issues):
+                state['review_approved'] = False
 
         # 69.05: 记录审核分数到 Langfuse
         self.tracker.log_review_score(
@@ -1151,11 +1377,15 @@ class BlogGenerator:
         gaps = state.get('knowledge_gaps', [])
         search_count = state.get('search_count', 0)
         max_count = state.get('max_search_count', 5)
+        effective_max = min(max_count, int(os.getenv('KNOWLEDGE_REFINE_EFFECTIVE_MAX_ROUNDS', '2')))
 
-        if gaps and search_count < max_count:
-            important_gaps = [g for g in gaps if g.get('gap_type') in ['missing_data', 'vague_concept']]
+        if gaps and search_count < effective_max:
+            important_gaps = self._actionable_knowledge_gaps(state)
             if important_gaps:
-                logger.info(f"检测到 {len(important_gaps)} 个重要知识空白，触发细化搜索")
+                logger.info(
+                    "检测到 %s 个未闭环 blocking 知识空白，触发细化搜索 (%s/%s)",
+                    len(important_gaps), search_count, effective_max,
+                )
                 return "search"
 
         logger.info("无需细化搜索，继续到追问阶段")
@@ -1191,6 +1421,51 @@ class BlogGenerator:
             logger.warning(f"衍生物系统初始化失败: {e}")
             return {}
 
+    def _build_draft_from_state(self, state: Optional[Dict[str, Any]], error: str = "") -> Dict[str, Any]:
+        """从失败前最后可用 state 构造可审核草稿，避免长任务失败后成果丢失。"""
+        if not state:
+            return {}
+
+        markdown = (state.get('final_markdown') or '').strip()
+        sections = state.get('sections') or []
+        if not markdown and sections:
+            parts = []
+            for section in sections:
+                if not isinstance(section, dict):
+                    continue
+                title = (section.get('title') or '').strip()
+                content = (section.get('content') or '').strip()
+                if not content:
+                    continue
+                parts.append(f"## {title}\n\n{content}" if title else content)
+            markdown = "\n\n".join(parts).strip()
+
+        if len(markdown) < int(os.getenv('FAILED_DRAFT_MIN_CHARS', '1000')):
+            return {}
+
+        topic = state.get('topic') or 'failed_draft'
+        draft_id = f"failed_draft_{uuid.uuid4().hex[:10]}"
+        draft_path = ''
+        try:
+            output_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'outputs', 'failed_drafts'))
+            os.makedirs(output_dir, exist_ok=True)
+            safe_topic = ''.join(c if c.isalnum() else '_' for c in str(topic))[:60].strip('_') or 'failed_draft'
+            draft_path = os.path.join(output_dir, f"{safe_topic}_{draft_id}.md")
+            with open(draft_path, 'w', encoding='utf-8') as f:
+                f.write(markdown)
+        except Exception:
+            logger.warning("[FailedDraft] 保存失败草稿文件失败", exc_info=True)
+
+        return {
+            'draft_id': draft_id,
+            'draft_path': draft_path,
+            'markdown': markdown,
+            'outline': state.get('outline') or {'title': topic, 'sections': []},
+            'sections_count': len(sections),
+            'word_count': len(markdown),
+            'error': error,
+        }
+
     def compile(self, checkpointer=None):
         """
         编译工作流
@@ -1211,7 +1486,8 @@ class BlogGenerator:
         target_audience: str = "intermediate",
         target_length: str = "medium",
         source_material: str = None,
-        on_progress: Callable[[str, str], None] = None
+        on_progress: Callable[[str, str], None] = None,
+        user_id: str = "default",
     ) -> Dict[str, Any]:
         """
         生成博客
@@ -1287,7 +1563,8 @@ class BlogGenerator:
             article_type=article_type,
             target_audience=target_audience,
             target_length=target_length,
-            source_material=source_material
+            source_material=source_material,
+            user_id=user_id,
         )
 
         logger.info(f"开始生成博客: {topic}")
@@ -1297,8 +1574,16 @@ class BlogGenerator:
         config = self._build_config(initial_state)
         logger.info(f"[RecursionBudget] limit={config['recursion_limit']}")
 
+        last_state = None
         try:
-            final_state = self.app.invoke(initial_state, config)
+            final_state = None
+            for chunk in self.app.stream(initial_state, config):
+                for _, node_state in chunk.items():
+                    if isinstance(node_state, dict):
+                        last_state = node_state
+                        final_state = node_state
+            if final_state is None:
+                final_state = self.app.invoke(initial_state, config)
             
             logger.info("博客生成完成!")
 
@@ -1329,9 +1614,21 @@ class BlogGenerator:
                     logger.warning(f"任务日志保存失败: {save_err}")
                 logger.info(task_log.get_summary())
 
+            final_error = final_state.get('error')
+            final_markdown = final_state.get('final_markdown', '') or ''
+            section_content_len = sum(
+                len((section.get('content') or '').strip())
+                for section in (final_state.get('sections') or [])
+                if isinstance(section, dict)
+            )
+            if final_error:
+                raise RuntimeError(final_error)
+            if not final_markdown.strip() and section_content_len <= 0:
+                raise RuntimeError('博客生成失败：最终正文为空')
+
             result = {
                 "success": True,
-                "markdown": final_state.get('final_markdown', ''),
+                "markdown": final_markdown,
                 "outline": final_state.get('outline', {}),
                 "sections_count": len(final_state.get('sections', [])),
                 "images_count": len(final_state.get('images', [])),
@@ -1356,17 +1653,29 @@ class BlogGenerator:
             
         except Exception as e:
             logger.error(f"博客生成失败: {e}", exc_info=True)
+            failed_draft = self._build_draft_from_state(last_state, str(e))
             if task_log:
                 task_log.fail(str(e))
                 try:
                     task_log.save()
                 except Exception:
                     pass
-            return {
+            result = {
                 "success": False,
-                "markdown": "",
                 "error": str(e)
             }
+            if failed_draft:
+                result.update({
+                    "markdown": failed_draft.get('markdown', ''),
+                    "outline": failed_draft.get('outline', {}),
+                    "sections_count": failed_draft.get('sections_count', 0),
+                    "word_count": failed_draft.get('word_count', 0),
+                    "failed_draft": failed_draft,
+                    "draft_available": True,
+                })
+            else:
+                result["markdown"] = ""
+            return result
     
     async def generate_stream(
         self,

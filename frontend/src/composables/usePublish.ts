@@ -19,6 +19,14 @@ export interface Cookie {
   domain: string
 }
 
+export interface PublishAccountStatus {
+  platform: string
+  platform_name: string
+  bound: boolean
+  account_id: string
+  updated_at: string
+}
+
 /**
  * 发布功能 Composable
  *
@@ -32,6 +40,8 @@ export function usePublish() {
   const publishPlatform = ref('csdn')
   const publishCookie = ref('')
   const isPublishing = ref(false)
+  const isBindingAccount = ref(false)
+  const publishAccountStatus = ref<PublishAccountStatus | null>(null)
   const publishStatus = ref<PublishStatus>({
     show: false,
     success: false,
@@ -53,6 +63,7 @@ export function usePublish() {
     }
     showPublishModal.value = true
     publishStatus.value = { show: false, success: false, message: '', url: '' }
+    refreshPublishAccountStatus()
   }
 
   /**
@@ -62,6 +73,71 @@ export function usePublish() {
     showPublishModal.value = false
     publishCookie.value = ''
     showCookieHelp.value = false
+  }
+
+  /**
+   * 查询当前平台是否已扫码绑定账号
+   */
+  const refreshPublishAccountStatus = async () => {
+    try {
+      const response = await fetch(`/api/publish/accounts?platform=${encodeURIComponent(publishPlatform.value)}`)
+      const data = await response.json()
+      publishAccountStatus.value = data.success ? data.account : null
+    } catch (e) {
+      publishAccountStatus.value = null
+    }
+  }
+
+  /**
+   * 打开浏览器扫码/网页登录，并保存后端登录态
+   */
+  const bindPublishAccount = async (onError: (message: string) => void) => {
+    if (isBindingAccount.value) return
+    isBindingAccount.value = true
+    publishStatus.value = {
+      show: true,
+      success: false,
+      message: '请在弹出的浏览器窗口中扫码/登录，完成后会自动绑定账号...',
+      url: ''
+    }
+    try {
+      const response = await fetch('/api/publish/accounts/bind', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          platform: publishPlatform.value,
+          timeout_seconds: 180
+        })
+      })
+      const data = await response.json()
+      if (data.success) {
+        publishAccountStatus.value = data.account
+        publishStatus.value = {
+          show: true,
+          success: true,
+          message: data.message || '账号绑定成功，后续可直接发布',
+          url: ''
+        }
+      } else {
+        onError(data.error || data.message || '账号绑定失败')
+        publishStatus.value = {
+          show: true,
+          success: false,
+          message: '❌ ' + (data.error || data.message || '账号绑定失败'),
+          url: ''
+        }
+      }
+    } catch (error: any) {
+      onError('账号绑定失败: ' + error.message)
+      publishStatus.value = {
+        show: true,
+        success: false,
+        message: '❌ 账号绑定失败: ' + error.message,
+        url: ''
+      }
+    } finally {
+      isBindingAccount.value = false
+    }
   }
 
   /**
@@ -100,29 +176,32 @@ export function usePublish() {
   const doPublish = async (
     title: string,
     content: string,
-    onError: (message: string) => void
+    onError: (message: string) => void,
+    historyId?: string
   ) => {
-    if (!publishCookie.value.trim()) {
-      onError('请输入 Cookie')
+    await refreshPublishAccountStatus()
+    if (!publishCookie.value.trim() && !publishAccountStatus.value?.bound) {
+      onError('请先扫码绑定账号，或输入 Cookie')
       return
     }
 
     if (isPublishing.value) return
     isPublishing.value = true
 
-    // 解析 Cookie
-    let cookies: Cookie[] | any
-    try {
-      cookies = JSON.parse(publishCookie.value)
-      if (!Array.isArray(cookies)) {
-        throw new Error('not array')
-      }
-    } catch (e) {
-      cookies = parseCookieString(publishCookie.value, publishPlatform.value)
-      if (cookies.length === 0) {
-        onError('Cookie 格式错误，请检查输入')
-        isPublishing.value = false
-        return
+    let cookies: Cookie[] | any[] = []
+    if (publishCookie.value.trim()) {
+      try {
+        cookies = JSON.parse(publishCookie.value)
+        if (!Array.isArray(cookies)) {
+          throw new Error('not array')
+        }
+      } catch (e) {
+        cookies = parseCookieString(publishCookie.value, publishPlatform.value)
+        if (cookies.length === 0) {
+          onError('Cookie 格式错误，请检查输入')
+          isPublishing.value = false
+          return
+        }
       }
     }
 
@@ -141,7 +220,8 @@ export function usePublish() {
           platform: publishPlatform.value,
           cookies,
           title,
-          content
+          content,
+          history_id: historyId || undefined
         })
       })
 
@@ -180,11 +260,15 @@ export function usePublish() {
     publishPlatform,
     publishCookie,
     isPublishing: readonly(isPublishing),
+    isBindingAccount: readonly(isBindingAccount),
+    publishAccountStatus: readonly(publishAccountStatus),
     publishStatus: readonly(publishStatus),
     showCookieHelp,
     // 方法
     openPublishModal,
     closePublishModal,
+    refreshPublishAccountStatus,
+    bindPublishAccount,
     doPublish
   }
 }

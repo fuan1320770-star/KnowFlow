@@ -71,6 +71,12 @@ class Config:
     # MinerU PDF 解析 API
     MINERU_TOKEN = os.getenv('MINERU_TOKEN', '')
     MINERU_API_BASE = os.getenv('MINERU_API_BASE', 'https://mineru.net')
+    DOCLING_ENABLED = os.getenv('DOCLING_ENABLED', 'false').lower() == 'true'
+    DOCLING_MAX_PAGES = int(os.getenv('DOCLING_MAX_PAGES', '100'))
+    ELASTICSEARCH_URL = os.getenv('ELASTICSEARCH_URL', '')
+    ELASTICSEARCH_CHUNK_INDEX = os.getenv('ELASTICSEARCH_CHUNK_INDEX', 'knowledge_chunks')
+    ELASTICSEARCH_VECTOR_ENABLED = os.getenv('ELASTICSEARCH_VECTOR_ENABLED', 'false').lower() == 'true'
+    ELASTICSEARCH_VECTOR_DIM = int(os.getenv('ELASTICSEARCH_VECTOR_DIM', '1024'))
     
     # 知识融合配置
     KNOWLEDGE_MAX_CONTENT_LENGTH = int(os.getenv('KNOWLEDGE_MAX_CONTENT_LENGTH', '8000'))

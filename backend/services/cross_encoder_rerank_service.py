@@ -19,7 +19,7 @@ class CrossEncoderRerankService:
 
     def __init__(self):
         self.enabled = os.getenv("CROSS_ENCODER_RERANK_ENABLED", "false").lower() == "true"
-        self.model_name = os.getenv("CROSS_ENCODER_RERANK_MODEL", "BAAI/bge-reranker-base")
+        self.model_name = os.getenv("CROSS_ENCODER_RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
         self.max_length = int(os.getenv("CROSS_ENCODER_MAX_LENGTH", "512"))
         self._model = None
         self._available: Optional[bool] = None

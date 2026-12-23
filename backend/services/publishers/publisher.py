@@ -44,7 +44,7 @@ class Publisher:
     async def publish(
         self,
         platform_id: str,
-        cookies: list[dict],
+        cookies: Optional[list[dict]],
         title: str,
         content: str,
         tags: Optional[list[str]] = None,
@@ -53,13 +53,14 @@ class Publisher:
         pub_type: str = "public",
         headless: bool = True,
         images: Optional[list[str]] = None,
+        storage_state_path: Optional[str] = None,
     ) -> dict:
         """
         发布文章到指定平台
         
         Args:
             platform_id: 平台 ID (csdn/zhihu/juejin/xiaohongshu)
-            cookies: 登录 Cookie
+            cookies: 登录 Cookie。为空时可通过 storage_state_path 使用已绑定账号
             title: 文章标题
             content: 文章内容（Markdown）
             tags: 标签列表
@@ -68,6 +69,7 @@ class Publisher:
             pub_type: 发布类型 (public/private)
             headless: 是否无头模式运行浏览器
             images: 图片路径列表（用于小红书等图片平台）
+            storage_state_path: Playwright storage_state 文件路径
             
         Returns:
             dict: {"success": bool, "url": str, "message": str, "platform": str}
@@ -85,9 +87,9 @@ class Publisher:
         platform_name = config['platform']['name']
         editor_url = config['platform']['editor_url']
         
-        # 在文章开头添加 Vibe-Blog 宣传语
+        # 可选：在文章开头添加 Vibe-Blog 宣传语。默认关闭，避免发布时污染正文。
         header = config.get('header', {})
-        if header.get('enabled', True):
+        if header.get('enabled', False):
             header_text = header.get('text', '''---
 > 注 : 本文纯由长文技术博客助手[Vibe-Blog](https://github.com/datawhalechina/vibe-blog)生成, 如果对你有帮助,你也想创作同样风格的技术博客, 欢迎关注开源项目: [Vibe-Blog](https://github.com/datawhalechina/vibe-blog). 
 > 
@@ -133,14 +135,16 @@ class Publisher:
                 if browser_channel:
                     launch_options["channel"] = browser_channel
                 browser = await p.chromium.launch(**launch_options)
-                ctx = await browser.new_context(
-                    viewport={"width": 1920, "height": 1080}
-                )
+                context_options = {"viewport": {"width": 1920, "height": 1080}}
+                if storage_state_path and os.path.exists(storage_state_path):
+                    context_options["storage_state"] = storage_state_path
+                    logger.info(f"[{platform_name}] 使用已绑定账号登录态")
+                ctx = await browser.new_context(**context_options)
                 
                 # 确保每个 Cookie 都有必要的字段
                 normalized_cookies = []
                 cookie_domain = config['platform'].get('cookie_domain', '.csdn.net')
-                for cookie in cookies:
+                for cookie in (cookies or []):
                     # 支持字典格式和字符串格式
                     if isinstance(cookie, dict):
                         c = {
@@ -161,8 +165,8 @@ class Publisher:
                     else:
                         continue
                     normalized_cookies.append(c)
-                
-                await ctx.add_cookies(normalized_cookies)
+                if normalized_cookies:
+                    await ctx.add_cookies(normalized_cookies)
                 page = await ctx.new_page()
                 
                 logger.info(f"[{platform_name}] 导航到: {editor_url}")
@@ -235,6 +239,7 @@ class Publisher:
         content: str,
         tags: Optional[list[str]] = None,
         category: Optional[str] = None,
+        storage_state_map: Optional[dict[str, str]] = None,
     ) -> list[dict]:
         """
         一键发布到多个平台
@@ -253,7 +258,8 @@ class Publisher:
         results = []
         for platform_id in platforms:
             cookies = cookies_map.get(platform_id, [])
-            if not cookies:
+            storage_state_path = (storage_state_map or {}).get(platform_id)
+            if not cookies and not storage_state_path:
                 results.append({
                     "success": False,
                     "url": None,
@@ -268,7 +274,8 @@ class Publisher:
                 title=title,
                 content=content,
                 tags=tags,
-                category=category
+                category=category,
+                storage_state_path=storage_state_path,
             )
             results.append(result)
         

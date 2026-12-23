@@ -79,12 +79,15 @@
       :platform="publishPlatform"
       :cookie="publishCookie"
       :is-publishing="isPublishing"
+      :is-binding-account="isBindingAccount"
+      :account-status="publishAccountStatus"
       :status="publishStatus"
       :show-help="showCookieHelp"
       @close="closePublishModal"
-      @update:platform="publishPlatform = $event"
+      @update:platform="handlePublishPlatformChange"
       @update:cookie="publishCookie = $event"
       @toggle-help="showCookieHelp = !showCookieHelp"
+      @bind-account="handleBindPublishAccount"
       @publish="handlePublish"
     />
 
@@ -151,10 +154,14 @@ const {
   publishPlatform,
   publishCookie,
   isPublishing,
+  isBindingAccount,
+  publishAccountStatus,
   publishStatus,
   showCookieHelp,
   openPublishModal,
   closePublishModal,
+  refreshPublishAccountStatus,
+  bindPublishAccount,
   doPublish
 } = usePublish()
 
@@ -175,13 +182,25 @@ const handleOpenPublish = () => {
   openPublishModal(blog.value.content, (message) => showToast(message, 'error'))
 }
 
+// 切换发布平台
+const handlePublishPlatformChange = (platform: string) => {
+  publishPlatform.value = platform
+  refreshPublishAccountStatus()
+}
+
+// 扫码绑定发布账号
+const handleBindPublishAccount = () => {
+  bindPublishAccount((message) => showToast(message, 'error'))
+}
+
 // 发布处理
 const handlePublish = () => {
   if (!blog.value) return
   doPublish(
     blog.value.title,
     blog.value.content,
-    (message) => showToast(message, 'error')
+    (message) => showToast(message, 'error'),
+    route.params.id as string
   )
 }
 

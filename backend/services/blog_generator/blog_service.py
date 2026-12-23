@@ -28,6 +28,21 @@ logger = logging.getLogger(__name__)
 _blog_service: Optional['BlogService'] = None
 
 
+
+
+def _payload_task_manager(payload: dict):
+    """Worker 跨进程 resume：返回配置了 Redis 事件流的 TaskManager。"""
+    from services.task_service import get_task_manager
+
+    tm = get_task_manager()
+    try:
+        from services.queue_redis import RedisEventStream
+        tm.configure_event_sink(stream=RedisEventStream(), cancel_checker=tm.cancel_checker)
+    except Exception:
+        pass
+    return tm
+
+
 class BlogService:
     """
     博客生成服务 - 与 vibe-blog 任务管理系统集成
@@ -204,7 +219,7 @@ class BlogService:
         """
         return self.resume_generation(task_id, action=action, outline=outline)
 
-    def resume_generation(self, task_id: str, action: str = 'accept', outline: dict = None) -> bool:
+    def resume_generation(self, task_id: str, action: str = 'accept', outline: dict = None, payload: dict = None) -> bool:
         """
         恢复中断的生成任务（101.113 LangGraph interrupt 方案）
 
@@ -214,11 +229,31 @@ class BlogService:
             task_id: 任务 ID
             action: 'accept' 或 'edit'
             outline: 修改后的大纲（仅 action='edit' 时需要）
+            payload: Worker 跨进程 resume 时携带的上下文（task_manager/app 等）
 
         Returns:
             是否成功启动恢复
         """
         task_info = self._interrupted_tasks.get(task_id)
+        if not task_info and payload and payload.get('payload_provided'):
+            # Worker 进程内：用入队时保存的 payload 重建 resume 所需上下文
+            task_info = {
+                'config': {"configurable": {"thread_id": f"blog_{task_id}"}},
+                'task_manager': _payload_task_manager(payload),
+                'app': None,
+                'topic': (payload.get('topic') or ''),
+                'article_type': payload.get('article_type', 'tutorial'),
+                'target_length': payload.get('target_length', 'medium'),
+                'interactive': True,
+                'generate_cover_video': payload.get('generate_cover_video', False),
+                'video_aspect_ratio': payload.get('video_aspect_ratio', '16:9'),
+                'article_config': payload.get('article_config') or {},
+                'token_tracker': None,
+                'task_log': None,
+                'sse_handler': None,
+                'sse_logger_names': [],
+                'user_id': payload.get('user_id') or 'default',
+            }
         if not task_info:
             logger.warning(f"resume_generation: 任务 {task_id} 不在中断列表中")
             return False
@@ -376,6 +411,32 @@ class BlogService:
             source_material=source_material
         )
     
+    def generate_now(self, task_id: str, task_manager=None, payload: dict = None) -> Dict[str, Any]:
+        """
+        同步执行生成（Worker 线程池内调用；不发 Flask 上下文）。返回执行结果摘要。
+
+        payload 为 generate_async 的同名参数集合；未知键忽略。
+        """
+        payload = dict(payload or {})
+        allowed = {
+            'topic', 'article_type', 'target_audience', 'audience_adaptation',
+            'target_length', 'source_material', 'document_ids', 'document_knowledge',
+            'image_style', 'generate_cover_video', 'video_aspect_ratio', 'custom_config',
+            'deep_thinking', 'background_investigation', 'interactive', 'user_id',
+        }
+        kwargs = {k: v for k, v in payload.items() if k in allowed}
+        kwargs.setdefault('topic', '')
+        kwargs.setdefault('article_type', 'tutorial')
+        kwargs.setdefault('target_audience', 'intermediate')
+        kwargs.setdefault('audience_adaptation', 'default')
+        kwargs.setdefault('target_length', 'medium')
+        kwargs.setdefault('user_id', 'default')
+        return self._run_generation(
+            task_id=task_id,
+            task_manager=task_manager,
+            **kwargs,
+        )
+
     def generate_async(
         self,
         task_id: str,
@@ -395,7 +456,8 @@ class BlogService:
         background_investigation: bool = True,
         interactive: bool = False,
         task_manager=None,
-        app=None
+        app=None,
+        user_id: str = "default",
     ):
         """
         异步生成博客 (在后台线程执行)
@@ -443,7 +505,8 @@ class BlogService:
                             deep_thinking=deep_thinking,
                             background_investigation=background_investigation,
                             interactive=interactive,
-                            task_manager=task_manager
+                            task_manager=task_manager,
+                            user_id=user_id or "default",
                         )
                 else:
                     self._run_generation(
@@ -463,7 +526,8 @@ class BlogService:
                         deep_thinking=deep_thinking,
                         background_investigation=background_investigation,
                         interactive=interactive,
-                        task_manager=task_manager
+                        task_manager=task_manager,
+                        user_id=user_id or "default",
                     )
             finally:
                 # 重置上下文
@@ -492,7 +556,8 @@ class BlogService:
         deep_thinking: bool = False,
         background_investigation: bool = True,
         interactive: bool = False,
-        task_manager=None
+        task_manager=None,
+        user_id: str = "default",
     ):
         """
         执行生成流程，发送 SSE 事件
@@ -694,7 +759,8 @@ class BlogService:
                 target_sections_count=article_config['sections_count'],
                 target_images_count=article_config['images_count'],
                 target_code_blocks_count=article_config['code_blocks_count'],
-                target_word_count=article_config['target_word_count']
+                target_word_count=article_config['target_word_count'],
+                user_id=user_id or "default",
             )
             
             # 注意：不要将函数放入 state，会导致 LangGraph checkpoint 序列化失败
@@ -794,6 +860,7 @@ class BlogService:
                         'task_id': task_id,
                         'message': '任务已被用户取消'
                     })
+                    update_queue_status(task_id, "cancelled")
                     return
                 
                 for node_name, state in event.items():
@@ -1083,6 +1150,25 @@ class BlogService:
 
                 # 发送 outline_ready 事件
                 if task_manager and interrupt_value and interrupt_value.get('type') == 'confirm_outline':
+                    task = task_manager.get_task(task_id)
+                    if task:
+                        task.status = 'awaiting_outline_review'
+                        task.current_stage = 'outline_review'
+                        task.overall_progress = max(task.overall_progress or 0, 20)
+                        task.outputs = {
+                            **(task.outputs or {}),
+                            'outline': {
+                                'title': interrupt_value.get('title', ''),
+                                'sections': interrupt_value.get('sections', []),
+                                'sections_titles': interrupt_value.get('sections_titles', []),
+                            },
+                        }
+                    update_queue_progress(
+                        task_id,
+                        50,
+                        "outline_review",
+                        "大纲已生成，等待用户确认",
+                    )
                     task_manager.send_event(task_id, 'outline_ready', {
                         'title': interrupt_value.get('title', ''),
                         'sections': interrupt_value.get('sections', []),
@@ -1105,7 +1191,14 @@ class BlogService:
                     'task_log': task_log,
                     'sse_handler': sse_handler,
                     'sse_logger_names': sse_logger_names,
+                    'user_id': user_id or 'default',
                 }
+                # Redis 队列模式：把 interrupted 状态与「哪个 Worker 持有」写入权威表
+                try:
+                    from services.blog_generator.queue_bridge import record_interrupted
+                    record_interrupted(task_id)
+                except Exception:
+                    pass
                 # 不清理日志处理器，resume 时还需要
                 _interrupted = True
                 return
@@ -1228,23 +1321,35 @@ class BlogService:
                     target_images_count=article_config.get('images_count'),
                     target_code_blocks_count=article_config.get('code_blocks_count'),
                     target_word_count=article_config.get('target_word_count'),
-                    citations=json.dumps(citations, ensure_ascii=False) if citations else None
+                    citations=json.dumps(citations, ensure_ascii=False) if citations else None,
+                    user_id=user_id or None,
                 )
                 logger.info(f"历史记录已保存: {task_id}")
 
-                # 102.03: 记录用户行为到记忆存储
-                if self.generator._memory_storage:
-                    try:
-                        user_id = 'default'
+                # 102.03 / 阶段 G: 记录用户记忆（task 归属用户）
+                try:
+                    mem_user_id = user_id or 'default'
+                    if getattr(self.generator, '_memory_service', None) is not None:
+                        self._record_task_memory(task_id, mem_user_id, final_state, {
+                            'topic': topic,
+                            'article_type': article_type,
+                            'target_audience': target_audience,
+                            'target_length': target_length,
+                            'image_style': image_style,
+                            'review_score': final_state.get('review_score', 0),
+                            'outline': final_state.get('outline') or {},
+                            'article_config': article_config,
+                        })
+                    elif self.generator._memory_storage:
                         self.generator._memory_storage.add_fact(
-                            user_id,
+                            mem_user_id,
                             f"生成了关于 {topic} 的 {article_type} 文章",
                             category="behavior",
                             confidence=0.8,
                             source=f"task:{task_id}",
                         )
-                    except Exception as e:
-                        logger.debug(f"记忆记录跳过: {e}")
+                except Exception as e:
+                    logger.debug(f"记忆记录跳过: {e}")
 
                 # 保存博客摘要（复用封面图生成时的摘要，避免重复调用 LLM）
                 try:
@@ -1360,6 +1465,33 @@ class BlogService:
                 from logging_config import remove_task_logger
                 remove_task_logger(task_log_handler)
     
+    def _record_task_memory(self, task_id: str, user_id: str, final_state: dict, task_info: dict):
+        """阶段 G：任务完成时写行为事实 + LLM 抽取偏好事实（失败不影响主流程）。"""
+        svc = getattr(self.generator, '_memory_service', None)
+        if svc is None:
+            return
+        try:
+            svc.add_fact(
+                user_id,
+                f"生成了关于 {task_info.get('topic', '')} 的 {task_info.get('article_type', 'tutorial')} 文章",
+                category="behavior",
+                confidence=0.8,
+                source=f"task:{task_id}",
+                source_task_id=task_id,
+            )
+        except Exception as e:
+            logger.debug(f"行为事实写入跳过: {e}")
+        try:
+            info = dict(task_info)
+            info['section_titles'] = [
+                s.get('title', '') for s in (final_state.get('sections') or []) if isinstance(s, dict)
+            ]
+            if final_state.get('outline'):
+                info['outline'] = final_state.get('outline')
+            svc.extract_from_task(task_id, user_id, info)
+        except Exception as e:
+            logger.debug(f"记忆抽取跳过: {e}")
+
     def _run_resume(
         self,
         task_id: str,
@@ -1400,6 +1532,7 @@ class BlogService:
 
         # 发送确认事件
         if task_manager:
+            task_manager.set_running(task_id)
             if isinstance(resume_value, dict) and resume_value.get('action') == 'edit':
                 task_manager.send_event(task_id, 'progress', {
                     'stage': 'outline_edited',
@@ -1457,6 +1590,7 @@ class BlogService:
                         'task_id': task_id,
                         'message': '任务已被用户取消'
                     })
+                    update_queue_status(task_id, "cancelled")
                     return
 
                 for node_name, state in event.items():
@@ -1693,7 +1827,8 @@ class BlogService:
                     target_images_count=article_config.get('images_count'),
                     target_code_blocks_count=article_config.get('code_blocks_count'),
                     target_word_count=article_config.get('target_word_count'),
-                    citations=json.dumps(citations, ensure_ascii=False) if citations else None
+                    citations=json.dumps(citations, ensure_ascii=False) if citations else None,
+                    user_id=task_info.get('user_id') or None,
                 )
                 logger.info(f"历史记录已保存: {task_id}")
 
@@ -1714,6 +1849,20 @@ class BlogService:
                     logger.warning(f"保存博客摘要失败: {e}")
             except Exception as e:
                 logger.warning(f"保存历史记录失败: {e}")
+
+            # 阶段 G: 恢复完成也记录记忆（用户可能在交互中改了偏好）
+            try:
+                mem_user_id = task_info.get('user_id')
+                if getattr(self.generator, '_memory_service', None) is not None:
+                    self._record_task_memory(task_id, mem_user_id or 'default', final_state, {
+                        'topic': topic,
+                        'article_type': article_type,
+                        'target_length': target_length,
+                        'review_score': final_state.get('review_score', 0),
+                        'outline': final_state.get('outline') or {},
+                    })
+            except Exception as e:
+                logger.debug(f"记忆记录跳过: {e}")
 
             # Token 追踪
             token_summary = None
@@ -1809,6 +1958,12 @@ class BlogService:
             if task_log_handler:
                 from logging_config import remove_task_logger
                 remove_task_logger(task_log_handler)
+            # resume 结束：把「interrupted → running」的任务推进到终态（Worker 模式下表格状态收尾）
+            try:
+                from services.blog_generator.queue_bridge import finish_after_resume
+                finish_after_resume(task_id)
+            except Exception:
+                pass
 
     def _generate_cover_image(
         self,

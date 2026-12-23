@@ -10,21 +10,21 @@
       $ echo "一句话创作可发布的技术博客"
     </p>
 
-    <!-- 统计信息 -->
-    <div class="flex items-center justify-center gap-6 sm:gap-8 text-sm font-mono text-secondary-foreground">
-      <div class="flex items-center gap-2">
-        <span class="text-primary">❯</span>
-        <span class="text-muted-foreground">Fast</span>
+    <!-- 静态能力标签 -->
+    <div class="flex items-center justify-center gap-4 sm:gap-6 text-sm font-mono text-secondary-foreground select-none">
+      <div class="flex items-center gap-2" title="能力标签：不是可点击按钮">
+        <span class="text-primary">#</span>
+        <span class="text-muted-foreground">快速生成</span>
       </div>
       <div class="w-px h-4 bg-border"></div>
-      <div class="flex items-center gap-2">
-        <span class="text-primary">❯</span>
-        <span class="text-muted-foreground">Smart</span>
+      <div class="flex items-center gap-2" title="能力标签：不是可点击按钮">
+        <span class="text-primary">#</span>
+        <span class="text-muted-foreground">智能调研</span>
       </div>
       <div class="w-px h-4 bg-border"></div>
-      <div class="flex items-center gap-2">
-        <span class="text-primary">❯</span>
-        <span class="text-muted-foreground">Beautiful</span>
+      <div class="flex items-center gap-2" title="能力标签：不是可点击按钮">
+        <span class="text-primary">#</span>
+        <span class="text-muted-foreground">精美排版</span>
       </div>
     </div>
   </section>

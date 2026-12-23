@@ -13,6 +13,7 @@ from flask import Blueprint, Response, jsonify, request
 from urllib.parse import urlparse
 
 from services.database_service import get_db_service
+from services.published_article_service import PublishedArticleService
 from services.video_service import get_video_service
 from services.oss_service import get_oss_service
 
@@ -27,7 +28,7 @@ def list_history():
     try:
         page = request.args.get('page', 1, type=int)
         page_size = request.args.get('page_size', 12, type=int)
-        content_type = request.args.get('type', 'all')
+        content_type = request.args.get('type') or request.args.get('content_type') or 'all'
         offset = (page - 1) * page_size
 
         db_service = get_db_service()
@@ -38,6 +39,14 @@ def list_history():
             limit=page_size,
             offset=offset
         )
+        try:
+            published_by_source = PublishedArticleService().list_by_source_ids(
+                [record.get('id') for record in records]
+            )
+            for record in records:
+                record['published_articles'] = published_by_source.get(record.get('id'), [])
+        except Exception as exc:
+            logger.warning("附加发布文章信息失败: %s", exc)
         total_pages = (total + page_size - 1) // page_size
 
         return jsonify({

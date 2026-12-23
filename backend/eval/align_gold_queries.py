@@ -17,7 +17,9 @@ def _tokenize(text: str) -> set[str]:
 
 
 def _load_manifest(path: Path) -> List[Dict[str, str]]:
-    with path.open(encoding="utf-8") as handle:
+    # The manifest may contain a UTF-8 BOM for Windows/Excel compatibility.
+    # utf-8-sig safely handles both BOM and non-BOM files.
+    with path.open(encoding="utf-8-sig") as handle:
         return list(csv.DictReader(handle))
 
 

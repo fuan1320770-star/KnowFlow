@@ -85,6 +85,66 @@ def _auto_select_document_ids(
     return selected_ids
 
 
+def _task_id_for_queue() -> str:
+    """生成与前端约定一致的 task_id（8 位短 ID）。"""
+    return uuid.uuid4().hex[:8]
+
+
+def _enqueue_blog_task(payload: dict, task_id: str = None):
+    """Redis 队列模式：写 task_queue 行 + XADD；返回 (task_id, error_response|None)。"""
+    from services.task_dispatcher import submit_task
+
+    tid = task_id or _task_id_for_queue()
+    try:
+        submit_task(tid, "blog", payload, user_id=payload.get("user_id"))
+    except Exception as exc:
+        logger.error(f"任务入队失败: {exc}")
+        return None, (jsonify({'success': False, 'error': f'任务队列不可用: {exc}'}), 503)
+    try:
+        from services.auth.quotas import get_user_quota_service
+        if payload.get("user_id"):
+            get_user_quota_service().record_submit(payload.get("user_id"))
+    except Exception:
+        pass
+    return tid, None
+
+
+def _use_redis_queue() -> bool:
+    from services.task_dispatcher import is_redis_queue_mode
+    return is_redis_queue_mode()
+
+
+def _current_user():
+    """解析当前请求用户（Bearer token > X-User-Id > body/query user_id > default）。"""
+    from services.auth.context import current_user_context
+    return current_user_context()
+
+
+def _quota_rejection(user):
+    """配额/每用户限流检查；不通过时返回 429 响应，通过返回 None。"""
+    from services.auth.quotas import get_user_quota_service
+
+    quota_svc = get_user_quota_service()
+    decision = quota_svc.check_can_submit(user.user_id, is_admin=user.is_admin)
+    if not decision.allowed:
+        resp = jsonify({
+            'success': False,
+            'error': '已超过配额限制',
+            'reason': decision.reason,
+            'limit': decision.limit,
+            'used': decision.used,
+        })
+        resp.status_code = 429
+        resp.headers['Retry-After'] = str(max(1, decision.retry_after or 30))
+        return resp
+    if not quota_svc.acquire_user_token(user.user_id, domain='generate'):
+        resp = jsonify({'success': False, 'error': '请求过于频繁，请稍后再试', 'reason': 'rate_limit'})
+        resp.status_code = 429
+        resp.headers['Retry-After'] = '30'
+        return resp
+    return None
+
+
 def _record_task_to_queue(task_id: str, topic: str, article_type: str,
                           target_length: str, image_style: str = ""):
     """将任务记录到 TaskQueueManager（Dashboard 统计用）"""
@@ -93,10 +153,10 @@ def _record_task_to_queue(task_id: str, topic: str, article_type: str,
         queue_manager = getattr(app, 'queue_manager', None)
         if not queue_manager:
             return
-        import asyncio
         from services.task_queue.models import (
             BlogTask, BlogGenerationConfig, QueueStatus,
         )
+        from services.auth.context import current_user_id
         task = BlogTask(
             id=task_id,
             name=f"博客: {topic[:30]}",
@@ -107,9 +167,11 @@ def _record_task_to_queue(task_id: str, topic: str, article_type: str,
                 image_style=image_style or None,
             ),
             status=QueueStatus.RUNNING,
+            user_id=current_user_id(),
         )
         task.started_at = task.created_at
-        asyncio.run(queue_manager.db.save_task(task))
+        from utils.async_runtime import run_coroutine_sync
+        run_coroutine_sync(queue_manager.db.save_task(task))
     except Exception as e:
         logger.debug(f"记录任务到排队系统失败 (非关键): {e}")
 
@@ -194,7 +256,8 @@ def upload_document():
             filename=filename,
             file_path=file_path,
             file_size=file_size,
-            file_type=file_type
+            file_type=file_type,
+            user_id=_current_user().user_id,
         )
 
         app = current_app._get_current_object()
@@ -452,31 +515,46 @@ def generate_blog():
                     )
             logger.info(f"✅ 加载文档知识: {len(document_knowledge)} 条")
 
-        task_manager = get_task_manager()
-        task_id = task_manager.create_task()
+        user = _current_user()
+        rejected = _quota_rejection(user)
+        if rejected is not None:
+            return rejected
 
-        _record_task_to_queue(task_id, topic, article_type, target_length, image_style)
+        payload = {
+            'topic': topic,
+            'article_type': article_type,
+            'target_audience': target_audience,
+            'audience_adaptation': audience_adaptation,
+            'target_length': target_length,
+            'source_material': source_material,
+            'document_ids': document_ids,
+            'document_knowledge': document_knowledge,
+            'image_style': image_style,
+            'generate_cover_video': generate_cover_video,
+            'video_aspect_ratio': video_aspect_ratio,
+            'custom_config': custom_config,
+            'deep_thinking': deep_thinking,
+            'background_investigation': background_investigation,
+            'interactive': interactive,
+            'user_id': user.user_id,
+        }
 
-        blog_service.generate_async(
-            task_id=task_id,
-            topic=topic,
-            article_type=article_type,
-            target_audience=target_audience,
-            audience_adaptation=audience_adaptation,
-            target_length=target_length,
-            source_material=source_material,
-            document_ids=document_ids,
-            document_knowledge=document_knowledge,
-            image_style=image_style,
-            generate_cover_video=generate_cover_video,
-            video_aspect_ratio=video_aspect_ratio,
-            custom_config=custom_config,
-            deep_thinking=deep_thinking,
-            background_investigation=background_investigation,
-            interactive=interactive,
-            task_manager=task_manager,
-            app=current_app._get_current_object()
-        )
+        if _use_redis_queue():
+            task_id, err = _enqueue_blog_task(payload)
+            if err:
+                return err
+        else:
+            task_manager = get_task_manager()
+            task_id = task_manager.create_task()
+
+            _record_task_to_queue(task_id, topic, article_type, target_length, image_style)
+
+            blog_service.generate_async(
+                task_id=task_id,
+                task_manager=task_manager,
+                app=current_app._get_current_object(),
+                **payload,
+            )
 
         return jsonify({
             'success': True,
@@ -517,28 +595,43 @@ def generate_blog_mini():
         if not blog_service:
             return jsonify({'success': False, 'error': '博客生成服务不可用'}), 500
 
-        task_manager = get_task_manager()
-        task_id = task_manager.create_task()
+        user = _current_user()
+        rejected = _quota_rejection(user)
+        if rejected is not None:
+            return rejected
 
-        _record_task_to_queue(task_id, topic, article_type, 'mini', image_style)
+        payload = {
+            'topic': topic,
+            'article_type': article_type,
+            'target_audience': 'intermediate',
+            'audience_adaptation': audience_adaptation,
+            'target_length': 'mini',
+            'source_material': None,
+            'document_ids': [],
+            'document_knowledge': [],
+            'image_style': image_style,
+            'generate_cover_video': generate_cover_video,
+            'video_aspect_ratio': video_aspect_ratio,
+            'custom_config': None,
+            'user_id': user.user_id,
+        }
 
-        blog_service.generate_async(
-            task_id=task_id,
-            topic=topic,
-            article_type=article_type,
-            target_audience='intermediate',
-            audience_adaptation=audience_adaptation,
-            target_length='mini',
-            source_material=None,
-            document_ids=[],
-            document_knowledge=[],
-            image_style=image_style,
-            generate_cover_video=generate_cover_video,
-            video_aspect_ratio=video_aspect_ratio,
-            custom_config=None,
-            task_manager=task_manager,
-            app=current_app._get_current_object()
-        )
+        if _use_redis_queue():
+            task_id, err = _enqueue_blog_task(payload)
+            if err:
+                return err
+        else:
+            task_manager = get_task_manager()
+            task_id = task_manager.create_task()
+
+            _record_task_to_queue(task_id, topic, article_type, 'mini', image_style)
+
+            blog_service.generate_async(
+                task_id=task_id,
+                task_manager=task_manager,
+                app=current_app._get_current_object(),
+                **payload,
+            )
 
         return jsonify({
             'success': True,
@@ -646,6 +739,28 @@ def polish_selection():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
+def _check_task_ownership(task_id: str):
+    """任务归属校验：存在且有归属则要求同用户/admin；不存在或无归属信息（本地模式）放行给后续 404 逻辑。"""
+    from services.auth.context import current_user_context
+    from services.db.connection import connection_scope, resolve_db_config
+
+    user = current_user_context()
+    try:
+        db_path = None if resolve_db_config().backend == "mysql" else os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "task_queue.db"
+        )
+        with connection_scope(db_path) as conn:
+            row = conn.execute("SELECT user_id FROM task_queue WHERE id = ?", (task_id,)).fetchone()
+    except Exception:
+        return None
+    if row is None:
+        return None
+    owner = (row["user_id"] or "").strip()
+    if owner and not user.is_admin and owner != user.user_id:
+        return jsonify({'success': False, 'error': '任务不存在'}), 404
+    return None
+
+
 @blog_bp.route('/api/tasks/<task_id>/resume', methods=['POST'])
 def resume_task(task_id):
     """恢复中断的任务（101.113 LangGraph interrupt 方案）"""
@@ -664,6 +779,13 @@ def resume_task(task_id):
         if not blog_service:
             return jsonify({'success': False, 'error': '博客生成服务不可用'}), 500
 
+        denied = _check_task_ownership(task_id)
+        if denied is not None:
+            return denied
+
+        if _use_redis_queue():
+            return _resume_via_worker(task_id, action, outline)
+
         success = blog_service.resume_generation(task_id, action=action, outline=outline)
         if not success:
             return jsonify({'success': False, 'error': '任务不存在或未在等待确认'}), 404
@@ -673,6 +795,45 @@ def resume_task(task_id):
     except Exception as e:
         logger.error(f"任务恢复失败: {e}", exc_info=True)
         return jsonify({'success': False, 'error': str(e)}), 500
+
+
+def _resume_via_worker(task_id: str, action: str, outline):
+    """Redis 模式：按 task_queue.interrupt_worker 把 resume 指令发到持有中断任务的 Worker。"""
+    from services.queue_redis import RedisTaskQueue, stream_key
+    from services.task_queue.db import TaskDB
+    from utils.async_runtime import run_coroutine_sync
+
+    task = run_coroutine_sync(TaskDB().get_task(task_id))
+    if task is None:
+        return jsonify({'success': False, 'error': '任务不存在'}), 404
+    if not task.interrupt_worker:
+        return jsonify({'success': False, 'error': '任务不存在或未在等待确认'}), 404
+    from datetime import datetime
+
+    if task.interrupt_expires_at and task.interrupt_expires_at < datetime.now():
+        return jsonify({'success': False, 'error': '任务已中断超时，请重新发起'}), 409
+    if task.interrupt_worker == "__local__":
+        # 降级：中断发生在本进程（未配置 Worker）时直接本地 resume
+        blog_service = get_blog_service()
+        if blog_service and blog_service.resume_generation(task_id, action=action, outline=outline):
+            return jsonify({'success': True, 'message': '任务已恢复'})
+        return jsonify({'success': False, 'error': '任务不存在或未在等待确认'}), 404
+
+    RedisTaskQueue().publish_resume(task.interrupt_worker, {
+        'task_id': task_id,
+        'action': action,
+        'outline': outline,
+    })
+    # 事件流告知客户端已确认
+    try:
+        from services.queue_redis import RedisEventStream
+        RedisEventStream().publish(task_id, 'progress', {
+            'stage': 'outline_confirmed',
+            'message': '大纲已确认，等待 Worker 恢复执行' if action == 'accept' else '大纲已修改，等待 Worker 恢复执行',
+        })
+    except Exception:
+        pass
+    return jsonify({'success': True, 'message': '任务已恢复'})
 
 
 @blog_bp.route('/api/tasks/<task_id>/confirm-outline', methods=['POST'])

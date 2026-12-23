@@ -34,6 +34,8 @@ class DocumentVectorStoreService:
         )
         default_dir = Path(__file__).resolve().parents[1] / "data" / "chroma"
         self.persist_dir = os.getenv("CHROMA_PERSIST_DIR", "").strip() or str(default_dir)
+        self.host = os.getenv("CHROMA_HOST", "").strip()
+        self.port = int(os.getenv("CHROMA_PORT", "8000"))
         self._client = None
         self._chunk_collection = None
         self._document_collection = None
@@ -159,6 +161,19 @@ class DocumentVectorStoreService:
         logger.info("Chroma image index updated: images=%s", len(ids))
         return True
 
+    def delete_document(self, document_id: str) -> bool:
+        """Remove all vector records belonging to a deleted or replaced document."""
+        if not document_id or not self.is_available():
+            return False
+        try:
+            self._get_chunk_collection().delete(where={"document_id": str(document_id)})
+            self._get_image_collection().delete(where={"document_id": str(document_id)})
+            self._get_document_collection().delete(ids=[str(document_id)])
+            return True
+        except Exception as exc:
+            logger.warning("Chroma document index deletion failed: %s", exc)
+            return False
+
     def query_chunks(
         self,
         query: str,
@@ -186,12 +201,20 @@ class DocumentVectorStoreService:
         query_embedding = embedding_service.embed_texts([query])[0]
         collection = self._get_chunk_collection()
         n_results = min(max(top_k * 5, top_k), max(len(chunk_by_id), top_k))
-        result = collection.query(
-            query_embeddings=[query_embedding],
-            n_results=n_results,
-            where={"document_id": {"$in": selected_doc_ids}},
-            include=["distances"],
-        )
+        tenant_ids = {str(chunk.get("tenant_id")) for chunk in all_chunks if chunk.get("tenant_id")}
+        where = {"document_id": {"$in": selected_doc_ids}}
+        if len(tenant_ids) == 1:
+            where = {"$and": [where, {"tenant_id": next(iter(tenant_ids))}]}
+        try:
+            result = collection.query(
+                query_embeddings=[query_embedding],
+                n_results=n_results,
+                where=where,
+                include=["distances"],
+            )
+        except Exception as exc:
+            logger.warning("Chroma chunk query unavailable; falling back to local vector ranking: %s", exc)
+            return []
 
         result_ids = (result.get("ids") or [[]])[0]
         distances = (result.get("distances") or [[]])[0]
@@ -233,11 +256,18 @@ class DocumentVectorStoreService:
         query_embedding = embedding_service.embed_texts([query])[0]
         collection = self._get_document_collection()
         n_results = min(max(top_k * 5, top_k), max(len(document_by_id), top_k))
-        result = collection.query(
-            query_embeddings=[query_embedding],
-            n_results=n_results,
-            include=["distances"],
-        )
+        tenant_ids = {str(document.get("tenant_id")) for document in all_documents if document.get("tenant_id")}
+        where = None if len(tenant_ids) != 1 else {"tenant_id": next(iter(tenant_ids))}
+        try:
+            result = collection.query(
+                query_embeddings=[query_embedding],
+                n_results=n_results,
+                **({"where": where} if where else {}),
+                include=["distances"],
+            )
+        except Exception as exc:
+            logger.warning("Chroma document query unavailable; falling back to local vector ranking: %s", exc)
+            return []
 
         result_ids = (result.get("ids") or [[]])[0]
         distances = (result.get("distances") or [[]])[0]
@@ -293,12 +323,20 @@ class DocumentVectorStoreService:
 
         collection = self._get_image_collection()
         n_results = min(max(top_k * 5, top_k), max(len(image_by_id), top_k))
-        result = collection.query(
-            query_embeddings=[query_embeddings[0]],
-            n_results=n_results,
-            where={"document_id": {"$in": selected_doc_ids}},
-            include=["distances"],
-        )
+        tenant_ids = {str(image.get("tenant_id")) for image in all_images if image.get("tenant_id")}
+        where = {"document_id": {"$in": selected_doc_ids}}
+        if len(tenant_ids) == 1:
+            where = {"$and": [where, {"tenant_id": next(iter(tenant_ids))}]}
+        try:
+            result = collection.query(
+                query_embeddings=[query_embeddings[0]],
+                n_results=n_results,
+                where=where,
+                include=["distances"],
+            )
+        except Exception as exc:
+            logger.warning("Chroma image query unavailable; image recall is skipped: %s", exc)
+            return []
 
         result_ids = (result.get("ids") or [[]])[0]
         distances = (result.get("distances") or [[]])[0]
@@ -322,6 +360,10 @@ class DocumentVectorStoreService:
             return self._client
 
         import chromadb
+
+        if self.host:
+            self._client = chromadb.HttpClient(host=self.host, port=self.port)
+            return self._client
 
         Path(self.persist_dir).mkdir(parents=True, exist_ok=True)
         self._client = chromadb.PersistentClient(path=self.persist_dir)
@@ -371,6 +413,8 @@ class DocumentVectorStoreService:
             "title": str(chunk.get("title", "")),
             "heading_path": heading_path,
             "embedding_model": str(chunk.get("embedding_model", "")),
+            "tenant_id": str(chunk.get("tenant_id", "default")),
+            "visibility": str(chunk.get("visibility", "tenant")),
         }
 
     @staticmethod
@@ -380,6 +424,8 @@ class DocumentVectorStoreService:
             "file_type": str(document.get("file_type", "")),
             "status": str(document.get("status", "")),
             "embedding_model": str(document.get("embedding_model", "")),
+            "tenant_id": str(document.get("tenant_id", "default")),
+            "visibility": str(document.get("visibility", "tenant")),
         }
 
     @staticmethod
@@ -395,6 +441,8 @@ class DocumentVectorStoreService:
             "image_index": int(image.get("image_index") or 0),
             "page_num": int(image.get("page_num") or 0),
             "image_embedding_model": str(image.get("image_embedding_model", "")),
+            "tenant_id": str(image.get("tenant_id", "default")),
+            "visibility": str(image.get("visibility", "tenant")),
         }
 
 

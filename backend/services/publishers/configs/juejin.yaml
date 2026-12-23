@@ -5,6 +5,11 @@ platform:
   name: 掘金
   editor_url: https://juejin.cn/editor/drafts/new
   cookie_domain: .juejin.cn
+  auth_cookie_names:
+    - sessionid
+    - uid
+    - sid_guard
+    - passport_csrf_token
 
 # 登录检测
 login_check:
@@ -55,5 +60,5 @@ result_url:
 
 # 脚注配置
 footer:
-  enabled: true
+  enabled: false
   text: "\n\n> 本文由 [Vibe-Blog](https://github.com/your-repo/vibe-blog) 自动发布"

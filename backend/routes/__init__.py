@@ -21,6 +21,12 @@ def register_all_blueprints(app):
     from routes.chat_routes import chat_bp
     from routes.feishu_routes import feishu_bp
     from routes.settings_routes import settings_bp
+    from routes.notification_routes import notifications_bp
+    from routes.memory_routes import memory_bp
+    from routes.archive_routes import archive_bp
+    from routes.workflow_routes import workflow_bp
+    from routes.connector_routes import connector_bp
+    from routes.knowledge_base_routes import knowledge_base_bp
 
     app.register_blueprint(static_bp)
     app.register_blueprint(transform_bp)
@@ -35,3 +41,9 @@ def register_all_blueprints(app):
     app.register_blueprint(chat_bp)
     app.register_blueprint(feishu_bp)
     app.register_blueprint(settings_bp)
+    app.register_blueprint(notifications_bp)
+    app.register_blueprint(memory_bp)
+    app.register_blueprint(archive_bp)
+    app.register_blueprint(workflow_bp)
+    app.register_blueprint(connector_bp)
+    app.register_blueprint(knowledge_base_bp)

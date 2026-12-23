@@ -30,11 +30,14 @@ def export_manifest() -> int:
                     "parent_id": chunk.get("parent_id") or "",
                     "heading_path": chunk.get("heading_path") or "",
                     "title": chunk.get("title") or "",
+                    "search_text_preview": (chunk.get("search_text") or "").replace("\n", " ")[:220],
                     "content_preview": (chunk.get("content") or "").replace("\n", " ")[:180],
                 }
             )
 
-    with OUTPUT_PATH.open("w", newline="", encoding="utf-8") as handle:
+    # Use UTF-8 with BOM so the manifest opens correctly in Excel/Windows tools.
+    # Python can still read it with either "utf-8" or "utf-8-sig".
+    with OUTPUT_PATH.open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()) if rows else [
             "document_id",
             "chunk_id",
@@ -43,6 +46,7 @@ def export_manifest() -> int:
             "parent_id",
             "heading_path",
             "title",
+            "search_text_preview",
             "content_preview",
         ])
         writer.writeheader()

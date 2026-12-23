@@ -65,6 +65,7 @@ class CronExecutor:
             generation=job.generation,
             publish=job.publish,
             tags=job.tags + ['scheduled'],
+            user_id=job.user_id,
         )
         await self.queue_manager.enqueue(task)
         return {'task_id': task.id, 'url': None}

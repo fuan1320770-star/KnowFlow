@@ -23,7 +23,19 @@ CREATE TABLE IF NOT EXISTS task_queue (
     started_at TIMESTAMP,
     completed_at TIMESTAMP,
     tags TEXT DEFAULT '[]',
-    user_id TEXT
+    user_id TEXT,
+    -- 持久化扩展（§2.7 权威状态）
+    kind TEXT DEFAULT 'blog',
+    attempts INTEGER DEFAULT 0,
+    worker_id TEXT,
+    lease_expires_at TIMESTAMP,
+    heartbeat_at TIMESTAMP,
+    cancel_requested_at TIMESTAMP,
+    idempotency_key TEXT,
+    session_id TEXT,
+    error TEXT,
+    interrupt_worker TEXT,
+    interrupt_expires_at TIMESTAMP
 );
 
 -- 定时任务配置
@@ -112,3 +124,5 @@ CREATE INDEX IF NOT EXISTS idx_st_enabled ON scheduled_tasks(enabled);
 CREATE INDEX IF NOT EXISTS idx_cj_enabled ON cron_jobs(enabled);
 CREATE INDEX IF NOT EXISTS idx_cj_next_run ON cron_jobs(next_run_at);
 CREATE INDEX IF NOT EXISTS idx_cj_running ON cron_jobs(running_at);
+CREATE INDEX IF NOT EXISTS idx_tq_user ON task_queue(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tq_idempotency ON task_queue(idempotency_key);

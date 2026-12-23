@@ -103,6 +103,8 @@ class DocumentMultimodalEmbeddingService:
 
         valid_pairs = []
         for image in images:
+            if image.get("skip_indexing"):
+                continue
             image_path = image.get("image_path") or image.get("path")
             if not image_path or not os.path.exists(image_path):
                 continue

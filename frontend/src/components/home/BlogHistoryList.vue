@@ -11,10 +11,22 @@
         <span class="header-divider">|</span>
         <span class="header-count">count: {{ total || 0 }} blogs</span>
         <span class="header-divider">--sort</span>
-        <Star :size="12" class="sort-icon" />
-        <span class="sort-text">stars</span>
-        <Clock :size="12" class="sort-icon" />
-        <span class="sort-text">recent</span>
+        <button
+          class="sort-btn"
+          :class="{ active: sortBy === 'stars' }"
+          @click.stop="$emit('changeSort', 'stars')"
+        >
+          <Star :size="12" class="sort-icon" />
+          <span class="sort-text">stars</span>
+        </button>
+        <button
+          class="sort-btn"
+          :class="{ active: sortBy === 'recent' }"
+          @click.stop="$emit('changeSort', 'recent')"
+        >
+          <Clock :size="12" class="sort-icon" />
+          <span class="sort-text">recent</span>
+        </button>
       </div>
 
       <!-- 第二行：Tab + 筛选 + 封面开关 -->
@@ -161,6 +173,13 @@
               <span class="code-tag tag-info"><Code :size="10" /> {{ record.code_blocks_count || 0 }}</span>
             </template>
             <span v-if="record.cover_video" class="code-tag tag-video"><Video :size="10" /></span>
+            <span
+              v-for="platform in getPublishedPlatforms(record)"
+              :key="`${record.id}-${platform}`"
+              class="code-tag tag-published"
+            >
+              {{ platformDisplayName(platform) }}
+            </span>
           </div>
           <span class="code-card-date">{{ formatRelativeTime(record.created_at) }}</span>
         </div>
@@ -185,7 +204,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { ChevronDown, Star, Clock, FileText, Book, ImageIcon, BookOpen, Code, Video } from 'lucide-vue-next'
 
 interface HistoryRecord {
@@ -198,6 +216,14 @@ interface HistoryRecord {
   sections_count?: number
   images_count?: number
   code_blocks_count?: number
+  review_score?: number
+  publish_platforms?: string | Record<string, any>
+  published_articles?: Array<{
+    platform: string
+    platform_name?: string
+    url?: string
+    success?: boolean
+  }>
 }
 
 interface ContentTypeFilter {
@@ -216,6 +242,7 @@ interface Props {
   totalPages: number
   contentTypeFilters: ContentTypeFilter[]
   animated?: boolean
+  sortBy?: 'stars' | 'recent'
 }
 
 interface Emits {
@@ -225,20 +252,93 @@ interface Emits {
   (e: 'update:showCoverPreview', value: boolean): void
   (e: 'loadDetail', id: string): void
   (e: 'loadMore'): void
+  (e: 'changeSort', sort: 'stars' | 'recent'): void
 }
 
 const props = defineProps<Props>()
 defineEmits<Emits>()
 
+const platformNames: Record<string, string> = {
+  csdn: 'CSDN',
+  xiaohongshu: '小红书',
+  xhs: '小红书',
+  juejin: '掘金',
+  zhihu: '知乎'
+}
+
+const normalizePlatform = (platform: string) => {
+  const value = String(platform || '').trim().toLowerCase()
+  if (value === '小红书') return 'xiaohongshu'
+  if (value === '知乎') return 'zhihu'
+  if (value === '掘金') return 'juejin'
+  return value
+}
+
+const platformDisplayName = (platform: string) => {
+  const normalized = normalizePlatform(platform)
+  return platformNames[normalized] || platform
+}
+
+const parsePublishPlatforms = (record: HistoryRecord): string[] => {
+  const platforms = new Set<string>()
+
+  for (const article of record.published_articles || []) {
+    if (article?.success === false) continue
+    const platform = normalizePlatform(article.platform || article.platform_name || '')
+    if (platform) platforms.add(platform)
+  }
+
+  const raw = record.publish_platforms
+  let parsed: Record<string, any> = {}
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      parsed = {}
+    }
+  } else if (raw && typeof raw === 'object') {
+    parsed = raw
+  }
+
+  Object.entries(parsed || {}).forEach(([platform, info]) => {
+    const status = typeof info === 'object' && info ? String(info.status || '').toLowerCase() : ''
+    const url = typeof info === 'object' && info ? String(info.url || '') : ''
+    if (status === 'published' || url) {
+      const normalized = normalizePlatform(platform)
+      if (normalized) platforms.add(normalized)
+    }
+  })
+
+  return Array.from(platforms)
+}
+
+const getPublishedPlatforms = (record: HistoryRecord) => parsePublishPlatforms(record)
+
+const parseDate = (timeStr: string): Date | null => {
+  if (!timeStr) return null
+  const normalized = timeStr.trim()
+  if (!normalized) return null
+
+  // 后端常见格式：YYYY-MM-DD HH:mm:ss。Safari/部分浏览器对空格格式解析不稳，统一转为 ISO-like 本地时间。
+  const localMatch = normalized.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.\d+)?$/)
+  const candidate = localMatch ? `${localMatch[1]}T${localMatch[2]}` : normalized
+  const date = new Date(candidate)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
 const formatRelativeTime = (timeStr: string) => {
   if (!timeStr) return ''
-  const date = new Date(timeStr)
+  const date = parseDate(timeStr)
+  if (!date) return timeStr
   const now = new Date()
-  const diff = now.getTime() - date.getTime()
+  const diff = Math.max(0, now.getTime() - date.getTime())
   if (diff < 60000) return '刚刚'
   if (diff < 3600000) return `${Math.floor(diff / 60000)} 分钟前`
   if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小时前`
-  if (diff < 604800000) return `${Math.floor(diff / 86400000)} 天前`
+  if (diff < 604800000) {
+    const days = Math.max(1, Math.floor(diff / 86400000))
+    return `${days} 天前`
+  }
   return date.toLocaleDateString('zh-CN')
 }
 
@@ -312,6 +412,32 @@ const formatRelativeTime = (timeStr: string) => {
 }
 
 .sort-icon {
+  color: var(--color-primary);
+}
+
+.sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 2px var(--space-xs);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  cursor: pointer;
+  transition: var(--transition-all);
+}
+
+.sort-btn:hover {
+  background: var(--color-bg-hover);
+  border-color: var(--color-border-hover);
+  color: var(--color-foreground);
+}
+
+.sort-btn.active {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
   color: var(--color-primary);
 }
 
@@ -742,6 +868,11 @@ const formatRelativeTime = (timeStr: string) => {
 .code-tag.tag-xhs {
   background: var(--color-error-light);
   color: var(--color-error);
+}
+
+.code-tag.tag-published {
+  background: rgba(34, 197, 94, 0.12);
+  color: #16a34a;
 }
 
 .code-card-date {

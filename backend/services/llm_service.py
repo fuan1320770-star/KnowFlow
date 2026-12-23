@@ -182,7 +182,7 @@ class LLMService:
                     base_url=self._openai_api_base if self._openai_api_base else None,
                     temperature=0.7,
                     max_tokens=self.max_tokens,
-                    max_retries=6,
+                    max_retries=int(os.environ.get('OPENAI_CLIENT_MAX_RETRIES', '0')),
                     http_client=no_proxy_client,
                 )
             else:
@@ -537,7 +537,8 @@ class LLMService:
         """
         from utils.resilient_llm_caller import (
             timeout_guard, is_truncated, is_context_length_error,
-            LLMCallTimeout, ContextLengthExceeded,
+            is_non_retryable_provider_error, _open_provider_circuit, _provider_circuit_error,
+            LLMCallTimeout, ContextLengthExceeded, LLMProviderUnavailable,
             DEFAULT_LLM_TIMEOUT, DEFAULT_MAX_RETRIES, DEFAULT_BASE_WAIT, DEFAULT_MAX_WAIT,
         )
 
@@ -562,6 +563,9 @@ class LLMService:
             for attempt in range(DEFAULT_MAX_RETRIES):
                 attempts = attempt + 1
                 try:
+                    circuit_error = _provider_circuit_error()
+                    if circuit_error:
+                        raise circuit_error
                     _rate_limit()
                     full_content = ""
                     last_chunk = None
@@ -612,6 +616,11 @@ class LLMService:
                 except Exception as stream_err:
                     if is_context_length_error(stream_err):
                         raise ContextLengthExceeded(str(stream_err)) from stream_err
+
+                    if isinstance(stream_err, LLMProviderUnavailable) or is_non_retryable_provider_error(stream_err):
+                        _open_provider_circuit(stream_err)
+                        logger.error(f"{label}流式 LLM 不可重试错误，不再重试: {stream_err}")
+                        raise LLMProviderUnavailable(str(stream_err)) from stream_err
 
                     if '429' in str(stream_err) and attempt < DEFAULT_MAX_RETRIES - 1:
                         wait = min(DEFAULT_BASE_WAIT * (2 ** attempt), DEFAULT_MAX_WAIT)

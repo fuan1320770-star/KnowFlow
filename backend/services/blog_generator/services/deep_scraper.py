@@ -87,16 +87,41 @@ class DeepScraper:
         llm_service=None,
         timeout: int = 30,
         top_n: int = 3,
+        max_workers: int = None,
+        extract_mode: str = None,
     ):
         from services.blog_generator.services.jina_reader import JinaReader
         self.jina = JinaReader(api_key=jina_api_key, timeout=timeout)
         self.httpx = HttpxScraper(timeout=timeout)
         self.llm_service = llm_service
         self.top_n = top_n
+        self.max_workers = max_workers or int(
+            os.environ.get(
+                "RESEARCH_PARALLEL_FETCH_WORKERS",
+                os.environ.get("DEEP_SCRAPE_MAX_WORKERS", "4"),
+            )
+        )
+        self.max_workers = max(1, min(self.max_workers, 10))
+        self.extract_mode = (extract_mode or os.environ.get("DEEP_SCRAPE_EXTRACT_MODE", "none")).lower()
+        if self.extract_mode not in {"none", "llm", "goal"}:
+            logger.warning("未知 DEEP_SCRAPE_EXTRACT_MODE=%s，回退为 none", self.extract_mode)
+            self.extract_mode = "none"
+
+        self.cache = None
+        if os.environ.get("RESEARCHER_CACHE_ENABLED", "true").lower() == "true":
+            try:
+                from services.blog_generator.utils.cache_utils import get_cache_manager
+                self.cache = get_cache_manager()
+            except Exception as e:
+                logger.debug("DeepScraper 缓存不可用: %s", e)
 
         # Goal-directed extractor (feature toggle, default off)
         self._extractor = None
-        if os.environ.get("GOAL_EXTRACTION_ENABLED", "false").lower() == "true":
+        goal_enabled = (
+            self.extract_mode == "goal"
+            or os.environ.get("GOAL_EXTRACTION_ENABLED", "false").lower() == "true"
+        )
+        if goal_enabled:
             try:
                 from services.blog_generator.services.goal_directed_extractor import GoalDirectedExtractor
                 self._extractor = GoalDirectedExtractor(llm_service=llm_service)
@@ -124,18 +149,21 @@ class DeepScraper:
         if not selected:
             return []
 
-        enriched = []
         effective_goal = goal or f"收集与「{topic}」相关的关键技术信息、核心概念和实践案例"
 
         def _process_one(item: Dict) -> Optional[Dict]:
             url = item.get("url", "")
+            cached = self._get_cached(url, topic, effective_goal)
+            if cached:
+                return cached
+
             full_text = self._scrape_single(url)
             if not full_text:
                 return None
 
-            if self._extractor:
+            if self.extract_mode == "goal" and self._extractor:
                 extraction = self._extractor.extract(full_text, effective_goal)
-                return {
+                result = {
                     "url": url,
                     "title": item.get("title", ""),
                     "rational": extraction.rational,
@@ -144,28 +172,77 @@ class DeepScraper:
                     "extraction_success": extraction.success,
                     "full_text_length": len(full_text),
                 }
-            else:
+            elif self.extract_mode == "llm":
                 extracted = self._extract_info(full_text, topic)
-                return {
+                result = {
                     "url": url,
                     "title": item.get("title", ""),
                     "full_text": full_text,
                     "extracted_info": extracted,
                 }
+            else:
+                # 低 token 成本模式：只做 IO 抓取 + 本地截断，不对每个 URL 再调用 LLM。
+                result = {
+                    "url": url,
+                    "title": item.get("title", ""),
+                    "summary": self._select_relevant_chunks(
+                        full_text,
+                        topic=topic,
+                        title=item.get("title", ""),
+                        max_chars=int(os.environ.get("DEEP_SCRAPE_RAW_MAX_CHARS", "8000")),
+                    ),
+                    "full_text_length": len(full_text),
+                    "extraction_success": True,
+                    "extract_mode": "none",
+                }
 
-        with ThreadPoolExecutor(max_workers=min(n, 5)) as executor:
+            self._set_cached(url, topic, effective_goal, result)
+            return result
+
+        enriched_by_url = {}
+        worker_count = min(n, self.max_workers)
+        logger.info(
+            "URL 并行抓取启动: selected=%s, workers=%s, extract_mode=%s",
+            len(selected), worker_count, self.extract_mode,
+        )
+        with ThreadPoolExecutor(max_workers=worker_count) as executor:
             futures = {executor.submit(_process_one, item): item for item in selected}
             for future in as_completed(futures):
                 try:
                     result = future.result()
                     if result:
-                        enriched.append(result)
+                        enriched_by_url[result.get("url", "")] = result
                 except Exception as e:
                     url = futures[future].get("url", "")
                     logger.warning(f"深度抓取并行任务失败 [{url}]: {e}")
 
+        enriched = [enriched_by_url.get(item.get("url", "")) for item in selected]
+        enriched = [item for item in enriched if item]
         logger.info(f"深度抓取完成: {len(enriched)}/{len(selected)} 成功（并行模式）")
         return enriched
+
+    def _get_cached(self, url: str, topic: str, goal: str) -> Optional[Dict]:
+        if not self.cache or not url:
+            return None
+        return self.cache.get(
+            "deep_scrape_url",
+            url=url,
+            topic=topic,
+            goal=goal,
+            extract_mode=self.extract_mode,
+        )
+
+    def _set_cached(self, url: str, topic: str, goal: str, result: Dict) -> None:
+        if not self.cache or not url or not result:
+            return
+        self.cache.set(
+            "deep_scrape_url",
+            result,
+            url=url,
+            topic=topic,
+            goal=goal,
+            extract_mode=self.extract_mode,
+        )
 
     def _select_urls(self, results: List[Dict], n: int) -> List[Dict]:
         """筛选 Top N 高质量 URL"""
@@ -234,3 +311,156 @@ class DeepScraper:
         if len(text) <= max_chars:
             return text
         return text[:max_chars]
+
+    def _select_relevant_chunks(
+        self,
+        text: str,
+        topic: str = "",
+        title: str = "",
+        max_chars: int = 8000,
+    ) -> str:
+        """低 token 成本的本地相关片段选择。
+
+        不调用 LLM。先清理网页噪声，再按段落/标题切块，最后根据主题词和标题词打分，
+        选择最相关的片段拼接到 max_chars 以内。相比前缀截断，更容易保留正文中与主题相关的部分。
+        """
+        cleaned = self._clean_text(text)
+        if len(cleaned) <= max_chars:
+            return cleaned
+
+        chunks = self._chunk_text(cleaned)
+        if not chunks:
+            return self._truncate(cleaned, max_chars=max_chars)
+
+        query_terms = self._tokenize_for_relevance(f"{topic} {title}")
+        if not query_terms:
+            return self._truncate(cleaned, max_chars=max_chars)
+
+        scored = []
+        for idx, chunk in enumerate(chunks):
+            score = self._score_chunk(chunk, query_terms, idx)
+            if score > 0:
+                scored.append((score, idx, chunk))
+
+        if not scored:
+            return self._truncate(cleaned, max_chars=max_chars)
+
+        # 选高相关 chunk，同时保留原文顺序，避免拼接后逻辑乱。
+        scored.sort(key=lambda item: item[0], reverse=True)
+        selected = []
+        total = 0
+        max_chunks = int(os.environ.get("DEEP_SCRAPE_MAX_CHUNKS", "8"))
+        for _, idx, chunk in scored[:max_chunks * 2]:
+            chunk_len = len(chunk)
+            if total + chunk_len > max_chars and selected:
+                continue
+            selected.append((idx, chunk))
+            total += chunk_len
+            if total >= max_chars:
+                break
+            if len(selected) >= max_chunks:
+                break
+
+        selected.sort(key=lambda item: item[0])
+        result = "\n\n".join(chunk for _, chunk in selected)
+        return self._truncate(result, max_chars=max_chars)
+
+    @staticmethod
+    def _clean_text(text: str) -> str:
+        text = text or ""
+        # 去掉常见 Markdown/网页噪声行。
+        noise_patterns = [
+            r"^\s*(目录|导航|上一篇|下一篇|相关推荐|相关阅读|版权声明|免责声明|广告|登录|注册|关注|分享|点赞|收藏|评论)\s*$",
+            r"^\s*(Copyright|All rights reserved|Subscribe|Sign in|Log in|Share|Follow)\b.*$",
+            r"^\s*\[.*?\]\(.*?\)\s*$",
+        ]
+        cleaned_lines = []
+        for raw_line in text.splitlines():
+            line = raw_line.strip()
+            if not line:
+                cleaned_lines.append("")
+                continue
+            if any(re.search(pattern, line, flags=re.IGNORECASE) for pattern in noise_patterns):
+                continue
+            if len(line) <= 2:
+                continue
+            cleaned_lines.append(line)
+        cleaned = "\n".join(cleaned_lines)
+        cleaned = re.sub(r"\n{3,}", "\n\n", cleaned)
+        cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+        return cleaned.strip()
+
+    @staticmethod
+    def _chunk_text(text: str, target_chars: int = 900, max_chars: int = 1400) -> List[str]:
+        paragraphs = [p.strip() for p in re.split(r"\n\s*\n+", text) if p.strip()]
+        chunks = []
+        current = []
+        current_len = 0
+
+        for para in paragraphs:
+            if len(para) > max_chars:
+                if current:
+                    chunks.append("\n\n".join(current))
+                    current = []
+                    current_len = 0
+                for start in range(0, len(para), max_chars):
+                    piece = para[start:start + max_chars].strip()
+                    if piece:
+                        chunks.append(piece)
+                continue
+
+            if current and current_len + len(para) > target_chars:
+                chunks.append("\n\n".join(current))
+                current = [para]
+                current_len = len(para)
+            else:
+                current.append(para)
+                current_len += len(para)
+
+        if current:
+            chunks.append("\n\n".join(current))
+        return chunks
+
+    @staticmethod
+    def _tokenize_for_relevance(text: str) -> List[str]:
+        raw = (text or "").lower()
+        tokens = re.findall(r"[\u4e00-\u9fff]{2,}|[a-zA-Z][a-zA-Z0-9_+#.-]{1,}", raw)
+        stopwords = {
+            "about", "with", "from", "this", "that", "what", "when", "where", "which",
+            "blog", "article", "guide", "tutorial", "的博客", "文章", "教程", "指南",
+            "关于", "以及", "如何", "什么", "为什么", "一个", "一种", "实现",
+        }
+        result = []
+        seen = set()
+        for token in tokens:
+            token = token.strip(" -_.,，。:：;；()（）[]【】")
+            if not token or token in stopwords or len(token) < 2:
+                continue
+            if token not in seen:
+                seen.add(token)
+                result.append(token)
+        return result[:24]
+
+    @staticmethod
+    def _score_chunk(chunk: str, query_terms: List[str], idx: int) -> float:
+        lowered = chunk.lower()
+        score = 0.0
+        for term in query_terms:
+            count = lowered.count(term.lower())
+            if count:
+                # 多次出现有帮助，但做轻微饱和，避免关键词堆砌片段过度得分。
+                score += min(count, 4) * (2.0 if len(term) >= 4 else 1.2)
+
+        # 标题/小标题块更可能是正文结构核心。
+        if re.search(r"(^|\n)\s{0,3}#{1,4}\s+", chunk):
+            score += 2.0
+
+        # 代码、列表、数字常常是技术文章里的高价值信息。
+        if "```" in chunk or re.search(r"(^|\n)\s*[-*]\s+", chunk):
+            score += 1.0
+        if re.search(r"\d+(\.\d+)?\s*(ms|秒|分钟|%|倍|qps|rps|mb|gb|kb)", chunk, flags=re.IGNORECASE):
+            score += 1.5
+
+        # 稍微偏好靠前正文，但权重很低，防止退化为前缀截断。
+        score += max(0, 1.0 - idx * 0.08)
+        return score

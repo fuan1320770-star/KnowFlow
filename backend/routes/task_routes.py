@@ -1,8 +1,14 @@
 """
 任务管理路由
 /api/generate, /api/tasks/<id>/stream, /api/tasks/<id>, /api/tasks/<id>/cancel
+
+SSE 端点支持两种事件源：
+- 本地模式（默认）：TaskManager 进程内 queue.Queue；
+- Redis 队列模式（QUEUE_BACKEND=redis）：vb:stream:<task_id> Redis Stream，
+  支持 Last-Event-ID / ?last_id 断线续传与跨进程订阅。
 """
 import json
+import os
 import time
 import logging
 from queue import Empty
@@ -76,9 +82,150 @@ def generate_storybook():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
+def _sse_enabled() -> bool:
+    """是否启用 SSE（默认开启；`SSE_ENABLED=false` 时回 503 引导改用轮询）。"""
+    return os.getenv('SSE_ENABLED', 'true').lower() != 'false'
+
+
+def _redis_mode() -> bool:
+    return os.getenv('QUEUE_BACKEND', 'local').lower() == 'redis'
+
+
+def _task_owner(task_id: str):
+    """返回 (found, owner_user_id)：found=False 表示查不到任务行（本地模式未入库/测试）；owner 为 None 表示无归属信息。"""
+    try:
+        from services.db.connection import connection_scope, resolve_db_config
+
+        if resolve_db_config().backend == "mysql":
+            db_path = None
+        else:
+            db_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "task_queue.db")
+        with connection_scope(db_path) as conn:
+            row = conn.execute("SELECT user_id FROM task_queue WHERE id = ?", (task_id,)).fetchone()
+        if row is None:
+            return False, None
+        return True, (row["user_id"] or "").strip() or None
+    except Exception:
+        return False, None
+
+
+def _task_access_denied(task_id: str):
+    """任务归属校验：存在且有归属且非本人非 admin → 返回 404 响应；否则 None。"""
+    from services.auth.context import current_user_context
+
+    user = current_user_context()
+    found, owner = _task_owner(task_id)
+    if not owner:
+        # 本地内存模式：任务归属记在 TaskManager.TaskProgress.user_id（mock/旧对象可能不是字符串，忽略）
+        try:
+            progress = get_task_manager().get_task(task_id)
+            candidate = getattr(progress, "user_id", None) if progress is not None else None
+            owner = candidate if isinstance(candidate, str) and candidate.strip() else None
+        except Exception:
+            owner = None
+    if not owner:
+        return None
+    if user.is_admin or owner == user.user_id:
+        return None
+    return jsonify({'success': False, 'error': '任务不存在'}), 404
+
+
+def _format_sse(event: dict) -> str:
+    """把统一事件 dict 格式化为 SSE 文本；Redis 事件带 stream_id 时用它做 id。"""
+    lines = []
+    event_id = event.get('stream_id') or event.get('id')
+    if event_id:
+        lines.append(f"id: {event_id}")
+    lines.append(f"event: {event.get('event', 'progress')}")
+    data = event.get('data') or {}
+    if isinstance(data, dict) and event.get('ts'):
+        data.setdefault('_ts', event['ts'])
+    lines.append(f"data: {json.dumps(data, ensure_ascii=False)}")
+    return "\n".join(lines) + "\n\n"
+
+
+def _is_terminal_event(event_type: str, data) -> bool:
+    if event_type in ('complete', 'cancelled'):
+        return True
+    if event_type == 'error' and isinstance(data, dict) and not data.get('recoverable'):
+        return True
+    return False
+
+
+def _stream_from_redis(task_id: str):
+    """Redis 事件流转发：先回放 last_id 之后的历史，未结束则 XREAD BLOCK 持续转发。"""
+    from services.queue_redis import RedisEventStream
+
+    stream = RedisEventStream()
+    last_id = (
+        request.headers.get('Last-Event-ID')
+        or request.args.get('last_id')
+        or '0-0'
+    )
+
+    def generate_redis():
+        logger.info("SSE(redis) 订阅: %s from %s", task_id, last_id)
+
+        yield f"event: connected\ndata: {json.dumps({'task_id': task_id, 'status': 'connected'})}\n\n"
+
+        cursor = last_id
+        last_heartbeat = time.time()
+        terminal = False
+        # 1) 回放未收到的历史事件
+        for event in stream.replay(task_id, last_id=cursor):
+            yield _format_sse(event)
+            cursor = event['stream_id']
+            if _is_terminal_event(event['event'], event['data']):
+                terminal = True
+                break
+
+        if terminal:
+            return
+
+        # 2) 持续阻塞读取
+        while True:
+            try:
+                events = stream.read(task_id, last_id=cursor, block_ms=10000)
+                if events:
+                    for event in events:
+                        yield _format_sse(event)
+                        cursor = event['stream_id']
+                        if _is_terminal_event(event['event'], event['data']):
+                            return
+                if time.time() - last_heartbeat > 10:
+                    yield f"event: heartbeat\ndata: {json.dumps({'timestamp': time.time()})}\n\n"
+                    last_heartbeat = time.time()
+            except GeneratorExit:
+                logger.info("SSE(redis) 连接关闭: %s", task_id)
+                return
+            except Exception as exc:
+                logger.error("SSE(redis) 错误: %s", exc)
+                return
+
+    return Response(
+        stream_with_context(generate_redis()),
+        mimetype='text/event-stream',
+        headers={
+            'Cache-Control': 'no-cache',
+            'Connection': 'keep-alive',
+            'X-Accel-Buffering': 'no',
+            'Access-Control-Allow-Origin': '*',
+        },
+        status=200,
+    )
+
+
 @task_bp.route('/api/tasks/<task_id>/stream')
 def stream_task_progress(task_id: str):
-    """SSE 进度推送端点"""
+    """SSE 进度推送端点（本地队列或 Redis 事件流）"""
+    if not _sse_enabled():
+        return jsonify({'success': False, 'error': 'SSE 已关闭（SSE_ENABLED=false）'}), 503
+    denied = _task_access_denied(task_id)
+    if denied is not None:
+        return denied
+    if _redis_mode():
+        return _stream_from_redis(task_id)
+
     def generate():
         task_manager = get_task_manager()
 
@@ -144,30 +291,57 @@ def stream_task_progress(task_id: str):
 
 @task_bp.route('/api/tasks/<task_id>')
 def get_task_status(task_id: str):
-    """获取任务状态"""
+    """获取任务状态（本地内存优先；Redis 模式下回 MySQL 权威表）"""
+    denied = _task_access_denied(task_id)
+    if denied is not None:
+        return denied
     task_manager = get_task_manager()
     task = task_manager.get_task(task_id)
 
-    if not task:
-        return jsonify({'success': False, 'error': '任务不存在'}), 404
+    if task:
+        return jsonify({
+            'success': True,
+            'task': {
+                'task_id': task.task_id,
+                'status': task.status,
+                'current_stage': task.current_stage,
+                'stage_progress': task.stage_progress,
+                'overall_progress': task.overall_progress,
+                'message': task.message,
+                'error': task.error
+            }
+        })
 
-    return jsonify({
-        'success': True,
-        'task': {
-            'task_id': task.task_id,
-            'status': task.status,
-            'current_stage': task.current_stage,
-            'stage_progress': task.stage_progress,
-            'overall_progress': task.overall_progress,
-            'message': task.message,
-            'error': task.error
-        }
-    })
+    if _redis_mode():
+        from services.task_queue.db import TaskDB
+        from utils.async_runtime import run_coroutine_sync
+
+        row = run_coroutine_sync(TaskDB().get_task(task_id))
+        if row is not None:
+            return jsonify({
+                'success': True,
+                'task': {
+                    'task_id': row.id,
+                    'status': row.status.value,
+                    'current_stage': row.current_stage,
+                    'stage_progress': row.progress,
+                    'overall_progress': row.progress,
+                    'message': row.stage_detail,
+                    'error': row.error,
+                    'worker_id': row.worker_id,
+                    'attempts': row.attempts,
+                }
+            })
+
+    return jsonify({'success': False, 'error': '任务不存在'}), 404
 
 
 @task_bp.route('/api/tasks/<task_id>/cancel', methods=['POST'])
 def cancel_task(task_id: str):
     """取消正在执行的任务"""
+    denied = _task_access_denied(task_id)
+    if denied is not None:
+        return denied
     task_manager = get_task_manager()
 
     if task_manager.cancel_task(task_id):
@@ -176,11 +350,60 @@ def cancel_task(task_id: str):
             'message': '任务已取消',
             'task_id': task_id
         })
-    else:
-        task = task_manager.get_task(task_id)
-        if not task:
+
+    if _redis_mode():
+        from services.task_queue.db import TaskDB
+        from services.queue_redis import RedisTaskQueue
+        from utils.async_runtime import run_coroutine_sync
+
+        db = TaskDB()
+
+        async def _cancel_remote():
+            row = await db.get_task(task_id)
+            if row is None:
+                return None, 'not_found'
+            if row.status.value not in ('queued', 'assigned', 'running', 'interrupted'):
+                return row, 'bad_state'
+            RedisTaskQueue().request_cancel(task_id)
+            if row.status.value in ('queued', 'assigned'):
+                await db.finish_task(
+                    task_id, 'cancelled', stage='cancelled', detail='任务在排队期间被取消'
+                )
+            return row, 'ok'
+
+        row, outcome = run_coroutine_sync(_cancel_remote())
+        if outcome == 'not_found':
             return jsonify({'success': False, 'error': '任务不存在'}), 404
-        return jsonify({
-            'success': False,
-            'error': f'无法取消任务，当前状态: {task.status}'
-        }), 400
+        if outcome == 'bad_state':
+            return jsonify({'success': False, 'error': f'无法取消任务，当前状态: {row.status.value}'}), 400
+        return jsonify({'success': True, 'message': '取消请求已提交', 'task_id': task_id})
+
+    task = task_manager.get_task(task_id)
+    if not task:
+        return jsonify({'success': False, 'error': '任务不存在'}), 404
+    return jsonify({
+        'success': False,
+        'error': f'无法取消任务，当前状态: {task.status}'
+    }), 400
+
+
+@task_bp.route('/api/tasks/<task_id>/tool-calls', methods=['GET'])
+def get_task_tool_calls(task_id: str):
+    """列出该任务的所有工具调用（方案 §2.6：断线后可查看进度/已抓查询）。"""
+    denied = _task_access_denied(task_id)
+    if denied is not None:
+        return denied
+    from services.blog_generator.tools.invoke import ToolCallStore
+
+    try:
+        records = ToolCallStore().list_for_task(task_id)
+    except Exception as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 500
+    # result_ref 可能很大：列表只给摘要长度
+    items = []
+    for r in records:
+        item = dict(r)
+        ref = item.pop('result_ref', None)
+        item['result_length'] = len(ref) if ref else 0
+        items.append(item)
+    return jsonify({'success': True, 'task_id': task_id, 'tool_calls': items, 'count': len(items)})

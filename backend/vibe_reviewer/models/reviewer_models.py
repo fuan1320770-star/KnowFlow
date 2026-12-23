@@ -3,17 +3,25 @@ vibe-reviewer 数据库模型
 
 新增表，不修改现有表
 """
-import sqlite3
 import logging
 from pathlib import Path
 from contextlib import contextmanager
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 
+from services.db.connection import (
+    SqliteConnection,
+    connect_mysql,
+    is_mysql_backend,
+)
+from services.db.dialect import apply_ddl, get_dialect
+
 logger = logging.getLogger(__name__)
 
 # 数据库路径
 _db_path: Optional[str] = None
+_force_sqlite = False
+_dialect = None
 
 
 def init_reviewer_tables(db_path: str = None):
@@ -23,47 +31,51 @@ def init_reviewer_tables(db_path: str = None):
     Args:
         db_path: 数据库文件路径，默认使用 vibe-blog 的数据库
     """
-    global _db_path
+    global _db_path, _force_sqlite, _dialect
     
-    if db_path is None:
-        base_dir = Path(__file__).parent.parent.parent
-        db_path = str(base_dir / "data" / "vibe_reviewer.db")
+    use_mysql = is_mysql_backend() and db_path is None
     
+    if not use_mysql:
+        if db_path is None:
+            base_dir = Path(__file__).parent.parent.parent
+            db_path = str(base_dir / "data" / "vibe_reviewer.db")
+        
+        # 确保目录存在
+        try:
+            Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+        except (OSError, IOError):
+            logger.warning(f"无法创建数据库目录，使用内存数据库")
+            db_path = ":memory:"
+        _force_sqlite = True
+        _dialect = get_dialect("sqlite")
+    else:
+        _force_sqlite = False
+        _dialect = get_dialect("mysql")
     _db_path = db_path
-    
-    # 确保目录存在
-    try:
-        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    except (OSError, IOError):
-        logger.warning(f"无法创建数据库目录，使用内存数据库")
-        _db_path = ":memory:"
     
     # 创建表
     with get_connection() as conn:
-        conn.executescript(SCHEMA_SQL)
+        apply_ddl(conn, SCHEMA_SQL, _dialect)
         
         # 数据库迁移：添加新列（如果不存在）
         try:
-            # 检查 original_text 列是否存在
-            cursor = conn.execute("PRAGMA table_info(reviewer_issues)")
-            columns = [row[1] for row in cursor.fetchall()]
+            columns = _dialect.table_columns(conn, "reviewer_issues")
             if 'original_text' not in columns:
                 conn.execute("ALTER TABLE reviewer_issues ADD COLUMN original_text TEXT")
                 logger.info("数据库迁移：添加 original_text 列")
         except Exception as e:
             logger.debug(f"数据库迁移检查: {e}")
     
-    logger.info(f"vibe-reviewer 数据库已初始化: {_db_path}")
+    logger.info(f"vibe-reviewer 数据库已初始化: {_db_path if not use_mysql else 'mysql'}")
 
 
 @contextmanager
 def get_connection():
     """获取数据库连接"""
-    if _db_path is None:
+    if _db_path is None and not is_mysql_backend():
         raise RuntimeError("数据库未初始化，请先调用 init_reviewer_tables()")
     
-    conn = sqlite3.connect(_db_path)
-    conn.row_factory = sqlite3.Row
+    conn = SqliteConnection(_db_path) if (_force_sqlite or not is_mysql_backend()) else connect_mysql()
     try:
         yield conn
         conn.commit()

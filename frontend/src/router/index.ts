@@ -8,6 +8,21 @@ const routes = [
     component: Home
   },
   {
+    path: '/knowledge-base',
+    name: 'KnowledgeBase',
+    component: () => import('../views/KnowledgeBase.vue')
+  },
+  {
+    path: '/knowledge-base/debug',
+    name: 'RetrievalDebug',
+    component: () => import('../views/RetrievalDebug.vue')
+  },
+  {
+    path: '/knowledge-base/evaluations',
+    name: 'EvaluationDashboard',
+    component: () => import('../views/EvaluationDashboard.vue')
+  },
+  {
     path: '/blog',
     name: 'BlogList',
     component: () => import('../views/BlogList.vue')
@@ -51,6 +66,16 @@ const routes = [
     path: '/cron',
     name: 'CronManager',
     component: () => import('../views/CronManager.vue')
+  },
+  {
+    path: '/workflows',
+    name: 'WorkflowWorkbench',
+    component: () => import('../views/WorkflowWorkbench.vue')
+  },
+  {
+    path: '/connectors',
+    name: 'ConnectorManager',
+    component: () => import('../views/ConnectorManager.vue')
   }
 ]
 

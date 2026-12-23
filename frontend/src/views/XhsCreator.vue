@@ -11,15 +11,6 @@
         <span class="terminal-title">$ xhs-creator --generate</span>
       </div>
       <div class="terminal-nav-right">
-        <a
-          href="https://github.com/datawhalechina/vibe-blog"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="nav-cmd"
-          title="GitHub - vibe-blog"
-        >
-          GitHub
-        </a>
         <router-link to="/" class="nav-cmd">cd ~/blog</router-link>
         <button class="theme-toggle" @click="themeStore.toggleTheme()">
           {{ isDark ? '☀️' : '🌙' }}

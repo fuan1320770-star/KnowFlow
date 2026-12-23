@@ -3,7 +3,10 @@
     <div class="bg-animation"></div>
 
     <!-- 导航栏 -->
-    <AppNavbar :app-config="appConfig" />
+    <AppNavbar
+      :app-config="appConfig"
+      @open-account-bind="showAccountBindModal = true"
+    />
 
     <!-- Fullpage 滑动容器 -->
     <div
@@ -70,15 +73,17 @@
                 :current-tab="currentHistoryTab"
                 :content-type="historyContentType"
                 v-model:show-cover-preview="showCoverPreview"
-                :records="historyRecords"
+                :records="sortedHistoryRecords"
                 :total="historyTotal"
                 :current-page="historyCurrentPage"
                 :total-pages="historyTotalPages"
                 :content-type-filters="contentTypeFilters"
+                :sort-by="historySort"
                 :animated="currentSection >= 1"
                 @toggle-list="showBlogList = !showBlogList"
                 @switch-tab="switchHistoryTab"
                 @filter-content-type="filterByContentType"
+                @change-sort="historySort = $event"
                 @load-detail="loadHistoryDetail"
                 @load-more="loadMoreHistory"
               />
@@ -132,6 +137,11 @@
       @publish="doPublish"
     />
 
+    <PublishAccountModal
+      :visible="showAccountBindModal"
+      @close="showAccountBindModal = false"
+    />
+
   </div>
 </template>
 
@@ -150,6 +160,7 @@ import AdvancedOptionsPanel from '../components/home/AdvancedOptionsPanel.vue'
 import ProgressDrawer from '../components/home/ProgressDrawer.vue'
 import BlogHistoryList from '../components/home/BlogHistoryList.vue'
 import PublishModal from '../components/home/PublishModal.vue'
+import PublishAccountModal from '../components/home/PublishAccountModal.vue'
 import Footer from '../components/Footer.vue'
 
 const router = useRouter()
@@ -280,9 +291,38 @@ const currentHistoryTab = ref('blogs')
 const historyContentType = ref('all')
 const showCoverPreview = ref(false)
 const historyRecords = ref<api.HistoryRecord[]>([])
+const historySort = ref<'stars' | 'recent'>('recent')
 const historyTotal = ref(0)
 const historyCurrentPage = ref(1)
 const historyTotalPages = ref(1)
+const parseHistoryTime = (timeStr?: string) => {
+  if (!timeStr) return 0
+  const normalized = timeStr.trim()
+  const localMatch = normalized.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(?:\.\d+)?$/)
+  const candidate = localMatch ? `${localMatch[1]}T${localMatch[2]}` : normalized
+  const time = new Date(candidate).getTime()
+  return Number.isNaN(time) ? 0 : time
+}
+
+const getHistoryStarScore = (record: api.HistoryRecord) => {
+  if (typeof record.review_score === 'number') return record.review_score
+  return (
+    (record.sections_count || 0) * 2 +
+    (record.code_blocks_count || 0) * 3 +
+    (record.images_count || 0)
+  )
+}
+
+const sortedHistoryRecords = computed(() => {
+  const records = [...historyRecords.value]
+  if (historySort.value === 'stars') {
+    return records.sort((a, b) => {
+      const scoreDiff = getHistoryStarScore(b) - getHistoryStarScore(a)
+      return scoreDiff || parseHistoryTime(b.created_at) - parseHistoryTime(a.created_at)
+    })
+  }
+  return records.sort((a, b) => parseHistoryTime(b.created_at) - parseHistoryTime(a.created_at))
+})
 const contentTypeFilters = ref([
   { label: '全部', value: 'all' },
   { label: '博客', value: 'blog' },
@@ -296,6 +336,7 @@ const publishCookie = ref('')
 const isPublishing = ref(false)
 const publishStatus = ref('')
 const publishStatusType = ref('')
+const showAccountBindModal = ref(false)
 
 // ========== 文件上传 ==========
 const handleFileUpload = async (files: FileList) => {

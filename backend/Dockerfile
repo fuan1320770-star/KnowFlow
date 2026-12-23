@@ -60,7 +60,10 @@ ENV FLASK_APP=app.py
 ENV FLASK_ENV=production
 ENV PYTHONUNBUFFERED=1
 
-# 启动应用（使用 Gunicorn）
-# workers=1 + threads=4: 单进程多线程，确保任务状态共享，支持4个并发请求
-# timeout=600: 博客生成任务需要较长时间
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "4", "--worker-class", "gthread", "--timeout", "600", "--access-logfile", "-", "--error-logfile", "-", "app:create_app()"]
+# 启动应用（使用 Gunicorn gthread）
+# API_WORKERS/API_THREADS 由环境变量注入（阶段 C，§2.4）：
+#   workers 默认 4：任务状态在 MySQL/Redis，多进程可安全横向扩展；
+#   threads 默认 8：每个 SSE 长连接占一个线程，按「并发 SSE 数 + API 请求数」调大
+#   （例如 100 路 SSE → API_THREADS>=112）。本地单进程部署可设 API_WORKERS=1。
+# 队列/Worker 模式下，生成由独立 Worker 进程执行（见 docker/entrypoint-worker.sh）。
+CMD gunicorn --bind 0.0.0.0:5000 --workers ${API_WORKERS:-4} --threads ${API_THREADS:-8} --worker-class gthread --timeout 600 --access-logfile - --error-logfile - app:create_app()

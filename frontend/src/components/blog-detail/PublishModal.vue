@@ -20,12 +20,34 @@
             <option value="csdn">CSDN</option>
             <option value="zhihu">知乎</option>
             <option value="juejin">掘金</option>
+            <option value="xiaohongshu">小红书</option>
           </select>
+        </div>
+
+        <div class="account-bind-card">
+          <div>
+            <div class="account-bind-title">账号绑定</div>
+            <div class="account-bind-desc" :class="{ bound: accountStatus?.bound }">
+              <template v-if="accountStatus?.bound">
+                已绑定 {{ accountStatus.platform_name || platform }}，更新时间：{{ accountStatus.updated_at || '未知' }}
+              </template>
+              <template v-else>
+                未绑定账号。绑定后可直接发布，不需要每次粘贴 Cookie。
+              </template>
+            </div>
+          </div>
+          <button
+            class="bind-account-btn"
+            :disabled="isPublishing || isBindingAccount"
+            @click="$emit('bindAccount')"
+          >
+            {{ isBindingAccount ? '等待登录...' : (accountStatus?.bound ? '重新绑定' : '扫码绑定') }}
+          </button>
         </div>
 
         <div class="form-group">
           <label>
-            Cookie
+            Cookie（备用）
             <a href="javascript:void(0)" class="help-link" @click="$emit('toggleHelp')">如何获取？</a>
           </label>
           <textarea
@@ -35,7 +57,7 @@
             placeholder="直接粘贴浏览器复制的 Cookie，如：name=value; name2=value2; ..."
           ></textarea>
           <div class="cookie-warning">
-            ⚠️ <strong>安全提示：</strong>服务端不会存储您的 Cookie，仅用于本次发布。
+            ⚠️ <strong>安全提示：</strong>优先建议使用扫码绑定。手动 Cookie 仅用于本次发布请求。
           </div>
         </div>
 
@@ -79,11 +101,21 @@ interface PublishStatus {
   url: string
 }
 
+interface PublishAccountStatus {
+  platform: string
+  platform_name: string
+  bound: boolean
+  account_id: string
+  updated_at: string
+}
+
 interface Props {
   show?: boolean
   platform?: string
   cookie?: string
   isPublishing?: boolean
+  isBindingAccount?: boolean
+  accountStatus?: PublishAccountStatus | null
   status?: PublishStatus
   showHelp?: boolean
 }
@@ -94,6 +126,7 @@ defineEmits<{
   'update:platform': [value: string]
   'update:cookie': [value: string]
   toggleHelp: []
+  bindAccount: []
   publish: []
 }>()
 </script>
@@ -171,6 +204,57 @@ defineEmits<{
 
 .form-group {
   margin-bottom: 16px;
+}
+
+.account-bind-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.account-bind-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.account-bind-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.account-bind-desc.bound {
+  color: #10b981;
+}
+
+.bind-account-btn {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.bind-account-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+}
+
+.bind-account-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .form-group label {

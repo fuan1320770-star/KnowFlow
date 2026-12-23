@@ -5,6 +5,9 @@ platform:
   name: 知乎
   editor_url: https://zhuanlan.zhihu.com/write
   cookie_domain: .zhihu.com
+  auth_cookie_names:
+    - z_c0
+    - q_c1
 
 # 登录检测
 login_check:
@@ -51,5 +54,5 @@ result_url:
 
 # 脚注配置
 footer:
-  enabled: true
+  enabled: false
   text: "\n\n> 本文由 [Vibe-Blog](https://github.com/your-repo/vibe-blog) 自动发布"

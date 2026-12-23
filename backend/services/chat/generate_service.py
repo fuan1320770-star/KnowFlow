@@ -57,126 +57,158 @@ def run_chat_generate(
         if ctx:
             ctx.push()
         try:
-            task_manager.set_running(task_id)
-            session = session_mgr.get(session_id)
-            if not session:
-                task_manager.send_error(task_id, 'init', f'会话 {session_id} 不存在')
-                return
-
-            # 1. 调研
-            _report(task_manager, task_id, 'search')
-            search_result = dispatcher.search(session)
-            search_results = search_result.get('search_results', [])
-            session_mgr.update(session_id, search_results=search_results, status='researching')
-            session = session_mgr.get(session_id)
-            task_manager.send_result(task_id, 'search', 'search_complete', {
-                'result_count': len(search_results),
-            })
-
-            # 2. 大纲
-            _report(task_manager, task_id, 'outline')
-            outline_result = dispatcher.generate_outline(session)
-            outline = outline_result.get('outline')
-            if not outline:
-                task_manager.send_error(task_id, 'outline', '大纲生成失败')
-                return
-            sections_init = [
-                {'id': s.get('id'), 'title': s.get('title'), 'content': ''}
-                for s in outline.get('sections', [])
-            ]
-            session_mgr.update(session_id, outline=outline, sections=sections_init, status='outlining')
-            session = session_mgr.get(session_id)
-            task_manager.send_result(task_id, 'outline', 'outline_complete', {
-                'outline': outline,
-            })
-
-            # 3. 逐章写作
-            section_defs = outline.get('sections', [])
-            total = len(section_defs)
-            for idx, sec_def in enumerate(section_defs):
-                sid = sec_def.get('id', f's{idx+1}')
-                pct = 40 + int(30 * idx / max(total, 1))
-                task = task_manager.get_task(task_id)
-                if task:
-                    task.current_stage = 'writing'
-                    task.overall_progress = pct
-                    task.message = f'正在撰写第 {idx+1}/{total} 章'
-                task_manager.send_event(task_id, 'progress', {
-                    'percent': pct,
-                    'message': f'正在撰写第 {idx+1}/{total} 章：{sec_def.get("title", "")}',
-                    'stage': 'writing',
-                })
-                write_result = dispatcher.write_section(session, sid)
-                if 'error' in write_result:
-                    logger.warning('写作章节 %s 失败: %s', sid, write_result['error'])
-                    continue
-                # 更新 session sections
-                section_data = write_result.get('section', {})
-                sections = list(session.sections or [])
-                updated = False
-                for i, s in enumerate(sections):
-                    if s.get('id') == sid:
-                        sections[i] = section_data
-                        updated = True
-                        break
-                if not updated:
-                    sections.append(section_data)
-                session_mgr.update(session_id, sections=sections, status='writing')
-                session = session_mgr.get(session_id)
-
-            # 4. 审核
-            _report(task_manager, task_id, 'review')
-            review_result = dispatcher.review(session)
-            session_mgr.update(session_id, status='reviewing')
-            session = session_mgr.get(session_id)
-            task_manager.send_result(task_id, 'review', 'review_complete', review_result)
-
-            # 5. 事实核查
-            _report(task_manager, task_id, 'factcheck')
-            factcheck_result = dispatcher.factcheck(session)
-            task_manager.send_result(task_id, 'factcheck', 'factcheck_complete', factcheck_result)
-
-            # 6. 去 AI 味
-            _report(task_manager, task_id, 'humanize')
-            dispatcher.humanize(session)
-            session = session_mgr.get(session_id)
-
-            # 7. 组装
-            _report(task_manager, task_id, 'assemble')
-            assemble_result = dispatcher.assemble(session)
-            markdown = assemble_result.get('markdown')
-            if isinstance(markdown, dict):
-                markdown = (
-                    markdown.get('final_markdown')
-                    or markdown.get('markdown')
-                    or markdown.get('content')
-                    or ''
-                )
-            if not isinstance(markdown, str) or not markdown.strip():
-                session_mgr.update(session_id, status='failed')
-                task_manager.send_error(task_id, 'assemble', '文章正文为空，无法进入审核')
-                return
-
-            session = session_mgr.get(session_id)
-            section_count = len(session.sections or [])
-            session_mgr.update(session_id, status='awaiting_review')
-
-            task_manager.send_complete(task_id, {
-                'session_id': session_id,
-                'markdown': markdown,
-                'word_count': len(markdown),
-                'section_count': section_count,
-                'review_status': 'awaiting_review',
-            })
-
-        except Exception as e:
-            logger.error('一键生成失败 [%s]: %s', task_id, e, exc_info=True)
-            session_mgr.update(session_id, status='failed')
-            task_manager.send_error(task_id, 'unknown', str(e))
+            _run_chat_pipeline(session_id, session_mgr, dispatcher, task_manager, task_id)
         finally:
             if ctx:
                 ctx.pop()
 
-    thread = Thread(target=_run, daemon=True)
+    from contextvars import copy_context
+    thread = Thread(target=copy_context().run, args=(_run,), daemon=True)
     thread.start()
     return thread
+
+
+def run_chat_generate_sync(
+    session_id: str,
+    session_mgr: WritingSessionManager,
+    dispatcher: AgentDispatcher,
+    task_manager: TaskManager,
+    task_id: str,
+):
+    """同步版（Worker 线程池内调用）：直接执行全流程，不另起线程。"""
+    return _run_chat_pipeline(session_id, session_mgr, dispatcher, task_manager, task_id)
+
+
+def _run_chat_pipeline(session_id, session_mgr, dispatcher, task_manager, task_id):
+    """直接执行全流程（不另起线程）；异常写 error 事件，不向上抛。"""
+    try:
+        task_manager.set_running(task_id)
+        session = session_mgr.get(session_id)
+        if not session:
+            task_manager.send_error(task_id, 'init', f'会话 {session_id} 不存在')
+            _sync_queue_status(task_id, 'failed', error_msg=f'会话 {session_id} 不存在')
+            return
+
+        # 1. 调研
+        _report(task_manager, task_id, 'search')
+        search_result = dispatcher.search(session)
+        search_results = search_result.get('search_results', [])
+        session_mgr.update(session_id, search_results=search_results, status='researching')
+        session = session_mgr.get(session_id)
+        task_manager.send_result(task_id, 'search', 'search_complete', {
+            'result_count': len(search_results),
+        })
+
+        # 2. 大纲
+        _report(task_manager, task_id, 'outline')
+        outline_result = dispatcher.generate_outline(session)
+        outline = outline_result.get('outline')
+        if not outline:
+            task_manager.send_error(task_id, 'outline', '大纲生成失败')
+            _sync_queue_status(task_id, 'failed', error_msg='大纲生成失败')
+            return
+        sections_init = [
+            {'id': s.get('id'), 'title': s.get('title'), 'content': ''}
+            for s in outline.get('sections', [])
+        ]
+        session_mgr.update(session_id, outline=outline, sections=sections_init, status='outlining')
+        session = session_mgr.get(session_id)
+        task_manager.send_result(task_id, 'outline', 'outline_complete', {
+            'outline': outline,
+        })
+
+        # 3. 逐章写作
+        section_defs = outline.get('sections', [])
+        total = len(section_defs)
+        for idx, sec_def in enumerate(section_defs):
+            sid = sec_def.get('id', f's{idx+1}')
+            pct = 40 + int(30 * idx / max(total, 1))
+            task = task_manager.get_task(task_id)
+            if task:
+                task.current_stage = 'writing'
+                task.overall_progress = pct
+                task.message = f'正在撰写第 {idx+1}/{total} 章'
+            task_manager.send_event(task_id, 'progress', {
+                'percent': pct,
+                'message': f'正在撰写第 {idx+1}/{total} 章：{sec_def.get("title", "")}',
+                'stage': 'writing',
+            })
+            write_result = dispatcher.write_section(session, sid)
+            if 'error' in write_result:
+                logger.warning('写作章节 %s 失败: %s', sid, write_result['error'])
+                continue
+            # 更新 session sections
+            section_data = write_result.get('section', {})
+            sections = list(session.sections or [])
+            updated = False
+            for i, s in enumerate(sections):
+                if s.get('id') == sid:
+                    sections[i] = section_data
+                    updated = True
+                    break
+            if not updated:
+                sections.append(section_data)
+            session_mgr.update(session_id, sections=sections, status='writing')
+            session = session_mgr.get(session_id)
+
+        # 4. 审核
+        _report(task_manager, task_id, 'review')
+        review_result = dispatcher.review(session)
+        session_mgr.update(session_id, status='reviewing')
+        session = session_mgr.get(session_id)
+        task_manager.send_result(task_id, 'review', 'review_complete', review_result)
+
+        # 5. 事实核查
+        _report(task_manager, task_id, 'factcheck')
+        factcheck_result = dispatcher.factcheck(session)
+        task_manager.send_result(task_id, 'factcheck', 'factcheck_complete', factcheck_result)
+
+        # 6. 去 AI 味
+        _report(task_manager, task_id, 'humanize')
+        dispatcher.humanize(session)
+        session = session_mgr.get(session_id)
+
+        # 7. 组装
+        _report(task_manager, task_id, 'assemble')
+        assemble_result = dispatcher.assemble(session)
+        markdown = assemble_result.get('markdown')
+        if isinstance(markdown, dict):
+            markdown = (
+                markdown.get('final_markdown')
+                or markdown.get('markdown')
+                or markdown.get('content')
+                or ''
+            )
+        if not isinstance(markdown, str) or not markdown.strip():
+            session_mgr.update(session_id, status='failed')
+            task_manager.send_error(task_id, 'assemble', '文章正文为空，无法进入审核')
+            _sync_queue_status(task_id, 'failed', error_msg='文章正文为空，无法进入审核')
+            return
+
+        session = session_mgr.get(session_id)
+        section_count = len(session.sections or [])
+        session_mgr.update(session_id, status='awaiting_review')
+
+        task_manager.send_complete(task_id, {
+            'session_id': session_id,
+            'markdown': markdown,
+            'word_count': len(markdown),
+            'section_count': section_count,
+            'review_status': 'awaiting_review',
+        })
+        _sync_queue_status(task_id, 'completed')
+
+    except Exception as e:
+        logger.error('一键生成失败 [%s]: %s', task_id, e, exc_info=True)
+        session_mgr.update(session_id, status='failed')
+        task_manager.send_error(task_id, 'unknown', str(e))
+        _sync_queue_status(task_id, 'failed', error_msg=str(e))
+
+
+def _sync_queue_status(task_id, status, error_msg=''):
+    """Worker 模式下把 chat 任务终态写回 task_queue（API 进程内无 runtime 上下文时为空操作）。"""
+    try:
+        from services.blog_generator.queue_bridge import update_queue_status
+        update_queue_status(task_id, status, error_msg=error_msg)
+    except Exception:
+        pass

@@ -11,7 +11,6 @@
         <span class="terminal-title">$ cat {{ bookData?.title || 'book' }}/README.md</span>
       </div>
       <div class="terminal-nav-right">
-        <a href="https://github.com/datawhalechina/vibe-blog" target="_blank" rel="noopener noreferrer" class="nav-cmd" title="GitHub - vibe-blog">GitHub</a>
         <router-link to="/books" class="nav-cmd">cd ~/books</router-link>
         <button class="theme-toggle" @click="isDark = !isDark">{{ isDark ? '☀️' : '🌙' }}</button>
       </div>

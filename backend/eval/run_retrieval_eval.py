@@ -91,6 +91,8 @@ def run_eval(query_path: Path, top_k: int) -> Dict[str, Any]:
             {
                 "id": item["id"],
                 "category": item["category"],
+                "expected_document_ids": sorted(expected_docs),
+                "expected_terms": list(item["expected_terms"]),
                 "document_hit": doc_hit,
                 "chunk_hit": chunk_hit,
                 "first_relevant_rank": first_rank,

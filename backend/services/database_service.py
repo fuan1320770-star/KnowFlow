@@ -1,27 +1,40 @@
 """
 数据库服务 - 管理文档元数据和知识块
-使用 SQLite 存储
+存储后端由环境变量 DB_BACKEND 决定：sqlite（默认）/ mysql
 """
-import sqlite3
-import uuid
 import os
 import json
+import uuid
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 import logging
 
+from services.db.connection import (
+    SqliteConnection,
+    connect_mysql,
+    is_mysql_backend,
+    resolve_db_config,
+)
+from services.db.dialect import ensure_column, ensure_index, get_dialect
+from services.db.schema import (
+    ARCHIVE_COLUMNS,
+    OWNERSHIP_COLUMNS,
+    apply_infra_schema,
+    ensure_columns,
+)
+
 logger = logging.getLogger(__name__)
 
 
 class DatabaseService:
-    """SQLite 数据库服务"""
-    
+    """数据库服务（SQLite / MySQL 双后端）"""
+
     def __init__(self, db_path: str = None):
         """
         初始化数据库服务
-        
+
         Args:
             db_path: 数据库文件路径，默认为 backend/data/banana_blog.db
                     在 Vercel 等只读环境中，自动使用内存数据库
@@ -30,26 +43,31 @@ class DatabaseService:
             # 默认路径: backend/data/banana_blog.db
             base_dir = Path(__file__).parent.parent
             db_path = str(base_dir / "data" / "banana_blog.db")
-        
+
         self.db_path = db_path
-        
-        # 尝试创建目录，如果失败则使用内存数据库
-        try:
-            Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        except (OSError, IOError):
-            # Vercel 环境是只读的，使用内存数据库
-            logger.warning(f"无法创建数据库目录，使用内存数据库")
-            self.db_path = ":memory:"
-        
+        self._mysql = is_mysql_backend()
+        self._dialect = get_dialect(resolve_db_config().backend)
+
+        if not self._mysql:
+            # 尝试创建目录，如果失败则使用内存数据库
+            try:
+                Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+            except (OSError, IOError):
+                # Vercel 环境是只读的，使用内存数据库
+                logger.warning(f"无法创建数据库目录，使用内存数据库")
+                self.db_path = ":memory:"
+
         # 初始化表
         self._init_tables()
-        logger.info(f"数据库服务已初始化: {self.db_path}")
-    
+        logger.info(f"数据库服务已初始化: {self.db_path if not self._mysql else 'mysql'}")
+
     @contextmanager
     def get_connection(self):
         """获取数据库连接的上下文管理器"""
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row  # 返回字典形式的结果
+        if self._mysql:
+            conn = connect_mysql()
+        else:
+            conn = SqliteConnection(self.db_path)
         try:
             yield conn
             conn.commit()
@@ -58,11 +76,15 @@ class DatabaseService:
             raise e
         finally:
             conn.close()
-    
+
+    def _table_columns(self, conn, table: str) -> List[str]:
+        return self._dialect.table_columns(conn, table)
+
     def _init_tables(self):
         """初始化数据库表"""
+        from services.db.dialect import apply_ddl
         with self.get_connection() as conn:
-            conn.executescript('''
+            apply_ddl(conn, '''
                 -- 文档表：存储上传的文档元数据
                 CREATE TABLE IF NOT EXISTS documents (
                     id TEXT PRIMARY KEY,
@@ -72,12 +94,23 @@ class DatabaseService:
                     file_type TEXT NOT NULL,
                     status TEXT DEFAULT 'pending',
                     markdown_content TEXT,
+                    unified_document TEXT,
                     markdown_length INTEGER DEFAULT 0,
                     summary TEXT,
                     embedding TEXT,
                     embedding_model TEXT,
                     embedding_dim INTEGER,
                     mineru_folder TEXT,
+                    source TEXT DEFAULT 'upload',
+                    source_id TEXT,
+                    checksum TEXT,
+                    tenant_id TEXT DEFAULT 'default',
+                    owner_id TEXT DEFAULT 'anonymous',
+                    visibility TEXT DEFAULT 'tenant',
+                    allowed_user_ids TEXT DEFAULT '[]',
+                    allowed_role_ids TEXT DEFAULT '[]',
+                    allowed_group_ids TEXT DEFAULT '[]',
+                    deleted_at TIMESTAMP,
                     error_message TEXT,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -94,7 +127,10 @@ class DatabaseService:
                     heading_path TEXT,
                     title TEXT,
                     content TEXT NOT NULL,
+                    search_text TEXT,
                     image_index INTEGER,
+                    page_num INTEGER,
+                    slide_num INTEGER,
                     token_count INTEGER,
                     start_pos INTEGER,
                     end_pos INTEGER,
@@ -117,8 +153,73 @@ class DatabaseService:
                     image_embedding_model TEXT,
                     image_embedding_dim INTEGER,
                     page_num INTEGER,
+                    slide_num INTEGER,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
+                );
+
+                CREATE TABLE IF NOT EXISTS connector_sync_records (
+                    id TEXT PRIMARY KEY,
+                    connector_id TEXT NOT NULL,
+                    source_id TEXT NOT NULL,
+                    document_id TEXT,
+                    checksum TEXT,
+                    revision TEXT,
+                    sync_status TEXT NOT NULL,
+                    change_type TEXT,
+                    sync_duration_ms INTEGER,
+                    error_message TEXT,
+                    last_synced_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE(connector_id, source_id)
+                );
+
+                CREATE TABLE IF NOT EXISTS connector_sync_jobs (
+                    id TEXT PRIMARY KEY,
+                    connector_id TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    progress INTEGER NOT NULL DEFAULT 0,
+                    attempt_count INTEGER NOT NULL DEFAULT 0,
+                    result_json TEXT,
+                    error_message TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+
+                CREATE TABLE IF NOT EXISTS connector_sync_schedules (
+                    id TEXT PRIMARY KEY,
+                    connector_id TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    interval_seconds INTEGER NOT NULL,
+                    enabled INTEGER NOT NULL DEFAULT 1,
+                    next_run_at TIMESTAMP NOT NULL,
+                    last_run_at TIMESTAMP,
+                    last_job_id TEXT,
+                    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+
+                CREATE TABLE IF NOT EXISTS connector_sync_dead_letters (
+                    id TEXT PRIMARY KEY,
+                    job_id TEXT NOT NULL,
+                    connector_id TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    error_message TEXT NOT NULL,
+                    attempt_count INTEGER NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+
+                CREATE TABLE IF NOT EXISTS retrieval_audit_logs (
+                    id TEXT PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    query TEXT NOT NULL,
+                    result_count INTEGER NOT NULL DEFAULT 0,
+                    latency_ms INTEGER NOT NULL DEFAULT 0,
+                    no_answer INTEGER NOT NULL DEFAULT 0,
+                    trace_json TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
                 
                 -- 历史记录表：存储问答历史快照
@@ -181,23 +282,31 @@ class DatabaseService:
                 CREATE INDEX IF NOT EXISTS idx_chunks_document_id ON knowledge_chunks(document_id);
                 CREATE INDEX IF NOT EXISTS idx_chunks_type ON knowledge_chunks(chunk_type);
                 CREATE INDEX IF NOT EXISTS idx_images_document_id ON document_images(document_id);
+                CREATE INDEX IF NOT EXISTS idx_connector_sync_jobs_status ON connector_sync_jobs(status, updated_at);
+                CREATE INDEX IF NOT EXISTS idx_retrieval_audit_created_at ON retrieval_audit_logs(created_at);
                 CREATE INDEX IF NOT EXISTS idx_history_created_at ON history_records(created_at);
                 CREATE INDEX IF NOT EXISTS idx_books_status ON books(status);
                 CREATE INDEX IF NOT EXISTS idx_books_theme ON books(theme);
                 CREATE INDEX IF NOT EXISTS idx_book_chapters_book_id ON book_chapters(book_id);
                 CREATE INDEX IF NOT EXISTS idx_book_chapters_blog_id ON book_chapters(blog_id);
-            ''')
+            ''', self._dialect)
         logger.info("数据库表初始化完成")
-        
+
         # 执行数据库迁移
         self._migrate_tables()
+        # 基础设施表（工具调用/通知/记忆/归档）+ 业务表归属/归档列
+        with self.get_connection() as conn:
+            apply_infra_schema(conn, self._dialect)
+            from services.auth.quotas import USER_SCHEMA_SQL
+            apply_ddl(conn, USER_SCHEMA_SQL, self._dialect)
+            ensure_columns(conn, self._dialect, OWNERSHIP_COLUMNS)
+            ensure_columns(conn, self._dialect, ARCHIVE_COLUMNS)
     
     def _migrate_tables(self):
         """数据库迁移：检查并添加新字段"""
         with self.get_connection() as conn:
             # 迁移 history_records 表
-            cursor = conn.execute("PRAGMA table_info(history_records)")
-            columns = [row[1] for row in cursor.fetchall()]
+            columns = self._table_columns(conn, "history_records")
             
             new_columns = {
                 'target_sections_count': 'INTEGER',
@@ -215,8 +324,7 @@ class DatabaseService:
                     conn.execute(f"ALTER TABLE history_records ADD COLUMN {col_name} {col_type}")
             
             # 迁移 books 表 - 添加首页相关字段
-            cursor = conn.execute("PRAGMA table_info(books)")
-            book_columns = [row[1] for row in cursor.fetchall()]
+            book_columns = self._table_columns(conn, "books")
             
             book_new_columns = {
                 'homepage_content': 'TEXT',   # 首页完整内容（JSON 格式）
@@ -265,29 +373,30 @@ class DatabaseService:
             conn.execute('CREATE INDEX IF NOT EXISTS idx_history_source_id ON history_records(source_id)')
 
             # ========== 知识分块 embedding 字段迁移 ==========
-            cursor = conn.execute("PRAGMA table_info(knowledge_chunks)")
-            chunk_columns = [row[1] for row in cursor.fetchall()]
+            chunk_columns = self._table_columns(conn, "knowledge_chunks")
             chunk_new_columns = {
                 'parent_id': 'TEXT',
                 'heading_path': 'TEXT',
                 'image_index': 'INTEGER',
                 'token_count': 'INTEGER',
+                'search_text': 'TEXT',
                 'embedding': 'TEXT',
                 'embedding_model': 'TEXT',
                 'embedding_dim': 'INTEGER',
+                'unified_document': 'TEXT',
             }
             for col_name, col_type in chunk_new_columns.items():
                 if col_name not in chunk_columns:
                     logger.info(f"迁移数据库：添加 knowledge_chunks.{col_name} 列")
                     conn.execute(f"ALTER TABLE knowledge_chunks ADD COLUMN {col_name} {col_type}")
 
-            cursor = conn.execute("PRAGMA table_info(document_images)")
-            image_columns = [row[1] for row in cursor.fetchall()]
+            image_columns = self._table_columns(conn, "document_images")
             image_new_columns = {
                 'ocr_text': 'TEXT',
                 'image_embedding': 'TEXT',
                 'image_embedding_model': 'TEXT',
                 'image_embedding_dim': 'INTEGER',
+                'slide_num': 'INTEGER',
             }
             for col_name, col_type in image_new_columns.items():
                 if col_name not in image_columns:
@@ -295,17 +404,39 @@ class DatabaseService:
                     conn.execute(f"ALTER TABLE document_images ADD COLUMN {col_name} {col_type}")
 
             # ========== 文档级 embedding 迁移 ==========
-            cursor = conn.execute("PRAGMA table_info(documents)")
-            document_columns = [row[1] for row in cursor.fetchall()]
+            document_columns = self._table_columns(conn, "documents")
             document_new_columns = {
                 'embedding': 'TEXT',
                 'embedding_model': 'TEXT',
                 'embedding_dim': 'INTEGER',
+                'source': "TEXT DEFAULT 'upload'",
+                'source_id': 'TEXT',
+                'checksum': 'TEXT',
+                'tenant_id': "TEXT DEFAULT 'default'",
+                'owner_id': "TEXT DEFAULT 'anonymous'",
+                'visibility': "TEXT DEFAULT 'tenant'",
+                'allowed_user_ids': "TEXT DEFAULT '[]'",
+                'allowed_role_ids': "TEXT DEFAULT '[]'",
+                'allowed_group_ids': "TEXT DEFAULT '[]'",
+                'deleted_at': 'TIMESTAMP',
             }
             for col_name, col_type in document_new_columns.items():
                 if col_name not in document_columns:
                     logger.info(f"迁移数据库：添加 documents.{col_name} 列")
                     conn.execute(f"ALTER TABLE documents ADD COLUMN {col_name} {col_type}")
+
+            cursor = conn.execute("PRAGMA table_info(knowledge_chunks)")
+            chunk_columns = [row[1] for row in cursor.fetchall()]
+            for col_name, col_type in {'page_num': 'INTEGER', 'slide_num': 'INTEGER'}.items():
+                if col_name not in chunk_columns:
+                    conn.execute(f"ALTER TABLE knowledge_chunks ADD COLUMN {col_name} {col_type}")
+
+            conn.execute('CREATE INDEX IF NOT EXISTS idx_documents_tenant_status ON documents(tenant_id, status)')
+            conn.execute('CREATE INDEX IF NOT EXISTS idx_connector_sync_connector ON connector_sync_records(connector_id)')
+            sync_columns = {row[1] for row in conn.execute("PRAGMA table_info(connector_sync_records)").fetchall()}
+            for column, column_type in {'change_type': 'TEXT', 'sync_duration_ms': 'INTEGER'}.items():
+                if column not in sync_columns:
+                    conn.execute(f'ALTER TABLE connector_sync_records ADD COLUMN {column} {column_type}')
     
     # ========== 文档操作 ==========
     
@@ -315,7 +446,17 @@ class DatabaseService:
         filename: str, 
         file_path: str, 
         file_size: int, 
-        file_type: str
+        file_type: str,
+        source: str = 'upload',
+        source_id: str = None,
+        checksum: str = None,
+        tenant_id: str = 'default',
+        owner_id: str = 'anonymous',
+        visibility: str = 'tenant',
+        allowed_user_ids: Optional[List[str]] = None,
+        allowed_role_ids: Optional[List[str]] = None,
+        allowed_group_ids: Optional[List[str]] = None,
+        user_id: str = None,
     ) -> Dict[str, Any]:
         """
         创建文档记录
@@ -330,33 +471,60 @@ class DatabaseService:
         Returns:
             创建的文档记录
         """
+        effective_user_id = user_id or (owner_id if owner_id and owner_id != 'anonymous' else 'legacy')
+        effective_owner_id = owner_id if (owner_id and owner_id != 'anonymous') else (user_id or 'anonymous')
         with self.get_connection() as conn:
             conn.execute('''
-                INSERT INTO documents (id, filename, file_path, file_size, file_type, status)
-                VALUES (?, ?, ?, ?, ?, 'pending')
-            ''', (doc_id, filename, file_path, file_size, file_type))
+                INSERT INTO documents
+                (id, filename, file_path, file_size, file_type, status, source, source_id, checksum,
+                 tenant_id, owner_id, visibility, allowed_user_ids, allowed_role_ids, allowed_group_ids, user_id)
+                VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (doc_id, filename, file_path, file_size, file_type, source, source_id, checksum,
+                  tenant_id, effective_owner_id, visibility, json.dumps(allowed_user_ids or [], ensure_ascii=False),
+                  json.dumps(allowed_role_ids or [], ensure_ascii=False),
+                  json.dumps(allowed_group_ids or [], ensure_ascii=False),
+                  effective_user_id))
         
         logger.info(f"创建文档记录: {doc_id}, {filename}")
-        return self.get_document(doc_id)
+        return self.get_document(doc_id, bypass_owner_check=True)
     
-    def get_document(self, doc_id: str) -> Optional[Dict[str, Any]]:
+    def get_document(
+        self,
+        doc_id: str,
+        user_id: str = None,
+        bypass_owner_check: bool = False,
+    ) -> Optional[Dict[str, Any]]:
         """
         获取文档记录
         
         Args:
             doc_id: 文档 ID
+            user_id: 可选用户 ID
+            bypass_owner_check: 仅限后台解析/系统内部任务跳过请求级归属校验
         
         Returns:
             文档记录字典，不存在返回 None
         """
+        if bypass_owner_check:
+            with self.get_connection() as conn:
+                cursor = conn.execute('SELECT * FROM documents WHERE id = ?', (doc_id,))
+                row = cursor.fetchone()
+                return dict(row) if row else None
+
+        from services.auth.context import can_see_owner, scope_owner_filter
+
+        suffix, params = scope_owner_filter(user_id)
         with self.get_connection() as conn:
             cursor = conn.execute(
-                'SELECT * FROM documents WHERE id = ?', 
-                (doc_id,)
+                'SELECT * FROM documents WHERE id = ?' + (suffix or ""),
+                (doc_id, *params)
             )
             row = cursor.fetchone()
             if row:
-                return dict(row)
+                record = dict(row)
+                if user_id is None and not can_see_owner(record.get("user_id")):
+                    return None
+                return record
         return None
     
     def update_document_status(
@@ -410,7 +578,15 @@ class DatabaseService:
         
         logger.info(f"保存解析结果: {doc_id}, 长度={len(markdown)}")
     
-    def get_documents_by_ids(self, doc_ids: List[str]) -> List[Dict[str, Any]]:
+    def save_unified_document(self, doc_id: str, document: Dict[str, Any]):
+        """Persist the canonical parser output for re-chunking and debugging."""
+        with self.get_connection() as conn:
+            conn.execute(
+                'UPDATE documents SET unified_document = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+                (json.dumps(document, ensure_ascii=False), doc_id),
+            )
+
+    def get_documents_by_ids(self, doc_ids: List[str], user_id: str = None) -> List[Dict[str, Any]]:
         """
         批量获取文档
         
@@ -423,15 +599,18 @@ class DatabaseService:
         if not doc_ids:
             return []
         
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, allow_legacy=True)
         placeholders = ','.join(['?' for _ in doc_ids])
         with self.get_connection() as conn:
             cursor = conn.execute(
-                f'SELECT * FROM documents WHERE id IN ({placeholders}) AND status = "ready"',
-                doc_ids
+                f"SELECT * FROM documents WHERE id IN ({placeholders}) AND status = 'ready' AND deleted_at IS NULL{suffix or ''}",
+                tuple(doc_ids) + owner_params
             )
             return [dict(row) for row in cursor.fetchall()]
     
-    def delete_document(self, doc_id: str) -> bool:
+    def delete_document(self, doc_id: str, user_id: str = None) -> bool:
         """
         删除文档记录
         
@@ -441,10 +620,13 @@ class DatabaseService:
         Returns:
             是否删除成功
         """
+        from services.auth.context import scope_owner_filter
+
+        suffix, params = scope_owner_filter(user_id, allow_legacy=True)
         with self.get_connection() as conn:
             cursor = conn.execute(
-                'DELETE FROM documents WHERE id = ?',
-                (doc_id,)
+                'DELETE FROM documents WHERE id = ?' + (suffix or ""),
+                (doc_id, *params)
             )
             deleted = cursor.rowcount > 0
         
@@ -455,7 +637,9 @@ class DatabaseService:
     def list_documents(
         self, 
         status: str = None, 
-        limit: int = 50
+        limit: int = 50,
+        user_id: str = None,
+        allow_legacy: bool = True,
     ) -> List[Dict[str, Any]]:
         """
         列出文档
@@ -467,17 +651,22 @@ class DatabaseService:
         Returns:
             文档记录列表
         """
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, allow_legacy=allow_legacy)
+        clauses = ["deleted_at IS NULL"]
+        args: List[Any] = []
+        if status:
+            clauses.append("status = ?")
+            args.append(status)
+        sql = (
+            "SELECT * FROM documents WHERE " + " AND ".join(clauses)
+            + (suffix or "") + " ORDER BY created_at DESC LIMIT ?"
+        )
+        args.extend(owner_params)
+        args.append(limit)
         with self.get_connection() as conn:
-            if status:
-                cursor = conn.execute(
-                    'SELECT * FROM documents WHERE status = ? ORDER BY created_at DESC LIMIT ?',
-                    (status, limit)
-                )
-            else:
-                cursor = conn.execute(
-                    'SELECT * FROM documents ORDER BY created_at DESC LIMIT ?',
-                    (limit,)
-                )
+            cursor = conn.execute(sql, tuple(args))
             return [dict(row) for row in cursor.fetchall()]
 
     def list_ready_documents_for_retrieval(self) -> List[Dict[str, Any]]:
@@ -486,6 +675,7 @@ class DatabaseService:
             cursor = conn.execute('''
                 SELECT * FROM documents
                 WHERE status = 'ready'
+                  AND deleted_at IS NULL
                   AND markdown_content IS NOT NULL
                   AND markdown_content != ''
                 ORDER BY created_at DESC
@@ -546,10 +736,10 @@ class DatabaseService:
                 chunk_id = f"chunk_{doc_id}_{idx}"
                 conn.execute('''
                     INSERT INTO knowledge_chunks 
-                    (id, document_id, chunk_index, chunk_type, parent_id, heading_path, title, content,
-                     image_index, token_count, start_pos, end_pos,
-                     embedding, embedding_model, embedding_dim)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (id, document_id, chunk_index, chunk_type, parent_id, heading_path, title, content, search_text,
+                    image_index, token_count, start_pos, end_pos,
+                     page_num, slide_num, embedding, embedding_model, embedding_dim)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (
                     chunk_id,
                     doc_id,
@@ -561,10 +751,13 @@ class DatabaseService:
                     else chunk.get('heading_path', ''),
                     chunk.get('title', ''),
                     chunk.get('content', ''),
+                    chunk.get('search_text', ''),
                     chunk.get('image_index'),
                     chunk.get('token_count', 0),
                     chunk.get('start_pos', 0),
                     chunk.get('end_pos', 0),
+                    chunk.get('page_num'),
+                    chunk.get('slide_num'),
                     chunk.get('embedding'),
                     chunk.get('embedding_model'),
                     chunk.get('embedding_dim')
@@ -584,7 +777,10 @@ class DatabaseService:
         """
         with self.get_connection() as conn:
             cursor = conn.execute(
-                'SELECT * FROM knowledge_chunks WHERE document_id = ? ORDER BY chunk_index',
+                '''SELECT knowledge_chunks.*, documents.tenant_id, documents.visibility,
+                   documents.owner_id, documents.allowed_user_ids, documents.allowed_role_ids, documents.allowed_group_ids
+                   FROM knowledge_chunks JOIN documents ON documents.id = knowledge_chunks.document_id
+                   WHERE knowledge_chunks.document_id = ? ORDER BY chunk_index''',
                 (doc_id,)
             )
             return [dict(row) for row in cursor.fetchall()]
@@ -605,10 +801,176 @@ class DatabaseService:
         placeholders = ','.join(['?' for _ in doc_ids])
         with self.get_connection() as conn:
             cursor = conn.execute(
-                f'SELECT * FROM knowledge_chunks WHERE document_id IN ({placeholders}) ORDER BY document_id, chunk_index',
+                f'''SELECT knowledge_chunks.*, documents.tenant_id, documents.visibility,
+                    documents.owner_id, documents.allowed_user_ids, documents.allowed_role_ids, documents.allowed_group_ids
+                    FROM knowledge_chunks JOIN documents ON documents.id = knowledge_chunks.document_id
+                    WHERE knowledge_chunks.document_id IN ({placeholders}) ORDER BY knowledge_chunks.document_id, chunk_index''',
                 doc_ids
             )
             return [dict(row) for row in cursor.fetchall()]
+
+    def find_document_by_source(self, source: str, source_id: str) -> Optional[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            row = conn.execute(
+                'SELECT * FROM documents WHERE source = ? AND source_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1',
+                (source, source_id),
+            ).fetchone()
+            return dict(row) if row else None
+
+    def soft_delete_document(self, doc_id: str) -> bool:
+        with self.get_connection() as conn:
+            cursor = conn.execute(
+                "UPDATE documents SET status = 'deleted', deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (doc_id,),
+            )
+            return cursor.rowcount > 0
+
+    def list_accessible_documents(self, tenant_id: str, user_id: str, role_ids: List[str], group_ids: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+        candidates = self.list_ready_documents_for_retrieval()
+        allowed = []
+        for document in candidates:
+            if document.get('tenant_id') not in (tenant_id, None, ''):
+                continue
+            visibility = document.get('visibility') or 'tenant'
+            if visibility in ('tenant', 'public'):
+                allowed.append(document)
+                continue
+            users = set(json.loads(document.get('allowed_user_ids') or '[]'))
+            roles = set(json.loads(document.get('allowed_role_ids') or '[]'))
+            groups = set(json.loads(document.get('allowed_group_ids') or '[]'))
+            if document.get('owner_id') == user_id or user_id in users or roles.intersection(role_ids) or groups.intersection(group_ids or []):
+                allowed.append(document)
+        return allowed
+
+    def upsert_sync_record(self, connector_id: str, source_id: str, **values) -> Dict[str, Any]:
+        record_id = f"sync_{uuid.uuid4().hex[:12]}"
+        with self.get_connection() as conn:
+            conn.execute('''
+                INSERT INTO connector_sync_records
+                (id, connector_id, source_id, document_id, checksum, revision, sync_status, change_type, sync_duration_ms, error_message, last_synced_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(connector_id, source_id) DO UPDATE SET
+                    document_id=excluded.document_id, checksum=excluded.checksum, revision=excluded.revision,
+                    sync_status=excluded.sync_status, change_type=excluded.change_type,
+                    sync_duration_ms=excluded.sync_duration_ms, error_message=excluded.error_message,
+                    last_synced_at=CURRENT_TIMESTAMP
+            ''', (record_id, connector_id, source_id, values.get('document_id'), values.get('checksum'),
+                  values.get('revision'), values.get('sync_status', 'success'), values.get('change_type'),
+                  values.get('sync_duration_ms'), values.get('error_message')))
+        return self.get_sync_record(connector_id, source_id) or {}
+
+    def get_sync_record(self, connector_id: str, source_id: str) -> Optional[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            row = conn.execute('SELECT * FROM connector_sync_records WHERE connector_id = ? AND source_id = ?', (connector_id, source_id)).fetchone()
+            return dict(row) if row else None
+
+    def list_sync_records(self, connector_id: str = None) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            sql = 'SELECT * FROM connector_sync_records'
+            args = []
+            if connector_id:
+                sql += ' WHERE connector_id = ?'
+                args.append(connector_id)
+            sql += ' ORDER BY last_synced_at DESC'
+            return [dict(row) for row in conn.execute(sql, args).fetchall()]
+
+    def create_sync_job(self, connector_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+        job_id = f'connector_job_{uuid.uuid4().hex[:16]}'
+        with self.get_connection() as conn:
+            conn.execute('''INSERT INTO connector_sync_jobs
+                (id, connector_id, payload, status, progress)
+                VALUES (?, ?, ?, 'queued', 0)''', (job_id, connector_id, json.dumps(payload, ensure_ascii=False)))
+        return self.get_sync_job(job_id) or {}
+
+    def update_sync_job(self, job_id: str, *, status: str, progress: int, result: Dict[str, Any] = None, error_message: str = None, increment_attempt: bool = False) -> None:
+        with self.get_connection() as conn:
+            conn.execute('''UPDATE connector_sync_jobs SET status = ?, progress = ?, result_json = ?, error_message = ?,
+                attempt_count = attempt_count + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?''',
+                (status, max(0, min(progress, 100)), json.dumps(result, ensure_ascii=False) if result is not None else None,
+                 error_message, 1 if increment_attempt else 0, job_id))
+
+    def get_sync_job(self, job_id: str) -> Optional[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            row = conn.execute('SELECT * FROM connector_sync_jobs WHERE id = ?', (job_id,)).fetchone()
+            if not row:
+                return None
+            job = dict(row)
+            job['payload'] = json.loads(job['payload'] or '{}')
+            job['result'] = json.loads(job.pop('result_json') or 'null')
+            return job
+
+    def list_sync_jobs(self, limit: int = 50) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            rows = conn.execute('SELECT * FROM connector_sync_jobs ORDER BY updated_at DESC LIMIT ?', (limit,)).fetchall()
+        return [self.get_sync_job(row['id']) for row in rows]
+
+    def create_sync_schedule(self, connector_id: str, payload: Dict[str, Any], interval_seconds: int) -> Dict[str, Any]:
+        schedule_id = f'connector_schedule_{uuid.uuid4().hex[:16]}'
+        interval_seconds = max(60, int(interval_seconds))
+        with self.get_connection() as conn:
+            conn.execute('''INSERT INTO connector_sync_schedules
+                (id, connector_id, payload, interval_seconds, next_run_at)
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)''',
+                (schedule_id, connector_id, json.dumps(payload, ensure_ascii=False), interval_seconds))
+        return self.get_sync_schedule(schedule_id) or {}
+
+    def get_sync_schedule(self, schedule_id: str) -> Optional[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            row = conn.execute('SELECT * FROM connector_sync_schedules WHERE id = ?', (schedule_id,)).fetchone()
+        if not row:
+            return None
+        schedule = dict(row)
+        schedule['payload'] = json.loads(schedule['payload'] or '{}')
+        schedule['enabled'] = bool(schedule['enabled'])
+        return schedule
+
+    def list_sync_schedules(self) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            rows = conn.execute('SELECT id FROM connector_sync_schedules ORDER BY created_at DESC').fetchall()
+        return [self.get_sync_schedule(row['id']) for row in rows]
+
+    def list_due_sync_schedules(self) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            rows = conn.execute('''SELECT id FROM connector_sync_schedules
+                WHERE enabled = 1 AND next_run_at <= CURRENT_TIMESTAMP''').fetchall()
+        return [self.get_sync_schedule(row['id']) for row in rows]
+
+    def mark_sync_schedule_started(self, schedule_id: str, job_id: str) -> None:
+        with self.get_connection() as conn:
+            conn.execute('''UPDATE connector_sync_schedules SET last_run_at = CURRENT_TIMESTAMP, last_job_id = ?,
+                next_run_at = datetime(CURRENT_TIMESTAMP, '+' || interval_seconds || ' seconds'), updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?''', (job_id, schedule_id))
+
+    def record_sync_schedule_result(self, schedule_id: str, success: bool) -> None:
+        with self.get_connection() as conn:
+            conn.execute('''UPDATE connector_sync_schedules SET consecutive_failures = CASE WHEN ? THEN 0 ELSE consecutive_failures + 1 END,
+                updated_at = CURRENT_TIMESTAMP WHERE id = ?''', (1 if success else 0, schedule_id))
+
+    def set_sync_schedule_enabled(self, schedule_id: str, enabled: bool) -> bool:
+        with self.get_connection() as conn:
+            cursor = conn.execute('UPDATE connector_sync_schedules SET enabled = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+                                  (1 if enabled else 0, schedule_id))
+        return bool(cursor.rowcount)
+
+    def create_sync_dead_letter(self, job: Dict[str, Any], error_message: str) -> Dict[str, Any]:
+        dead_letter_id = f'connector_dlq_{uuid.uuid4().hex[:16]}'
+        with self.get_connection() as conn:
+            conn.execute('''INSERT INTO connector_sync_dead_letters
+                (id, job_id, connector_id, payload, error_message, attempt_count)
+                VALUES (?, ?, ?, ?, ?, ?)''',
+                (dead_letter_id, job['id'], job['connector_id'], json.dumps(job.get('payload', {}), ensure_ascii=False),
+                 error_message, job.get('attempt_count', 0)))
+        return {'id': dead_letter_id, 'job_id': job['id']}
+
+    def list_sync_dead_letters(self, limit: int = 50) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            rows = conn.execute('SELECT * FROM connector_sync_dead_letters ORDER BY created_at DESC LIMIT ?', (limit,)).fetchall()
+        results = []
+        for row in rows:
+            item = dict(row)
+            item['payload'] = json.loads(item['payload'] or '{}')
+            results.append(item)
+        return results
     
     # ========== 文档图片操作（二期新增） ==========
     
@@ -630,8 +992,8 @@ class DatabaseService:
                 conn.execute('''
                     INSERT INTO document_images 
                     (id, document_id, image_index, image_path, caption, ocr_text,
-                     image_embedding, image_embedding_model, image_embedding_dim, page_num)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     image_embedding, image_embedding_model, image_embedding_dim, page_num, slide_num)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ''', (
                     img_id,
                     doc_id,
@@ -642,7 +1004,8 @@ class DatabaseService:
                     img.get('image_embedding'),
                     img.get('image_embedding_model'),
                     img.get('image_embedding_dim'),
-                    img.get('page_num', 0)
+                    img.get('page_num'),
+                    img.get('slide_num')
                 ))
         
         logger.info(f"保存文档图片: {doc_id}, 共 {len(images)} 张")
@@ -659,10 +1022,44 @@ class DatabaseService:
         """
         with self.get_connection() as conn:
             cursor = conn.execute(
-                'SELECT * FROM document_images WHERE document_id = ? ORDER BY image_index',
+                '''SELECT document_images.*, documents.tenant_id, documents.visibility
+                   FROM document_images JOIN documents ON documents.id = document_images.document_id
+                   WHERE document_images.document_id = ? ORDER BY image_index''',
                 (doc_id,)
             )
             return [dict(row) for row in cursor.fetchall()]
+
+    def get_images_by_documents(self, doc_ids: List[str]) -> List[Dict[str, Any]]:
+        if not doc_ids:
+            return []
+        placeholders = ','.join(['?' for _ in doc_ids])
+        with self.get_connection() as conn:
+            cursor = conn.execute(
+                f'''SELECT document_images.*, documents.tenant_id, documents.visibility
+                    FROM document_images JOIN documents ON documents.id = document_images.document_id
+                    WHERE document_images.document_id IN ({placeholders}) ORDER BY document_images.document_id, image_index''',
+                doc_ids,
+            )
+            return [dict(row) for row in cursor.fetchall()]
+
+    def save_retrieval_audit(self, tenant_id: str, user_id: str, query: str, result_count: int, latency_ms: int, no_answer: bool, trace: Dict[str, Any]) -> None:
+        with self.get_connection() as conn:
+            conn.execute(
+                '''INSERT INTO retrieval_audit_logs
+                (id, tenant_id, user_id, query, result_count, latency_ms, no_answer, trace_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
+                (f'audit_{uuid.uuid4().hex[:16]}', tenant_id, user_id, query, result_count, latency_ms, int(no_answer), json.dumps(trace, ensure_ascii=False)),
+            )
+
+    def list_retrieval_audits(self, limit: int = 50) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            cursor = conn.execute('SELECT * FROM retrieval_audit_logs ORDER BY created_at DESC LIMIT ?', (limit,))
+            records = []
+            for row in cursor.fetchall():
+                item = dict(row)
+                item['trace'] = json.loads(item.pop('trace_json') or '{}')
+                records.append(item)
+            return records
     
     # ========== 历史记录操作 ==========
     
@@ -684,27 +1081,66 @@ class DatabaseService:
         target_images_count: int = None,
         target_code_blocks_count: int = None,
         target_word_count: int = None,
-        citations: str = None
+        citations: str = None,
+        user_id: str = None,
     ) -> Dict[str, Any]:
-        """保存历史记录"""
+        """保存历史记录（user_id 缺省取请求上下文用户，再退 legacy）"""
+        from services.auth.context import current_user_id, LEGACY_USER_ID
+
+        owner = user_id or current_user_id() or LEGACY_USER_ID
         with self.get_connection() as conn:
             conn.execute('''
                 INSERT INTO history_records 
                 (id, topic, article_type, target_length, markdown_content, outline, 
                  sections_count, code_blocks_count, images_count, review_score, cover_image, cover_video,
-                 target_sections_count, target_images_count, target_code_blocks_count, target_word_count, citations)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 target_sections_count, target_images_count, target_code_blocks_count, target_word_count, citations, user_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 history_id, topic, article_type, target_length, markdown_content, outline,
                 sections_count, code_blocks_count, images_count, review_score, cover_image, cover_video,
-                target_sections_count, target_images_count, target_code_blocks_count, target_word_count, citations
+                target_sections_count, target_images_count, target_code_blocks_count, target_word_count, citations,
+                owner,
             ))
         
         logger.info(f"保存历史记录: {history_id}, 主题: {topic}")
         return self.get_history(history_id)
     
-    def get_history(self, history_id: str) -> Optional[Dict[str, Any]]:
-        """获取单条历史记录"""
+    _ARCHIVE_BLOB_COLUMNS = (
+        "markdown_content", "outline", "citations",
+        "xhs_image_urls", "xhs_copy_text", "xhs_hashtags",
+    )
+
+    def _hydrate_archived_row(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        """阶段 E：已归档记录（大字段置空 + archive_uri）按需回读完整正文；失败降级返回轻列。"""
+        if not record or not record.get("archived_at"):
+            return record
+        if any(record.get(col) for col in self._ARCHIVE_BLOB_COLUMNS):
+            return record
+        uri = record.get("archive_uri")
+        if not uri:
+            return record
+        try:
+            from services.archive import get_archive_service
+
+            svc = get_archive_service()
+            if svc is None:
+                return record
+            full = svc.read_history(record.get("id"))
+            if full:
+                merged = dict(record)
+                merged.update(full)
+                return merged
+        except Exception as exc:
+            logger.warning("归档回读失败 %s: %s", record.get("id"), exc)
+        return record
+
+    def _hydrate_archived_rows(self, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        return [self._hydrate_archived_row(r) for r in rows]
+
+    def get_history(self, history_id: str, user_id: str = None) -> Optional[Dict[str, Any]]:
+        """获取单条历史记录（按请求用户做归属过滤；已归档记录自动回读大字段）"""
+        from services.auth.context import can_see_owner
+
         with self.get_connection() as conn:
             cursor = conn.execute(
                 'SELECT * FROM history_records WHERE id = ?',
@@ -712,31 +1148,46 @@ class DatabaseService:
             )
             row = cursor.fetchone()
             if row:
-                return dict(row)
+                record = dict(row)
+                if user_id is not None and (record.get("user_id") or "") != user_id:
+                    return None
+                if not can_see_owner(record.get("user_id")):
+                    return None
+                return self._hydrate_archived_row(record)
         return None
     
-    def list_history(self, limit: int = 20, offset: int = 0) -> List[Dict[str, Any]]:
-        """列出历史记录（按时间倒序，支持分页，包含归属书籍信息）"""
+    def list_history(self, limit: int = 20, offset: int = 0, user_id: str = None) -> List[Dict[str, Any]]:
+        """列出历史记录（按时间倒序，支持分页，包含归属书籍信息；按请求用户过滤）"""
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, column="hr.user_id", allow_legacy=True)
         with self.get_connection() as conn:
             cursor = conn.execute(
                 '''SELECT hr.id, hr.topic, hr.article_type, hr.target_length, hr.sections_count, 
                    hr.code_blocks_count, hr.images_count, hr.review_score, hr.cover_image, hr.cover_video,
                    hr.target_sections_count, hr.target_images_count, hr.target_code_blocks_count, hr.target_word_count,
-                   hr.created_at,
+                   hr.created_at, hr.user_id,
                    b.id as book_id,
                    b.title as book_title
                    FROM history_records hr
                    LEFT JOIN book_chapters bc ON hr.id = bc.blog_id
                    LEFT JOIN books b ON bc.book_id = b.id
+                   WHERE 1=1''' + (suffix or '') + '''
                    ORDER BY hr.created_at DESC LIMIT ? OFFSET ?''',
-                (limit, offset)
+                tuple(owner_params) + (limit, offset)
             )
             return [dict(row) for row in cursor.fetchall()]
     
-    def count_history(self) -> int:
-        """获取历史记录总数"""
+    def count_history(self, user_id: str = None) -> int:
+        """获取历史记录总数（按请求用户过滤）"""
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, allow_legacy=True)
         with self.get_connection() as conn:
-            cursor = conn.execute('SELECT COUNT(*) FROM history_records')
+            cursor = conn.execute(
+                'SELECT COUNT(*) FROM history_records WHERE 1=1' + (suffix or ''),
+                tuple(owner_params)
+            )
             return cursor.fetchone()[0]
     
     def update_history_video(self, history_id: str, cover_video: str) -> bool:
@@ -753,8 +1204,26 @@ class DatabaseService:
             logger.info(f"更新历史记录封面动画: {history_id}")
         return updated
     
-    def delete_history(self, history_id: str) -> bool:
-        """删除历史记录"""
+    def delete_history(self, history_id: str, user_id: str = None) -> bool:
+        """删除历史记录（带归属过滤）"""
+        from services.auth.context import can_see_owner
+
+        record = self.get_history(history_id)
+        if record is None:
+            return False
+        if user_id is not None and (record.get("user_id") or "") != user_id:
+            return False
+        if not can_see_owner(record.get("user_id")):
+            return False
+        # 阶段 E：先删归档对象再删行
+        try:
+            from services.archive import get_archive_service
+
+            archive_svc = get_archive_service()
+            if archive_svc is not None and record.get("archive_uri"):
+                archive_svc.delete_history_archive(history_id)
+        except Exception as exc:
+            logger.debug("清理归档对象失败（继续删行）: %s", exc)
         with self.get_connection() as conn:
             cursor = conn.execute(
                 'DELETE FROM history_records WHERE id = ?',
@@ -772,74 +1241,79 @@ class DatabaseService:
         self, 
         content_type: str = None, 
         limit: int = 20, 
-        offset: int = 0
+        offset: int = 0,
+        user_id: str = None,
     ) -> List[Dict[str, Any]]:
         """
-        按类型列出历史记录
+        按类型列出历史记录（按请求用户做归属过滤）
         
         Args:
             content_type: 内容类型 ('blog' | 'xhs' | None表示全部)
-            limit: 返回数量限制
+            limit: 每页数量
             offset: 偏移量
+            user_id: 显式归属用户（可选）
         
         Returns:
             历史记录列表
         """
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, column="hr.user_id", allow_legacy=True)
+        suffix = suffix or ""
+        select_cols = """hr.id, hr.topic, hr.article_type, hr.target_length, hr.sections_count, 
+                       hr.code_blocks_count, hr.images_count, hr.review_score, hr.cover_image, hr.cover_video,
+                       hr.target_sections_count, hr.target_images_count, hr.target_code_blocks_count, hr.target_word_count,
+                       hr.created_at, hr.content_type, hr.source_id, hr.derived_ids,
+                       hr.xhs_style, hr.xhs_image_urls, hr.xhs_copy_text, hr.xhs_hashtags, hr.xhs_publish_url,
+                       hr.publish_platforms, hr.user_id,
+                       hr.storage_tier, hr.archived_at,
+                       b.id as book_id,
+                       b.title as book_title"""
+        joins = """FROM history_records hr
+                       LEFT JOIN book_chapters bc ON hr.id = bc.blog_id
+                       LEFT JOIN books b ON bc.book_id = b.id"""
         with self.get_connection() as conn:
             if content_type and content_type != 'all':
-                cursor = conn.execute(
-                    '''SELECT hr.id, hr.topic, hr.article_type, hr.target_length, hr.sections_count, 
-                       hr.code_blocks_count, hr.images_count, hr.review_score, hr.cover_image, hr.cover_video,
-                       hr.target_sections_count, hr.target_images_count, hr.target_code_blocks_count, hr.target_word_count,
-                       hr.created_at, hr.content_type, hr.source_id, hr.derived_ids,
-                       hr.xhs_style, hr.xhs_image_urls, hr.xhs_copy_text, hr.xhs_hashtags, hr.xhs_publish_url,
-                       hr.publish_platforms,
-                       b.id as book_id,
-                       b.title as book_title
-                       FROM history_records hr
-                       LEFT JOIN book_chapters bc ON hr.id = bc.blog_id
-                       LEFT JOIN books b ON bc.book_id = b.id
-                       WHERE hr.content_type = ? OR (hr.content_type IS NULL AND ? = 'blog')
-                       ORDER BY hr.created_at DESC LIMIT ? OFFSET ?''',
-                    (content_type, content_type, limit, offset)
+                sql = (
+                    f"SELECT {select_cols} {joins} "
+                    "WHERE (hr.content_type = ? OR (hr.content_type IS NULL AND ? = 'blog'))"
+                    f"{suffix} ORDER BY hr.created_at DESC LIMIT ? OFFSET ?"
                 )
+                cursor = conn.execute(sql, (content_type, content_type, *owner_params, limit, offset))
             else:
-                cursor = conn.execute(
-                    '''SELECT hr.id, hr.topic, hr.article_type, hr.target_length, hr.sections_count, 
-                       hr.code_blocks_count, hr.images_count, hr.review_score, hr.cover_image, hr.cover_video,
-                       hr.target_sections_count, hr.target_images_count, hr.target_code_blocks_count, hr.target_word_count,
-                       hr.created_at, hr.content_type, hr.source_id, hr.derived_ids,
-                       hr.xhs_style, hr.xhs_image_urls, hr.xhs_copy_text, hr.xhs_hashtags, hr.xhs_publish_url,
-                       hr.publish_platforms,
-                       b.id as book_id,
-                       b.title as book_title
-                       FROM history_records hr
-                       LEFT JOIN book_chapters bc ON hr.id = bc.blog_id
-                       LEFT JOIN books b ON bc.book_id = b.id
-                       ORDER BY hr.created_at DESC LIMIT ? OFFSET ?''',
-                    (limit, offset)
+                sql = (
+                    f"SELECT {select_cols} {joins} WHERE 1=1{suffix} "
+                    "ORDER BY hr.created_at DESC LIMIT ? OFFSET ?"
                 )
+                cursor = conn.execute(sql, (*owner_params, limit, offset))
             return [dict(row) for row in cursor.fetchall()]
     
-    def count_history_by_type(self, content_type: str = None) -> int:
+    def count_history_by_type(self, content_type: str = None, user_id: str = None) -> int:
         """
-        按类型统计历史记录数量
+        按类型统计历史记录数量（按请求用户做归属过滤）
         
         Args:
             content_type: 内容类型 ('blog' | 'xhs' | None表示全部)
+            user_id: 显式归属用户（可选）
         
         Returns:
             记录数量
         """
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, allow_legacy=True)
+        suffix = suffix or ""
         with self.get_connection() as conn:
             if content_type and content_type != 'all':
                 cursor = conn.execute(
-                    '''SELECT COUNT(*) FROM history_records 
-                       WHERE content_type = ? OR (content_type IS NULL AND ? = 'blog')''',
-                    (content_type, content_type)
+                    "SELECT COUNT(*) FROM history_records "
+                    f"WHERE (content_type = ? OR (content_type IS NULL AND ? = 'blog')){suffix}",
+                    (content_type, content_type, *owner_params)
                 )
             else:
-                cursor = conn.execute('SELECT COUNT(*) FROM history_records')
+                cursor = conn.execute(
+                    f"SELECT COUNT(*) FROM history_records WHERE 1=1{suffix}", owner_params
+                )
             return cursor.fetchone()[0]
     
     def save_xhs_record(
@@ -853,7 +1327,8 @@ class DatabaseService:
         hashtags: list = None,
         cover_image: str = None,
         cover_video: str = None,
-        source_id: str = None
+        source_id: str = None,
+        user_id: str = None,
     ) -> Dict[str, Any]:
         """
         保存小红书记录
@@ -874,20 +1349,23 @@ class DatabaseService:
             创建的记录
         """
         import json
+        from services.auth.context import current_user_id, LEGACY_USER_ID
+
+        owner = user_id or current_user_id() or LEGACY_USER_ID
         with self.get_connection() as conn:
             conn.execute('''
                 INSERT INTO history_records 
                 (id, topic, content_type, xhs_style, xhs_layout_type, 
                  xhs_image_urls, xhs_copy_text, xhs_hashtags, 
-                 cover_image, cover_video, source_id, images_count)
-                VALUES (?, ?, 'xhs', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 cover_image, cover_video, source_id, images_count, user_id)
+                VALUES (?, ?, 'xhs', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 history_id, topic, style, layout_type,
                 json.dumps(image_urls or [], ensure_ascii=False),
                 copy_text,
                 json.dumps(hashtags or [], ensure_ascii=False),
                 cover_image, cover_video, source_id,
-                len(image_urls or [])
+                len(image_urls or []), owner,
             ))
         
         # 如果有来源记录，更新其 derived_ids
@@ -1011,7 +1489,8 @@ class DatabaseService:
         book_id: str,
         title: str,
         theme: str = 'general',
-        description: str = None
+        description: str = None,
+        user_id: str = None,
     ) -> Dict[str, Any]:
         """
         创建书籍记录
@@ -1025,17 +1504,22 @@ class DatabaseService:
         Returns:
             创建的书籍记录
         """
+        from services.auth.context import current_user_id, LEGACY_USER_ID
+
+        owner = user_id or current_user_id() or LEGACY_USER_ID
         with self.get_connection() as conn:
             conn.execute('''
-                INSERT INTO books (id, title, theme, description)
-                VALUES (?, ?, ?, ?)
-            ''', (book_id, title, theme, description))
+                INSERT INTO books (id, title, theme, description, user_id)
+                VALUES (?, ?, ?, ?, ?)
+            ''', (book_id, title, theme, description, owner))
         
         logger.info(f"创建书籍: {book_id}, {title}")
         return self.get_book(book_id)
     
-    def get_book(self, book_id: str) -> Optional[Dict[str, Any]]:
-        """获取书籍记录"""
+    def get_book(self, book_id: str, user_id: str = None) -> Optional[Dict[str, Any]]:
+        """获取书籍记录（按请求用户做归属过滤）"""
+        from services.auth.context import can_see_owner
+
         with self.get_connection() as conn:
             cursor = conn.execute(
                 'SELECT * FROM books WHERE id = ?',
@@ -1043,21 +1527,30 @@ class DatabaseService:
             )
             row = cursor.fetchone()
             if row:
-                return dict(row)
+                record = dict(row)
+                if user_id is not None and (record.get("user_id") or "") != user_id:
+                    return None
+                if not can_see_owner(record.get("user_id")):
+                    return None
+                return record
         return None
     
-    def list_books(self, status: str = 'active', limit: int = 50) -> List[Dict[str, Any]]:
-        """列出书籍"""
+    def list_books(self, status: str = 'active', limit: int = 50, user_id: str = None) -> List[Dict[str, Any]]:
+        """列出书籍（按请求用户做归属过滤）"""
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, allow_legacy=True)
+        suffix = suffix or ""
         with self.get_connection() as conn:
             if status:
                 cursor = conn.execute(
-                    'SELECT * FROM books WHERE status = ? ORDER BY updated_at DESC LIMIT ?',
-                    (status, limit)
+                    f'SELECT * FROM books WHERE status = ?{suffix} ORDER BY updated_at DESC LIMIT ?',
+                    (status, *owner_params, limit)
                 )
             else:
                 cursor = conn.execute(
-                    'SELECT * FROM books ORDER BY updated_at DESC LIMIT ?',
-                    (limit,)
+                    f'SELECT * FROM books WHERE 1=1{suffix} ORDER BY updated_at DESC LIMIT ?',
+                    (*owner_params, limit)
                 )
             return [dict(row) for row in cursor.fetchall()]
     
@@ -1123,8 +1616,17 @@ class DatabaseService:
             logger.info(f"更新书籍: {book_id}")
         return updated
     
-    def delete_book(self, book_id: str) -> bool:
-        """删除书籍"""
+    def delete_book(self, book_id: str, user_id: str = None) -> bool:
+        """删除书籍（带归属过滤）"""
+        from services.auth.context import can_see_owner
+
+        record = self.get_book(book_id)
+        if record is None:
+            return False
+        if user_id is not None and (record.get("user_id") or "") != user_id:
+            return False
+        if not can_see_owner(record.get("user_id")):
+            return False
         with self.get_connection() as conn:
             cursor = conn.execute(
                 'DELETE FROM books WHERE id = ?',
@@ -1241,14 +1743,25 @@ class DatabaseService:
         """获取章节及其关联的博客内容"""
         with self.get_connection() as conn:
             cursor = conn.execute('''
-                SELECT bc.*, hr.markdown_content, hr.topic as blog_topic
+                SELECT bc.*, hr.markdown_content, hr.topic as blog_topic,
+                       hr.archived_at, hr.archive_uri
                 FROM book_chapters bc
                 LEFT JOIN history_records hr ON bc.blog_id = hr.id
                 WHERE bc.book_id = ? AND bc.id = ?
             ''', (book_id, chapter_id))
             row = cursor.fetchone()
             if row:
-                return dict(row)
+                chapter = dict(row)
+                if chapter.get("archived_at") and not chapter.get("markdown_content") and chapter.get("blog_id"):
+                    full = self._hydrate_archived_row({
+                        "id": chapter.get("blog_id"),
+                        "archived_at": chapter.get("archived_at"),
+                        "archive_uri": chapter.get("archive_uri"),
+                    })
+                    if full.get("markdown_content") is not None:
+                        chapter["markdown_content"] = full.get("markdown_content")
+                chapter.pop("archive_uri", None)
+                return chapter
         return None
     
     def get_blogs_by_book(self, book_id: str) -> List[Dict[str, Any]]:
@@ -1260,7 +1773,7 @@ class DatabaseService:
                 WHERE bc.book_id = ?
                 ORDER BY bc.chapter_index, bc.section_index
             ''', (book_id,))
-            return [dict(row) for row in cursor.fetchall()]
+            return self._hydrate_archived_rows([dict(row) for row in cursor.fetchall()])
     
     def get_unassigned_blogs(self) -> List[Dict[str, Any]]:
         """获取未分配到任何书籍的博客"""
@@ -1270,7 +1783,7 @@ class DatabaseService:
                 WHERE hr.book_id IS NULL
                 ORDER BY hr.created_at DESC
             ''')
-            return [dict(row) for row in cursor.fetchall()]
+            return self._hydrate_archived_rows([dict(row) for row in cursor.fetchall()])
     
     def get_all_blogs_with_book_info(self, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
         """获取所有博客及其所属书籍信息"""
@@ -1289,7 +1802,7 @@ class DatabaseService:
                 ORDER BY hr.created_at DESC
                 LIMIT ? OFFSET ?
             ''', (limit, offset))
-            return [dict(row) for row in cursor.fetchall()]
+            return self._hydrate_archived_rows([dict(row) for row in cursor.fetchall()])
 
 
     def clear_all_books(self):

@@ -5,6 +5,11 @@ platform:
   name: CSDN
   editor_url: https://editor.csdn.net/md/
   cookie_domain: .csdn.net
+  auth_cookie_names:
+    - UserName
+    - UserToken
+    - UserInfo
+    - UserNick
 
 # 登录检测
 login_check:
@@ -81,11 +86,11 @@ workflow:
 # 获取发布后的文章 URL
 result_url:
   type: element_attribute
-  selector: 'a.toarticle, a[href*="/article/details/"], .success-box a, .el-dialog a[href*="article"], .article-success a'
+  selector: 'a.toarticle, .success-box a[href*="article"], .el-dialog a[href*="article"], .article-success a[href*="article"]'
   attribute: href
   wait_seconds: 20
 
 # 脚注配置
 footer:
-  enabled: true
+  enabled: false
   text: "\n\n> 本文由 [Vibe-Blog](https://github.com/datawhalechina/vibe-blog) 自动发布"

@@ -63,3 +63,34 @@ tools:
     group: crawl
     use: services.blog_generator.tools.httpx_crawl:HttpxCrawlTool
     timeout: 20
+
+# ===== 工具策略（方案 §2.6 第 6/7 条） =====
+# policy: required | optional | never
+#   - required：required_in 列出的节点必须至少成功调用一次（全部失败由调用方决定是否 fail-closed）
+#   - optional：能调就调，失败跳过
+#   - never：该工具在节点内禁用
+# required_in: 仅这些节点需要满足「至少成功一次」
+# fail_open: true = 单次调用失败返回失败结果而不抛错；false = 关键工具失败上抛
+# capabilities: {timeout, rate_domain, parallel_safe, critical}
+# args_schema: JSON Schema（与 tool_enhanced_llm.ToolDefinition.parameters 同构，可互转）
+tool_policies:
+  default:
+    search: {policy: required, required_in: [researcher], fail_open: true}
+    crawl: {policy: optional, required_in: [], fail_open: true}
+
+# 按工具名前缀/全名覆盖（可选）；未列出的工具按 group 走默认：
+tool_overrides:
+  zhipu_search: {policy: required, required_in: [researcher], fail_open: true,
+                 capabilities: {rate_domain: search_zhipu, parallel_safe: true, timeout: 30}}
+  serper_search: {policy: required, required_in: [researcher], fail_open: true,
+                  capabilities: {rate_domain: search_serper, parallel_safe: true, timeout: 10}}
+  sogou_search: {policy: optional, required_in: [], fail_open: true,
+                 capabilities: {rate_domain: search_sogou, parallel_safe: true, timeout: 10}}
+  arxiv_search: {policy: optional, required_in: [], fail_open: true,
+                 capabilities: {rate_domain: search_arxiv, parallel_safe: true, timeout: 15}}
+  scholar_search: {policy: optional, required_in: [], fail_open: true,
+                   capabilities: {rate_domain: search_scholar, parallel_safe: true, timeout: 10}}
+  jina_reader: {policy: optional, required_in: [], fail_open: true,
+                capabilities: {rate_domain: crawl_jina, parallel_safe: true, timeout: 30}}
+  httpx_scraper: {policy: optional, required_in: [], fail_open: true,
+                  capabilities: {rate_domain: crawl_httpx, parallel_safe: true, timeout: 20}}

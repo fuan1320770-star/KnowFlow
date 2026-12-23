@@ -34,14 +34,83 @@ class AgentDispatcher:
 
     # ========== 调研阶段 ==========
 
+    def retrieve_knowledge_base(
+        self,
+        query: str,
+        user_id: str = "anonymous",
+        tenant_id: str = "default",
+        document_ids: Optional[List[str]] = None,
+        top_k: int = 5,
+    ) -> Dict[str, Any]:
+        """调用企业知识库混合 RAG 检索管线（BM25 + 向量 + RRF + 可选重排 + ACL）。"""
+        if not query or not query.strip():
+            return {"results": [], "citations": []}
+        try:
+            from services.retrieval_pipeline_service import get_retrieval_pipeline_service
+
+            pipeline = get_retrieval_pipeline_service()
+            response = pipeline.retrieve(
+                query=query,
+                principal={
+                    "tenant_id": tenant_id or "default",
+                    "user_id": user_id or "anonymous",
+                    "role_ids": [],
+                    "group_ids": [],
+                },
+                document_ids=document_ids or None,
+                top_k=top_k,
+                generate_answer=False,
+            )
+            if response.get("no_answer"):
+                return {"results": [], "citations": []}
+            kb_results = []
+            for item in response.get("results", []):
+                kb_results.append({
+                    "title": item.get("title") or item.get("filename") or "企业知识库文档",
+                    "content": item.get("parent_content") or item.get("content") or "",
+                    "url": f"kb://{item.get('document_id', '')}#{item.get('chunk_id', '')}",
+                    "source": "knowledge_base",
+                    "document_id": item.get("document_id"),
+                    "chunk_id": item.get("chunk_id"),
+                    "filename": item.get("filename"),
+                    "heading_path": item.get("heading_path") or [],
+                    "score": item.get("score", 0.0),
+                })
+            return {
+                "results": kb_results,
+                "citations": response.get("citations", []),
+            }
+        except Exception as exc:
+            logger.debug("混合 RAG 知识库检索降级跳过: %s", exc)
+            return {"results": [], "citations": []}
+
     def search(self, session: WritingSession, **kwargs) -> dict:
-        """调研 — 调用 ResearcherAgent.search()"""
-        results = self.researcher.search(
+        """调研 — 融合企业知识库混合 RAG 与 ResearcherAgent 网络搜索"""
+        use_kb = kwargs.pop("use_knowledge_base", True)
+        kb_top_k = int(kwargs.pop("kb_top_k", 5))
+        document_ids = kwargs.pop("document_ids", None) or getattr(session, "document_ids", None)
+
+        kb_payload = {"results": [], "citations": []}
+        if use_kb:
+            kb_payload = self.retrieve_knowledge_base(
+                query=session.topic,
+                user_id=getattr(session, "user_id", None) or "anonymous",
+                document_ids=document_ids,
+                top_k=kb_top_k,
+            )
+
+        web_results = self.researcher.search(
             topic=session.topic,
             target_audience=session.target_audience,
             **kwargs,
         )
-        return {"search_results": results}
+        # 知识库证据优先，再拼接网络搜索结果
+        merged_results = list(kb_payload.get("results") or []) + list(web_results or [])
+        return {
+            "search_results": merged_results,
+            "kb_results": kb_payload.get("results") or [],
+            "kb_citations": kb_payload.get("citations") or [],
+        }
 
     def detect_knowledge_gaps(self, session: WritingSession, content: str = "") -> dict:
         """知识缺口检测 — 调用 SearchCoordinator.detect_knowledge_gaps()"""

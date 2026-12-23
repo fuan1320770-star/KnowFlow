@@ -27,6 +27,14 @@ class JinaReader:
         base_wait: float = 1.0,
     ):
         self.api_key = api_key or os.getenv("JINA_API_KEY", "")
+        if self.api_key.strip().lower() in {
+            "your-jina-api-key-here",
+            "your_jina_api_key_here",
+            "false",
+            "none",
+            "null",
+        }:
+            self.api_key = ""
         self.timeout = timeout
         self.max_retries = max_retries
         self.base_wait = base_wait

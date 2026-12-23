@@ -33,18 +33,40 @@ class DocumentEmbeddingService:
         explicit_provider = os.getenv("DOCUMENT_EMBEDDING_PROVIDER", os.getenv("EMBEDDING_PROVIDER", "")).strip()
         has_api_key = bool(self._get_api_key())
         self.provider = (explicit_provider or ("openai" if has_api_key else "local_hash")).lower()
-        default_model = "text-embedding-v4" if self.provider == "openai" else "local-hash-v1"
+        default_model = "text-embedding-v4" if self.provider == "openai" else ("BAAI/bge-m3" if self.provider in {"bge_m3", "sentence_transformers"} else "local-hash-v1")
         self.model_name = os.getenv("DOCUMENT_EMBEDDING_MODEL", os.getenv("EMBEDDING_MODEL", default_model))
         self.dim = int(os.getenv("DOCUMENT_EMBEDDING_DIM", "384"))
         self.batch_size = max(1, int(os.getenv("DOCUMENT_EMBEDDING_BATCH_SIZE", "16")))
         self.timeout = int(os.getenv("DOCUMENT_EMBEDDING_TIMEOUT", "60"))
+        self._local_model = None
 
     def embed_texts(self, texts: List[str]) -> List[List[float]]:
         if not texts:
             return []
         if self.provider == "openai":
             return self._embed_openai(texts)
+        if self.provider in {"bge_m3", "sentence_transformers"}:
+            return self._embed_sentence_transformers(texts)
         return [self._embed_local_hash(text) for text in texts]
+
+    def _embed_sentence_transformers(self, texts: List[str]) -> List[List[float]]:
+        """Use a locally cached BGE model when configured, with a safe local fallback."""
+        try:
+            if self._local_model is None:
+                from sentence_transformers import SentenceTransformer
+                self._local_model = SentenceTransformer(self.model_name)
+            embeddings = self._local_model.encode(
+                texts,
+                batch_size=self.batch_size,
+                normalize_embeddings=True,
+                show_progress_bar=False,
+            )
+            return [[float(value) for value in vector] for vector in embeddings]
+        except Exception as exc:
+            logger.warning("BGE sentence-transformers embedding failed; falling back to local hash: %s", exc)
+            self.provider = "local_hash"
+            self.model_name = "local-hash-v1"
+            return [self._embed_local_hash(text) for text in texts]
 
     def enrich_chunks(self, chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Attach embedding JSON metadata to chunk dicts before database save."""
@@ -250,8 +272,9 @@ class DocumentEmbeddingService:
                 heading_path = [heading_path]
         heading = " > ".join(str(part) for part in heading_path if str(part).strip())
         title = chunk.get("title", "")
+        search_text = chunk.get("search_text", "")
         content = chunk.get("content", "")
-        return f"{heading}\n{title}\n{content}".strip()
+        return f"{heading}\n{title}\n{search_text}\n{content}".strip()
 
     @staticmethod
     def _document_text(document: Dict[str, Any]) -> str:

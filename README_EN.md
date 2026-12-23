@@ -1,181 +1,144 @@
-<div align="center">
+# Enterprise Knowledge Base & Hybrid RAG Platform
 
-# vibe-blog
+An enterprise-oriented knowledge-base platform for multi-format document ingestion, permission-aware retrieval, cited answers, connector synchronization, retrieval observability, and reproducible evaluation.
 
-_Turn complex tech into stories everyone can understand._
+## Highlights
 
-**[中文](README.md) | English**
+- Ingests PDF, Word, PowerPoint, Markdown, and TXT documents.
+- Parses documents into structured content, parent-child chunks, summaries, and image evidence.
+- Combines BM25, vector, and image retrieval with Reciprocal Rank Fusion (RRF).
+- Supports optional Cross-Encoder reranking and parent-child context expansion.
+- Applies tenant, user, role, group, and role-inheritance permissions before retrieval.
+- Supports local-directory and Feishu connectors with checksum/revision-based incremental sync, retries, asynchronous jobs, and webhook-triggered refresh.
+- Returns citations, source metadata, retrieval traces, latency, permission-filtering information, and `NOT_FOUND` for unsupported questions.
+- Provides RAG Debug, index status, health/readiness checks, audit logs, and JSON/Markdown evaluation reports.
 
-[![Version](https://img.shields.io/badge/version-v0.1.0-4CAF50.svg)](https://github.com/sdbfhbw/vibe-blog)
-![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-3.0-000000?logo=flask&logoColor=white)
-
-</div>
-
-vibe-blog is a multi-agent long-form content generation project that connects retrieval, planning, drafting, code generation, illustration generation, review, and export into one runnable workflow.
-
-## Core Capabilities
-
-- Multi-agent workflow for research, planning, drafting, review, and assembly
-- Retrieval augmentation with source filtering and citation preparation
-- Long-form article generation with code blocks, Mermaid diagrams, and AI-generated illustrations
-- Frontend and backend integration with live progress, Markdown preview, and export support
-- Additional modules for retrieval, tutorial review, visual content, and publishing workflows
-
-## Tech Stack
-
-### Backend
-
-- Python 3.10+
-- Flask
-- LangGraph
-- Jinja2
-- Server-Sent Events
-
-### Frontend
-
-- Vue 3
-- Vite
-- TypeScript
-- Mermaid
-- Vitest
-
-### Related Services
-
-- OpenAI-compatible model APIs
-- Zhipu Search
-- Image generation service
-- Langfuse tracing
-
-## Quick Start
-
-### Option 1: Docker
-
-```bash
-cp backend/.env.example backend/.env
-docker compose -f docker/docker-compose.yml up -d
-```
-
-After startup:
-
-- Frontend: `http://localhost:3000`
-- API: `http://localhost:5000`
-
-### Option 2: Local Development
-
-1. Clone the repository
-
-```bash
-git clone https://github.com/sdbfhbw/vibe-blog
-cd vibe-blog
-```
-
-2. Create a virtual environment and install dependencies
-
-```bash
-python -m venv .venv
-pip install -r requirements-dev.txt
-npm run install:frontend
-```
-
-3. Configure environment variables
-
-```bash
-cp backend/.env.example backend/.env
-```
-
-4. Start the backend
-
-```bash
-cd backend
-python app.py
-```
-
-5. Start the frontend
-
-```bash
-cd frontend
-npm run dev
-```
-
-Default local endpoints:
-
-- Frontend: `http://localhost:5173`
-- API: `http://localhost:5001/api`
-
-## Environment Variables
-
-See [backend/.env.example](./backend/.env.example) for the full configuration. Common variables:
-
-| Variable | Description |
-| --- | --- |
-| `OPENAI_API_KEY` | OpenAI-compatible API key |
-| `OPENAI_API_BASE` | OpenAI-compatible API base URL |
-| `TEXT_MODEL` | Text generation model |
-| `ZAI_SEARCH_API_KEY` | Zhipu Search API key |
-| `NANO_BANANA_API_KEY` | Image generation service key |
-| `TRACE_ENABLED` | Enable Langfuse tracing |
-
-### API Key Safety
-
-- Keep real secrets in local `backend/.env` files or deployment secret managers
-- Commit only `backend/.env.example`, with placeholders instead of real values
-- Set `SECRET_KEY` explicitly in production
-- If a key is ever committed by mistake, revoke and rotate it immediately instead of only deleting the file
-
-## Project Structure
+## Architecture
 
 ```text
-vibe-blog/
-├── backend/
-│   ├── app.py                         # Flask application entrypoint
-│   ├── routes/                        # API routes
-│   ├── services/
-│   │   ├── blog_generator/            # Core multi-agent blog workflow
-│   │   │   ├── agents/                # Writer, Planner, Reviewer, and other agents
-│   │   │   ├── orchestrator/          # Workflow orchestration
-│   │   │   ├── services/              # Search, crawling, and source filtering
-│   │   │   ├── tools/                 # Agent tool wrappers
-│   │   │   └── workflow_configs/      # Workflow configuration
-│   │   ├── chat/                      # Chat and writing sessions
-│   │   ├── publishers/                # Publishing adapters
-│   │   └── task_queue/                # Scheduled jobs and queues
-│   ├── eval/                          # Retrieval evaluation scripts and datasets
-│   ├── tests/                         # Backend tests
-│   └── vibe_reviewer/                 # Tutorial quality review module
-├── frontend/
-│   ├── src/
-│   │   ├── components/                # UI components
-│   │   ├── composables/               # Reusable composition logic
-│   │   ├── services/                  # Frontend API wrappers
-│   │   ├── stores/                    # State management
-│   │   └── views/                     # Route-level views
-│   └── __tests__/                     # Frontend tests
-├── docker/                            # Docker deployment files
-├── docs/                              # Design and deployment notes
-├── tests/                             # End-to-end and cross-module tests
-├── requirements.txt                   # Backend runtime dependency entrypoint
-├── requirements-dev.txt               # Backend dev/test dependency entrypoint
-└── package.json                       # Frontend command entrypoint
+Documents / Connectors
+        ↓
+Parsing and normalization
+        ↓
+Structured chunks + document/image embeddings
+        ↓
+Permission filtering
+        ↓
+BM25 + vector + image recall
+        ↓
+RRF fusion → optional Cross-Encoder reranking
+        ↓
+Parent-child context expansion
+        ↓
+Cited answer or NOT_FOUND
+        ↓
+Audit logs and evaluation reports
 ```
 
-## Tests
+The backend supports OpenAI-compatible embeddings, local sentence-transformer models, and a deterministic local-hash provider for offline evaluation. The default offline evaluator uses SQLite and local-hash embeddings.
 
-```bash
-# backend
-pytest
+## Repository structure
 
-# frontend
-npm run test:frontend
+```text
+backend/
+├─ api/             Flask application and service initialization
+├─ routes/          Knowledge-base, connector, queue, and evaluation APIs
+├─ services/        Parsing, ingestion, embeddings, retrieval, ACL, and connectors
+├─ eval/            Gold queries, retrieval evaluation, ablation, and failure analysis
+├─ demo_data/       Synthetic documents for local demonstrations
+└─ tests/            Backend unit, API, ACL, retrieval, and evaluation tests
+frontend/           Knowledge-base console, RAG Debug, evaluation dashboard
+docker/             Docker Compose, backend/frontend images, and Nginx config
+docs/               Demo playbooks and implementation plans
 ```
 
-## Related Docs
+## Quick start
 
-- [CHANGELOG.md](./CHANGELOG.md)
-- [TESTING.md](./TESTING.md)
-- [CONTRIBUTING.md](./CONTRIBUTING.md)
-- [SECURITY.md](./SECURITY.md)
+### Local development
 
-## License
+```powershell
+Copy-Item backend/.env.example backend/.env
 
-[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
+cd frontend
+npm.cmd install
+npm.cmd run build
+
+cd ..
+.\.venv\Scripts\python.exe backend/app.py
+```
+
+The backend is available at `http://127.0.0.1:5001`. To run the frontend development server:
+
+```powershell
+cd frontend
+npm.cmd run dev
+```
+
+The frontend is available at `http://127.0.0.1:5173`.
+
+### Docker Compose
+
+```powershell
+docker-compose -f docker/docker-compose.yml up -d --build
+```
+
+The Compose stack includes the backend, frontend, Chroma, PostgreSQL, Redis, and Nginx services.
+
+## Five-minute demo
+
+```powershell
+.\.venv\Scripts\python.exe backend/demo_data/generate_demo_assets.py
+```
+
+1. Upload a Markdown, TXT, PDF, Word, or PowerPoint document in the knowledge-base console.
+2. Wait for parsing and indexing to move the document from `pending` to `ready`.
+3. Run a local-directory connector sync and modify a source file to demonstrate checksum-based refresh.
+4. Query with different tenant/user/role/group headers to verify permission filtering.
+5. Inspect citations, source metadata, retrieval traces, and `NOT_FOUND` behavior.
+6. Open RAG Debug and RAG Eval to inspect retrieval stages and failed cases.
+
+## Reproducible evaluation
+
+The repository contains a deterministic Gold Query evaluation workflow:
+
+- 15 evaluation documents;
+- 197 generated chunks;
+- 120 Gold Queries: 115 positive cases and 5 no-answer cases;
+- text, code, table, image, parent-child, document-recall, generation-topic, and no-answer categories.
+
+Run the evaluation with:
+
+```powershell
+.\.venv\Scripts\python.exe backend/eval/run_gold_retrieval_eval.py
+```
+
+The current checked-in result reports:
+
+| Metric | Result |
+| --- | ---: |
+| Document Hit@5 | 0.6174 |
+| Chunk Hit@5 | 0.5913 |
+| MRR | 0.5230 |
+| No-answer accuracy | 1.0000 |
+
+An additional ablation workflow compares vector-only, BM25-only, RRF, Cross-Encoder reranking, parent-child context, and multimodal retrieval:
+
+```powershell
+.\.venv\Scripts\python.exe backend/eval/run_ablation_report.py --top-k 10 --output-dir backend/eval/reports
+```
+
+These numbers describe the checked-in reproducible evaluation corpus. They are not claims about the size or accuracy of a production enterprise corpus. Use the latest generated report when presenting results.
+
+## API health checks
+
+```text
+GET /health
+GET /ready
+GET /api/knowledge-base/indices/status
+```
+
+## Related documentation
+
+- [V2 demo playbook](docs/v2-demo-playbook.md)
+- [Evaluation workflow](backend/eval/README.md)
+- [Testing guide](TESTING.md)

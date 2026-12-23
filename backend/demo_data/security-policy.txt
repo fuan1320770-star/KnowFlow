@@ -1,0 +1,3 @@
+Atlas Security Policy
+
+Restricted documents require tenant, role, or group authorization. Every knowledge-base query is retained in the retrieval audit log.

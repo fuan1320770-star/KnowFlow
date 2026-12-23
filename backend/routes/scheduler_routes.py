@@ -33,8 +33,8 @@ def init_scheduler_routes(scheduler):
 
 
 def _run_async(coro):
-    import asyncio
-    return asyncio.run(coro)
+    from utils.async_runtime import run_coroutine_sync
+    return run_coroutine_sync(coro)
 
 
 @scheduler_bp.route('/tasks', methods=['POST'])
@@ -46,8 +46,15 @@ def create_scheduled_task():
         return jsonify({'error': '缺少 name 参数'}), 400
     if not data.get('trigger') or not data['trigger'].get('type'):
         return jsonify({'error': '缺少 trigger 配置'}), 400
-    if not data.get('generation') or not data['generation'].get('topic'):
+    if (data.get('publish') or {}).get('history_id') and not data.get('generation'):
+        data['generation'] = {'topic': ''}
+    if not (data.get('publish') or {}).get('history_id') and (not data.get('generation') or not data['generation'].get('topic')):
         return jsonify({'error': '缺少 generation.topic'}), 400
+
+    publish_config = data.get('publish') or {}
+    if publish_config.get('require_review') and publish_config.get('notify_channel') == 'feishu':
+        if not publish_config.get('notify_target') or not data.get('user_id'):
+            return jsonify({'error': '飞书审核任务需要 publish.notify_target(chat_id) 和 user_id(open_id)'}), 400
 
     job = _run_async(_scheduler.add(data))
     return jsonify({
@@ -80,6 +87,7 @@ def list_scheduled_tasks():
             'last_error': j.state.last_error,
             'consecutive_errors': j.state.consecutive_errors,
             'generation': j.generation.model_dump(),
+            'publish': j.publish.model_dump(),
             'tags': j.tags,
         }
         for j in jobs

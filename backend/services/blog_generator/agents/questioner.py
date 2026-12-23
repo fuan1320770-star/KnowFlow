@@ -154,12 +154,13 @@ class QuestionerAgent:
         default_result = {
             "scores": {
                 "information_density": 7,
-                "logical_coherence": 7,
-                "professional_depth": 7,
+                "section_structure": 7,
+                "support_clarity": 7,
                 "expression_quality": 7,
             },
             "overall_quality": 7.0,
-            "specific_issues": [],
+            "blocking_issues": [],
+            "minor_notes": [],
             "improvement_suggestions": [],
         }
 
@@ -186,7 +187,8 @@ class QuestionerAgent:
             eval_result = {
                 "scores": scores,
                 "overall_quality": overall,
-                "specific_issues": result.get("specific_issues", []),
+                "blocking_issues": result.get("blocking_issues", [])[:2],
+                "minor_notes": (result.get("minor_notes", []) + result.get("specific_issues", []))[:3],
                 "improvement_suggestions": result.get("improvement_suggestions", []),
             }
 

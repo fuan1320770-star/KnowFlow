@@ -400,13 +400,15 @@ class WriterAgent:
 
         Args:
             original_content: 原始章节内容
-            critique: 评估结果，包含 scores/specific_issues/improvement_suggestions
+            critique: 评估结果，包含 scores/blocking_issues/improvement_suggestions
             section_title: 章节标题
 
         Returns:
             修改后的章节内容
         """
-        issues = critique.get("specific_issues", [])
+        issues = critique.get("blocking_issues")
+        if issues is None:
+            issues = critique.get("specific_issues", [])
         suggestions = critique.get("improvement_suggestions", [])
         if not issues and not suggestions:
             return original_content

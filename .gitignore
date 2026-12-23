@@ -8,6 +8,7 @@
 *.pem
 *.key
 backend/secrets/
+backend/publish_cookies.json
 
 # 测试覆盖率产物
 .coverage

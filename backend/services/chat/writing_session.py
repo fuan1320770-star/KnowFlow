@@ -7,7 +7,13 @@ import uuid
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timezone
 from typing import Optional, List
-import sqlite3
+
+from services.db.connection import (
+    MysqlConnection,
+    SqliteConnection,
+    connect_mysql,
+    is_mysql_backend,
+)
 
 
 @dataclass
@@ -21,31 +27,39 @@ class WritingSession:
     outline: Optional[dict] = None
     sections: List[dict] = field(default_factory=list)
     search_results: List[dict] = field(default_factory=list)
+    document_ids: List[str] = field(default_factory=list)
     research_summary: Optional[str] = None
     key_concepts: List[str] = field(default_factory=list)
     code_blocks: List[dict] = field(default_factory=list)
     images: List[dict] = field(default_factory=list)
     markdown_content: str = ""
+    active_task_id: str = ""
+    publish_results: List[dict] = field(default_factory=list)
     status: str = "created"
     created_at: str = ""
     updated_at: str = ""
 
 
 # JSON 序列化的字段列表
-_JSON_FIELDS = {"outline", "sections", "search_results", "key_concepts", "code_blocks", "images"}
+_JSON_FIELDS = {
+    "outline", "sections", "search_results", "document_ids",
+    "key_concepts", "code_blocks", "images", "publish_results",
+}
 
 # 所有可更新的字段
 _ALL_FIELDS = {
     "topic", "user_id", "article_type", "target_audience", "target_length",
-    "outline", "sections", "search_results", "research_summary",
-    "key_concepts", "code_blocks", "images", "markdown_content", "status",
+    "outline", "sections", "search_results", "document_ids", "research_summary",
+    "key_concepts", "code_blocks", "images", "markdown_content", "active_task_id", "publish_results", "status",
 }
 
 
 class WritingSessionManager:
-    def __init__(self, db_path: str = ":memory:"):
-        self._conn = sqlite3.connect(db_path, check_same_thread=False)
-        self._conn.row_factory = sqlite3.Row
+    def __init__(self, db_path: str = ":memory:", force_sqlite: bool = False):
+        if force_sqlite or not is_mysql_backend():
+            self._conn = SqliteConnection(db_path)
+        else:
+            self._conn = connect_mysql()
         self._create_table()
 
     def _create_table(self):
@@ -60,11 +74,14 @@ class WritingSessionManager:
                 outline TEXT,
                 sections TEXT,
                 search_results TEXT,
+                document_ids TEXT,
                 research_summary TEXT,
                 key_concepts TEXT,
                 code_blocks TEXT,
                 images TEXT,
                 markdown_content TEXT DEFAULT '',
+                active_task_id TEXT DEFAULT '',
+                publish_results TEXT,
                 status TEXT DEFAULT 'created',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
@@ -74,21 +91,27 @@ class WritingSessionManager:
         self._migrate()
 
     def _migrate(self):
-        cursor = self._conn.execute("PRAGMA table_info(writing_sessions)")
-        columns = {row[1] for row in cursor.fetchall()}
+        columns = set(self._conn.dialect.table_columns(self._conn, "writing_sessions"))
         if "user_id" not in columns:
             self._conn.execute("ALTER TABLE writing_sessions ADD COLUMN user_id TEXT DEFAULT ''")
             self._conn.commit()
-        if "markdown_content" not in columns:
-            self._conn.execute("ALTER TABLE writing_sessions ADD COLUMN markdown_content TEXT DEFAULT ''")
-            self._conn.commit()
+        migrations = {
+            "document_ids": "TEXT",
+            "markdown_content": "TEXT DEFAULT ''",
+            "active_task_id": "TEXT DEFAULT ''",
+            "publish_results": "TEXT",
+        }
+        for name, ddl in migrations.items():
+            if name not in columns:
+                self._conn.execute(f"ALTER TABLE writing_sessions ADD COLUMN {name} {ddl}")
+                self._conn.commit()
 
-    def _row_to_session(self, row: sqlite3.Row) -> WritingSession:
+    def _row_to_session(self, row) -> WritingSession:
         d = dict(row)
         for f in _JSON_FIELDS:
             if d.get(f) is not None:
                 d[f] = json.loads(d[f])
-            elif f in ("sections", "search_results", "key_concepts", "code_blocks", "images"):
+            elif f in ("sections", "search_results", "document_ids", "key_concepts", "code_blocks", "images", "publish_results"):
                 d[f] = []
         return WritingSession(**d)
 

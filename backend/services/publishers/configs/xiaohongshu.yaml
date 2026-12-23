@@ -6,6 +6,11 @@ platform:
   name: 小红书
   editor_url: https://creator.xiaohongshu.com/publish/publish?source=official
   cookie_domain: .xiaohongshu.com
+  auth_cookie_names:
+    - web_session
+    - access-token-creator.xiaohongshu.com
+    - galaxy.creator.beaker.session.id
+    - galaxy_creator_session_id
 
 # 登录检测
 login_check:
