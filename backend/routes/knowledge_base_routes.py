@@ -97,6 +97,29 @@ def upload_document():
         return jsonify({'success': False, 'error': 'file is required'}), 400
     if not is_supported_document(file.filename):
         return jsonify({'success': False, 'error': 'supported formats: pdf, docx, pptx, md, txt'}), 400
+    principal = _principal()
+    is_admin = 'admin' in (principal.get('role_ids') or [])
+    incoming_bytes = int(request.content_length or 0)
+    try:
+        from services.auth.quotas import get_user_quota_service
+        quota_decision = get_user_quota_service().check_kb_upload_quota(
+            principal.get('user_id', 'anonymous'),
+            incoming_bytes=incoming_bytes,
+            is_admin=is_admin,
+        )
+        if not quota_decision.allowed:
+            resp = jsonify({
+                'success': False,
+                'error': 'knowledge-base quota exceeded',
+                'reason': quota_decision.reason,
+                'quota': quota_decision.to_dict(),
+            })
+            resp.status_code = 429
+            resp.headers['Retry-After'] = str(max(1, quota_decision.retry_after or 60))
+            return resp
+    except Exception:
+        pass
+
     filename = secure_filename(file.filename) or 'document'
     upload_dir = Path(current_app.config.get('UPLOAD_FOLDER') or Path(__file__).resolve().parents[1] / 'uploads')
     upload_dir.mkdir(parents=True, exist_ok=True)
@@ -107,17 +130,38 @@ def upload_document():
         suffix += 1
     file.save(target)
     body = request.form.to_dict()
-    principal = _principal()
+    default_vis = (os.getenv('KB_DEFAULT_VISIBILITY', 'private').strip().lower() or 'private')
+    if principal.get('user_id', 'anonymous') == 'anonymous' and 'visibility' not in body:
+        default_vis = 'tenant'
     metadata = {
         **principal,
         'owner_id': principal.get('user_id', 'anonymous'),
-        'visibility': body.get('visibility', 'tenant'),
+        'visibility': (body.get('visibility') or default_vis).strip().lower(),
         'allowed_user_ids': [value.strip() for value in body.get('allowed_user_ids', '').split(',') if value.strip()],
         'allowed_role_ids': [value.strip() for value in body.get('allowed_role_ids', '').split(',') if value.strip()],
         'allowed_group_ids': [value.strip() for value in body.get('allowed_group_ids', '').split(',') if value.strip()],
     }
     document_id = create_document_from_path(str(target), filename, current_app._get_current_object(), True, metadata)
-    return jsonify({'success': True, 'document_id': document_id, 'status': 'pending'}), 202
+    get_retrieval_pipeline_service().invalidate_cache(principal.get('tenant_id', 'default'))
+    return jsonify({'success': True, 'document_id': document_id, 'status': 'pending', 'visibility': metadata['visibility']}), 202
+
+
+@knowledge_base_bp.get('/quota')
+def knowledge_base_quota():
+    """Return current user's knowledge-base usage and configured quota limits."""
+    from services.database_service import get_db_service
+    from services.auth.quotas import get_user_quota_service
+    principal = _principal()
+    uid = principal.get('user_id', 'anonymous')
+    quota_svc = get_user_quota_service()
+    usage = get_db_service().get_user_kb_usage(uid) if uid != 'anonymous' else {'document_count': 0, 'total_bytes': 0, 'daily_uploads': 0}
+    return jsonify({
+        'success': True,
+        'user_id': uid,
+        'tenant_id': principal.get('tenant_id', 'default'),
+        'usage': usage,
+        'limits': quota_svc.get_kb_quota_limits(),
+    })
 
 
 @knowledge_base_bp.get('/documents')
@@ -146,27 +190,52 @@ def query():
     question = str(body.get('query') or body.get('question') or '').strip()
     if not question:
         return jsonify({'success': False, 'error': 'query is required'}), 400
+    principal = _principal()
+    if os.getenv('KB_QUERY_RATE_LIMIT_ENABLED', 'false').lower() == 'true' or os.getenv('RATE_LIMIT_PER_USER', 'false').lower() == 'true':
+        try:
+            from services.auth.quotas import get_user_quota_service
+            uid = principal.get('user_id', 'anonymous')
+            if uid != 'anonymous' and not get_user_quota_service().acquire_user_token(uid, domain='kb_query'):
+                resp = jsonify({'success': False, 'error': 'query rate limit exceeded'})
+                resp.status_code = 429
+                resp.headers['Retry-After'] = '5'
+                return resp
+        except Exception:
+            pass
     options = body.get('options') if isinstance(body.get('options'), dict) else {}
-    result = get_retrieval_pipeline_service().retrieve(question, _principal(), max(1, min(int(body.get('top_k', 6)), 12)), options)
+    result = get_retrieval_pipeline_service().retrieve(question, principal, max(1, min(int(body.get('top_k', 6)), 12)), options)
     return jsonify({'success': True, 'citations': result['results'], **result})
 
 
 @knowledge_base_bp.get('/debug/retrievals')
 def retrieval_debug():
-    """Recent retrieval audit records for the knowledge-base debug console."""
+    """Recent retrieval audit records scoped by tenant and user (admins see full tenant)."""
     from services.database_service import get_db_service
     limit = max(1, min(int(request.args.get('limit', 30)), 100))
-    audits = get_db_service().list_retrieval_audits(limit)
-    tenant_id = _principal()['tenant_id']
-    return jsonify({'success': True, 'retrievals': [item for item in audits if item['tenant_id'] == tenant_id]})
+    principal = _principal()
+    is_admin = 'admin' in (principal.get('role_ids') or [])
+    audits = get_db_service().list_retrieval_audits(
+        limit=limit,
+        tenant_id=principal['tenant_id'],
+        user_id=principal['user_id'],
+        is_admin=is_admin,
+    )
+    return jsonify({'success': True, 'retrievals': audits})
 
 
 @knowledge_base_bp.get('/observability/summary')
 def observability_summary():
-    """Tenant-scoped rolling retrieval metrics for the operations console."""
+    """Tenant/user-scoped rolling retrieval metrics for the operations console."""
     from services.database_service import get_db_service
-    tenant_id = _principal()['tenant_id']
-    audits = [item for item in get_db_service().list_retrieval_audits(200) if item['tenant_id'] == tenant_id]
+    principal = _principal()
+    tenant_id = principal['tenant_id']
+    is_admin = 'admin' in (principal.get('role_ids') or [])
+    audits = get_db_service().list_retrieval_audits(
+        limit=200,
+        tenant_id=tenant_id,
+        user_id=principal['user_id'],
+        is_admin=is_admin,
+    )
     count = len(audits)
     summary = {
         'queries': count,
@@ -213,7 +282,13 @@ def index_status():
 def dashboard():
     from services.database_service import get_db_service
     db = get_db_service()
-    docs = db.list_accessible_documents(**_principal())
+    principal = _principal()
+    is_admin = 'admin' in (principal.get('role_ids') or [])
+    docs = db.list_accessible_documents(**principal)
     chunks = sum(len(db.get_chunks_by_document(item['id'])) for item in docs)
-    sync_records = db.list_sync_records()
+    sync_records = db.list_sync_records(
+        tenant_id=principal['tenant_id'],
+        owner_id=principal['user_id'],
+        is_admin=is_admin,
+    )
     return jsonify({'success': True, 'metrics': {'documents': len(docs), 'chunks': chunks, 'ready_documents': sum(item.get('status') == 'ready' for item in docs), 'connectors': len({item['connector_id'] for item in sync_records}), 'failed_syncs': sum(item.get('sync_status') == 'error' for item in sync_records)}, 'sync_records': sync_records[:10]})

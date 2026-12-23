@@ -1,9 +1,12 @@
 """Permission-aware Hybrid RAG retrieval, answer generation and auditing."""
 from __future__ import annotations
 
+import hashlib
+import json
 import os
+import threading
 import time
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from services.cross_encoder_rerank_service import get_cross_encoder_rerank_service
 from services.document_embedding_service import DocumentEmbeddingService, get_document_embedding_service
@@ -13,6 +16,95 @@ from services.elasticsearch_retrieval_service import get_elasticsearch_retrieval
 
 
 class RetrievalPipelineService:
+    def __init__(self):
+        self._cache_lock = threading.Lock()
+        self._local_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+        self._tenant_versions: Dict[str, int] = {}
+
+    def invalidate_cache(self, tenant_id: str = "default") -> None:
+        """Bump tenant retrieval cache version so updated documents are immediately visible."""
+        tid = tenant_id or "default"
+        with self._cache_lock:
+            self._tenant_versions[tid] = self._tenant_versions.get(tid, 0) + 1
+            self._local_cache.clear()
+        try:
+            from services.redis_client import get_redis_client
+            client = get_redis_client()
+            if client is not None:
+                client.incr(f"vb:kb:ver:{tid}")
+        except Exception:
+            pass
+
+    def _cache_ttl(self) -> int:
+        try:
+            return max(0, int(os.getenv("KB_QUERY_CACHE_TTL_SECONDS", "0")))
+        except ValueError:
+            return 0
+
+    def _cache_key(self, query: str, principal: Dict[str, Any], top_k: int, options: Dict[str, Any]) -> str:
+        tenant_id = str(principal.get("tenant_id") or "default")
+        ver = self._tenant_versions.get(tenant_id, 0)
+        try:
+            from services.redis_client import get_redis_client
+            client = get_redis_client()
+            if client is not None:
+                raw_ver = client.get(f"vb:kb:ver:{tenant_id}")
+                if raw_ver is not None:
+                    ver = int(raw_ver)
+        except Exception:
+            pass
+        payload = {
+            "v": ver,
+            "tenant_id": tenant_id,
+            "user_id": str(principal.get("user_id") or "anonymous"),
+            "role_ids": sorted(str(r) for r in (principal.get("role_ids") or [])),
+            "group_ids": sorted(str(g) for g in (principal.get("group_ids") or [])),
+            "query": query,
+            "top_k": top_k,
+            "options": options,
+        }
+        digest = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:24]
+        return f"vb:kb:q:{tenant_id}:{digest}"
+
+    def _cache_get(self, key: str) -> Optional[Dict[str, Any]]:
+        try:
+            from services.redis_client import get_redis_client
+            client = get_redis_client()
+            if client is not None:
+                raw = client.get(key)
+                if raw:
+                    data = json.loads(raw)
+                    data["cache_hit"] = True
+                    return data
+        except Exception:
+            pass
+        now = time.time()
+        with self._cache_lock:
+            entry = self._local_cache.get(key)
+            if entry and entry[0] > now:
+                data = json.loads(json.dumps(entry[1], ensure_ascii=False))
+                data["cache_hit"] = True
+                return data
+            if entry:
+                self._local_cache.pop(key, None)
+        return None
+
+    def _cache_set(self, key: str, value: Dict[str, Any], ttl: int) -> None:
+        if ttl <= 0:
+            return
+        try:
+            from services.redis_client import get_redis_client
+            client = get_redis_client()
+            if client is not None:
+                client.setex(key, ttl, json.dumps(value, ensure_ascii=False))
+                return
+        except Exception:
+            pass
+        with self._cache_lock:
+            if len(self._local_cache) >= 256:
+                self._local_cache.pop(next(iter(self._local_cache)), None)
+            self._local_cache[key] = (time.time() + ttl, json.loads(json.dumps(value, ensure_ascii=False)))
+
     def retrieve(self, query: str, principal: Dict[str, Any], top_k: int = 6, options: Dict[str, Any] | None = None) -> Dict[str, Any]:
         from services.database_service import get_db_service
 
@@ -21,6 +113,12 @@ class RetrievalPipelineService:
         rewrites = self._rewrites(query, options)
         if not query:
             return self._empty(query, rewrites, 0, started)
+        ttl = self._cache_ttl()
+        cache_key = self._cache_key(query, principal, top_k, options) if ttl > 0 else ""
+        if cache_key:
+            cached = self._cache_get(cache_key)
+            if cached is not None:
+                return cached
         db = get_db_service()
         total_ready_documents = len(db.list_ready_documents_for_retrieval())
         documents = db.list_accessible_documents(
@@ -46,10 +144,10 @@ class RetrievalPipelineService:
         stages: Dict[str, List[Dict[str, Any]]] = {}
         if chunks:
             stage_started = time.perf_counter()
-            stages["bm25"] = self._merge_rewrites(rewrites, lambda q: elasticsearch.rank_chunks(q, chunks, candidate_k) or hybrid.rank_bm25(q, chunks, candidate_k), candidate_k)
+            stages["bm25"] = self._merge_rewrites(rewrites, lambda q: elasticsearch.rank_chunks(q, chunks, candidate_k, principal=principal) or hybrid.rank_bm25(q, chunks, candidate_k), candidate_k)
             timings['bm25_ms'] = round((time.perf_counter() - stage_started) * 1000)
             stage_started = time.perf_counter()
-            stages["vector"] = self._merge_rewrites(rewrites, lambda q: elasticsearch.rank_vector_chunks(q, chunks, embedding, candidate_k) or store.query_chunks(q, chunks, embedding, candidate_k) or embedding.rank_chunks(q, chunks, candidate_k), candidate_k)
+            stages["vector"] = self._merge_rewrites(rewrites, lambda q: elasticsearch.rank_vector_chunks(q, chunks, embedding, candidate_k, principal=principal) or store.query_chunks(q, chunks, embedding, candidate_k) or embedding.rank_chunks(q, chunks, candidate_k), candidate_k)
             timings['vector_ms'] = round((time.perf_counter() - stage_started) * 1000)
             for item in stages["vector"]:
                 item["_vector_score"] = item.get("relevance_score", 0.0)
@@ -92,6 +190,8 @@ class RetrievalPipelineService:
             "trace": self._trace(stages, document_hits, results, started, timings, answer, total_ready_documents - len(documents), rerank_enabled, generation_enabled),
         }
         self._audit(db, principal, response)
+        if cache_key:
+            self._cache_set(cache_key, response, ttl)
         return response
 
     @staticmethod

@@ -378,6 +378,74 @@ class UserQuotaService:
             logger.debug("每用户限流检查失败（放行）: %s", exc)
             return True
 
+    # ── 知识库每用户配额（文档数 / 存储字节 / 日上传解析上限） ──
+
+    def get_kb_quota_limits(self) -> Dict[str, int]:
+        max_docs = _env_int("KB_USER_MAX_DOCUMENTS", 200)
+        max_storage_mb = _env_int("KB_USER_MAX_STORAGE_MB", 500)
+        daily_uploads = _env_int("KB_USER_DAILY_UPLOAD_LIMIT", 100)
+        return {
+            "max_documents": max_docs,
+            "max_storage_bytes": max(0, max_storage_mb) * 1024 * 1024,
+            "daily_upload_limit": daily_uploads,
+        }
+
+    def check_kb_upload_quota(
+        self,
+        user_id: str,
+        incoming_bytes: int = 0,
+        is_admin: bool = False,
+        db_service=None,
+    ) -> QuotaDecision:
+        """检查用户上传文档是否超出知识库配额（文档总数 / 总存储空间 / 日上传次数）。"""
+        if is_admin or os.getenv("USER_QUOTA_ENABLED", "true").lower() == "false":
+            return QuotaDecision(allowed=True)
+        uid = (user_id or "").strip()
+        if not uid or uid == "anonymous":
+            return QuotaDecision(allowed=True)
+
+        limits = self.get_kb_quota_limits()
+        if db_service is None:
+            from services.database_service import get_db_service
+            db_service = get_db_service()
+
+        usage = db_service.get_user_kb_usage(uid)
+        max_docs = limits["max_documents"]
+        if max_docs > 0 and usage["document_count"] >= max_docs:
+            return QuotaDecision(
+                allowed=False,
+                reason="kb_max_documents_exceeded",
+                retry_after=3600,
+                limit=max_docs,
+                used=usage["document_count"],
+            )
+
+        max_bytes = limits["max_storage_bytes"]
+        if max_bytes > 0 and (usage["total_bytes"] + max(0, int(incoming_bytes))) > max_bytes:
+            return QuotaDecision(
+                allowed=False,
+                reason="kb_storage_limit_exceeded",
+                retry_after=3600,
+                limit=max_bytes,
+                used=usage["total_bytes"],
+            )
+
+        daily_limit = limits["daily_upload_limit"]
+        if daily_limit > 0 and usage["daily_uploads"] >= daily_limit:
+            return QuotaDecision(
+                allowed=False,
+                reason="kb_daily_upload_limit_exceeded",
+                retry_after=3600,
+                limit=daily_limit,
+                used=usage["daily_uploads"],
+            )
+
+        return QuotaDecision(
+            allowed=True,
+            limit=max_docs,
+            used=usage["document_count"],
+        )
+
 
 def get_user_quota_service() -> UserQuotaService:
     global _quota_service

@@ -115,16 +115,41 @@ class ElasticsearchRetrievalService:
         except (TypeError, ValueError, json.JSONDecodeError):
             return []
 
-    def rank_chunks(self, query: str, chunks: List[Dict[str, Any]], top_k: int) -> List[Dict[str, Any]]:
+    @staticmethod
+    def build_acl_filter(principal: Optional[Dict[str, Any]] = None, allowed_document_ids: Optional[List[str]] = None) -> Dict[str, Any]:
+        """Build native Elasticsearch bool filter for tenant + ACL + optional document_id scoping."""
+        filters: List[Dict[str, Any]] = []
+        if allowed_document_ids:
+            filters.append({"terms": {"document_id": sorted({str(d) for d in allowed_document_ids if d})}})
+        if principal:
+            tenant_id = str(principal.get("tenant_id") or "default")
+            user_id = str(principal.get("user_id") or "anonymous")
+            role_ids = [str(r) for r in (principal.get("role_ids") or []) if r]
+            group_ids = [str(g) for g in (principal.get("group_ids") or []) if g]
+            filters.append({"term": {"tenant_id": tenant_id}})
+            should: List[Dict[str, Any]] = [
+                {"terms": {"visibility": ["tenant", "public"]}},
+                {"term": {"owner_id": user_id}},
+                {"bool": {"must": [{"term": {"visibility": "restricted"}}, {"term": {"allowed_user_ids": user_id}}]}},
+            ]
+            if role_ids:
+                should.append({"bool": {"must": [{"term": {"visibility": "restricted"}}, {"terms": {"allowed_role_ids": role_ids}}]}})
+            if group_ids:
+                should.append({"bool": {"must": [{"term": {"visibility": "restricted"}}, {"terms": {"allowed_group_ids": group_ids}}]}})
+            filters.append({"bool": {"should": should, "minimum_should_match": 1}})
+        return {"bool": {"filter": filters}}
+
+    def rank_chunks(self, query: str, chunks: List[Dict[str, Any]], top_k: int, principal: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
         if not chunks or not self.ensure_index():
             return []
         allowed_document_ids = list({str(chunk.get("document_id", "")) for chunk in chunks if chunk.get("document_id")})
         if not allowed_document_ids:
             return []
         try:
+            acl_filter = self.build_acl_filter(principal=principal, allowed_document_ids=allowed_document_ids)
             response = self._get_client().search(index=self.index_name, size=top_k, query={"bool": {
                 "must": [{"multi_match": {"query": query, "fields": ["search_text^2", "content"]}}],
-                "filter": [{"terms": {"document_id": allowed_document_ids}}],
+                "filter": acl_filter["bool"]["filter"],
             }})
             by_id = {str(chunk.get("id") or chunk.get("chunk_id")): dict(chunk) for chunk in chunks}
             results = []
@@ -139,8 +164,8 @@ class ElasticsearchRetrievalService:
             logger.warning("Elasticsearch search failed: %s", exc)
             return []
 
-    def rank_vector_chunks(self, query: str, chunks: List[Dict[str, Any]], embedding_service, top_k: int) -> List[Dict[str, Any]]:
-        """Run KNN within the document IDs allowed by the prior ACL query."""
+    def rank_vector_chunks(self, query: str, chunks: List[Dict[str, Any]], embedding_service, top_k: int, principal: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+        """Run KNN within the document IDs and ACL scope allowed by the prior ACL query."""
         if not self.vector_enabled or not chunks or not self.ensure_index():
             return []
         allowed_document_ids = sorted({str(chunk.get("document_id", "")) for chunk in chunks if chunk.get("document_id")})
@@ -151,13 +176,18 @@ class ElasticsearchRetrievalService:
             if len(query_vector) != self.vector_dim:
                 logger.warning("Elasticsearch vector search skipped: expected dim=%s, got dim=%s", self.vector_dim, len(query_vector))
                 return []
+            knn_filter = (
+                self.build_acl_filter(principal=principal, allowed_document_ids=allowed_document_ids)
+                if principal
+                else {"terms": {"document_id": allowed_document_ids}}
+            )
             response = self._get_client().search(
                 index=self.index_name,
                 size=top_k,
                 knn={
                     "field": "embedding", "query_vector": query_vector, "k": top_k,
                     "num_candidates": max(100, top_k * 3),
-                    "filter": {"terms": {"document_id": allowed_document_ids}},
+                    "filter": knn_filter,
                 },
             )
             by_id = {str(chunk.get("id") or chunk.get("chunk_id")): dict(chunk) for chunk in chunks}

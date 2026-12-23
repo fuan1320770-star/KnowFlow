@@ -163,6 +163,8 @@ class DatabaseService:
                     connector_id TEXT NOT NULL,
                     source_id TEXT NOT NULL,
                     document_id TEXT,
+                    tenant_id TEXT DEFAULT 'default',
+                    owner_id TEXT DEFAULT 'anonymous',
                     checksum TEXT,
                     revision TEXT,
                     sync_status TEXT NOT NULL,
@@ -176,6 +178,8 @@ class DatabaseService:
                 CREATE TABLE IF NOT EXISTS connector_sync_jobs (
                     id TEXT PRIMARY KEY,
                     connector_id TEXT NOT NULL,
+                    tenant_id TEXT DEFAULT 'default',
+                    owner_id TEXT DEFAULT 'anonymous',
                     payload TEXT NOT NULL,
                     status TEXT NOT NULL,
                     progress INTEGER NOT NULL DEFAULT 0,
@@ -189,6 +193,8 @@ class DatabaseService:
                 CREATE TABLE IF NOT EXISTS connector_sync_schedules (
                     id TEXT PRIMARY KEY,
                     connector_id TEXT NOT NULL,
+                    tenant_id TEXT DEFAULT 'default',
+                    owner_id TEXT DEFAULT 'anonymous',
                     payload TEXT NOT NULL,
                     interval_seconds INTEGER NOT NULL,
                     enabled INTEGER NOT NULL DEFAULT 1,
@@ -204,6 +210,8 @@ class DatabaseService:
                     id TEXT PRIMARY KEY,
                     job_id TEXT NOT NULL,
                     connector_id TEXT NOT NULL,
+                    tenant_id TEXT DEFAULT 'default',
+                    owner_id TEXT DEFAULT 'anonymous',
                     payload TEXT NOT NULL,
                     error_message TEXT NOT NULL,
                     attempt_count INTEGER NOT NULL,
@@ -424,6 +432,18 @@ class DatabaseService:
                 if col_name not in document_columns:
                     logger.info(f"迁移数据库：添加 documents.{col_name} 列")
                     conn.execute(f"ALTER TABLE documents ADD COLUMN {col_name} {col_type}")
+
+            for table_name in (
+                'connector_sync_records',
+                'connector_sync_jobs',
+                'connector_sync_schedules',
+                'connector_sync_dead_letters',
+            ):
+                cols = self._table_columns(conn, table_name)
+                if 'tenant_id' not in cols:
+                    conn.execute(f"ALTER TABLE {table_name} ADD COLUMN tenant_id TEXT DEFAULT 'default'")
+                if 'owner_id' not in cols:
+                    conn.execute(f"ALTER TABLE {table_name} ADD COLUMN owner_id TEXT DEFAULT 'anonymous'")
 
             cursor = conn.execute("PRAGMA table_info(knowledge_chunks)")
             chunk_columns = [row[1] for row in cursor.fetchall()]
@@ -828,35 +848,75 @@ class DatabaseService:
     def list_accessible_documents(self, tenant_id: str, user_id: str, role_ids: List[str], group_ids: Optional[List[str]] = None) -> List[Dict[str, Any]]:
         candidates = self.list_ready_documents_for_retrieval()
         allowed = []
+        admin_bypass = (
+            os.getenv('KB_ADMIN_BYPASS_ACL', 'false').strip().lower() == 'true'
+            and 'admin' in (role_ids or [])
+        )
         for document in candidates:
             if document.get('tenant_id') not in (tenant_id, None, ''):
+                continue
+            if admin_bypass:
+                allowed.append(document)
                 continue
             visibility = document.get('visibility') or 'tenant'
             if visibility in ('tenant', 'public'):
                 allowed.append(document)
                 continue
+            owner_id = document.get('owner_id') or document.get('user_id')
+            if visibility == 'private':
+                if owner_id == user_id:
+                    allowed.append(document)
+                continue
             users = set(json.loads(document.get('allowed_user_ids') or '[]'))
             roles = set(json.loads(document.get('allowed_role_ids') or '[]'))
             groups = set(json.loads(document.get('allowed_group_ids') or '[]'))
-            if document.get('owner_id') == user_id or user_id in users or roles.intersection(role_ids) or groups.intersection(group_ids or []):
+            if owner_id == user_id or user_id in users or roles.intersection(role_ids) or groups.intersection(group_ids or []):
                 allowed.append(document)
         return allowed
 
+    def get_user_kb_usage(self, user_id: str) -> Dict[str, int]:
+        """统计指定用户在知识库中的文档总数、总存储字节数与今日上传次数。"""
+        uid = (user_id or '').strip()
+        if not uid:
+            return {'document_count': 0, 'total_bytes': 0, 'daily_uploads': 0}
+        today_prefix = datetime.now().strftime('%Y-%m-%d')
+        with self.get_connection() as conn:
+            row = conn.execute(
+                '''SELECT COUNT(*) AS cnt, COALESCE(SUM(file_size), 0) AS total_bytes
+                   FROM documents
+                   WHERE deleted_at IS NULL AND (owner_id = ? OR user_id = ?)''',
+                (uid, uid),
+            ).fetchone()
+            daily_row = conn.execute(
+                '''SELECT COUNT(*) AS cnt
+                   FROM documents
+                   WHERE (owner_id = ? OR user_id = ?) AND created_at >= ?''',
+                (uid, uid, today_prefix),
+            ).fetchone()
+        return {
+            'document_count': int((row['cnt'] if row else 0) or 0),
+            'total_bytes': int((row['total_bytes'] if row else 0) or 0),
+            'daily_uploads': int((daily_row['cnt'] if daily_row else 0) or 0),
+        }
+
     def upsert_sync_record(self, connector_id: str, source_id: str, **values) -> Dict[str, Any]:
         record_id = f"sync_{uuid.uuid4().hex[:12]}"
+        tenant_id = values.get('tenant_id') or 'default'
+        owner_id = values.get('owner_id') or 'anonymous'
         with self.get_connection() as conn:
             conn.execute('''
                 INSERT INTO connector_sync_records
-                (id, connector_id, source_id, document_id, checksum, revision, sync_status, change_type, sync_duration_ms, error_message, last_synced_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                (id, connector_id, source_id, document_id, tenant_id, owner_id, checksum, revision, sync_status, change_type, sync_duration_ms, error_message, last_synced_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT(connector_id, source_id) DO UPDATE SET
-                    document_id=excluded.document_id, checksum=excluded.checksum, revision=excluded.revision,
+                    document_id=excluded.document_id, tenant_id=excluded.tenant_id, owner_id=excluded.owner_id,
+                    checksum=excluded.checksum, revision=excluded.revision,
                     sync_status=excluded.sync_status, change_type=excluded.change_type,
                     sync_duration_ms=excluded.sync_duration_ms, error_message=excluded.error_message,
                     last_synced_at=CURRENT_TIMESTAMP
-            ''', (record_id, connector_id, source_id, values.get('document_id'), values.get('checksum'),
-                  values.get('revision'), values.get('sync_status', 'success'), values.get('change_type'),
-                  values.get('sync_duration_ms'), values.get('error_message')))
+            ''', (record_id, connector_id, source_id, values.get('document_id'), tenant_id, owner_id,
+                  values.get('checksum'), values.get('revision'), values.get('sync_status', 'success'),
+                  values.get('change_type'), values.get('sync_duration_ms'), values.get('error_message')))
         return self.get_sync_record(connector_id, source_id) or {}
 
     def get_sync_record(self, connector_id: str, source_id: str) -> Optional[Dict[str, Any]]:
@@ -864,22 +924,36 @@ class DatabaseService:
             row = conn.execute('SELECT * FROM connector_sync_records WHERE connector_id = ? AND source_id = ?', (connector_id, source_id)).fetchone()
             return dict(row) if row else None
 
-    def list_sync_records(self, connector_id: str = None) -> List[Dict[str, Any]]:
+    def list_sync_records(
+        self,
+        connector_id: str = None,
+        tenant_id: str = None,
+        owner_id: str = None,
+        is_admin: bool = False,
+    ) -> List[Dict[str, Any]]:
         with self.get_connection() as conn:
-            sql = 'SELECT * FROM connector_sync_records'
-            args = []
+            clauses = ['1=1']
+            args: List[Any] = []
             if connector_id:
-                sql += ' WHERE connector_id = ?'
+                clauses.append('connector_id = ?')
                 args.append(connector_id)
-            sql += ' ORDER BY last_synced_at DESC'
+            if tenant_id:
+                clauses.append("(tenant_id = ? OR tenant_id IS NULL OR tenant_id = '')")
+                args.append(tenant_id)
+            if owner_id and owner_id != 'anonymous' and not is_admin:
+                clauses.append('owner_id = ?')
+                args.append(owner_id)
+            sql = 'SELECT * FROM connector_sync_records WHERE ' + ' AND '.join(clauses) + ' ORDER BY last_synced_at DESC'
             return [dict(row) for row in conn.execute(sql, args).fetchall()]
 
-    def create_sync_job(self, connector_id: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def create_sync_job(self, connector_id: str, payload: Dict[str, Any], tenant_id: str = None, owner_id: str = None) -> Dict[str, Any]:
         job_id = f'connector_job_{uuid.uuid4().hex[:16]}'
+        eff_tenant = tenant_id or (payload or {}).get('tenant_id') or 'default'
+        eff_owner = owner_id or (payload or {}).get('owner_id') or 'anonymous'
         with self.get_connection() as conn:
             conn.execute('''INSERT INTO connector_sync_jobs
-                (id, connector_id, payload, status, progress)
-                VALUES (?, ?, ?, 'queued', 0)''', (job_id, connector_id, json.dumps(payload, ensure_ascii=False)))
+                (id, connector_id, tenant_id, owner_id, payload, status, progress)
+                VALUES (?, ?, ?, ?, ?, 'queued', 0)''', (job_id, connector_id, eff_tenant, eff_owner, json.dumps(payload, ensure_ascii=False)))
         return self.get_sync_job(job_id) or {}
 
     def update_sync_job(self, job_id: str, *, status: str, progress: int, result: Dict[str, Any] = None, error_message: str = None, increment_attempt: bool = False) -> None:
@@ -899,19 +973,39 @@ class DatabaseService:
             job['result'] = json.loads(job.pop('result_json') or 'null')
             return job
 
-    def list_sync_jobs(self, limit: int = 50) -> List[Dict[str, Any]]:
+    def list_sync_jobs(
+        self,
+        limit: int = 50,
+        tenant_id: str = None,
+        owner_id: str = None,
+        is_admin: bool = False,
+    ) -> List[Dict[str, Any]]:
+        clauses = ['1=1']
+        args: List[Any] = []
+        if tenant_id:
+            clauses.append("(tenant_id = ? OR tenant_id IS NULL OR tenant_id = '')")
+            args.append(tenant_id)
+        if owner_id and owner_id != 'anonymous' and not is_admin:
+            clauses.append('owner_id = ?')
+            args.append(owner_id)
+        args.append(limit)
         with self.get_connection() as conn:
-            rows = conn.execute('SELECT * FROM connector_sync_jobs ORDER BY updated_at DESC LIMIT ?', (limit,)).fetchall()
+            rows = conn.execute(
+                'SELECT id FROM connector_sync_jobs WHERE ' + ' AND '.join(clauses) + ' ORDER BY updated_at DESC LIMIT ?',
+                args,
+            ).fetchall()
         return [self.get_sync_job(row['id']) for row in rows]
 
-    def create_sync_schedule(self, connector_id: str, payload: Dict[str, Any], interval_seconds: int) -> Dict[str, Any]:
+    def create_sync_schedule(self, connector_id: str, payload: Dict[str, Any], interval_seconds: int, tenant_id: str = None, owner_id: str = None) -> Dict[str, Any]:
         schedule_id = f'connector_schedule_{uuid.uuid4().hex[:16]}'
         interval_seconds = max(60, int(interval_seconds))
+        eff_tenant = tenant_id or (payload or {}).get('tenant_id') or 'default'
+        eff_owner = owner_id or (payload or {}).get('owner_id') or 'anonymous'
         with self.get_connection() as conn:
             conn.execute('''INSERT INTO connector_sync_schedules
-                (id, connector_id, payload, interval_seconds, next_run_at)
-                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)''',
-                (schedule_id, connector_id, json.dumps(payload, ensure_ascii=False), interval_seconds))
+                (id, connector_id, tenant_id, owner_id, payload, interval_seconds, next_run_at)
+                VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)''',
+                (schedule_id, connector_id, eff_tenant, eff_owner, json.dumps(payload, ensure_ascii=False), interval_seconds))
         return self.get_sync_schedule(schedule_id) or {}
 
     def get_sync_schedule(self, schedule_id: str) -> Optional[Dict[str, Any]]:
@@ -924,9 +1018,25 @@ class DatabaseService:
         schedule['enabled'] = bool(schedule['enabled'])
         return schedule
 
-    def list_sync_schedules(self) -> List[Dict[str, Any]]:
+    def list_sync_schedules(
+        self,
+        tenant_id: str = None,
+        owner_id: str = None,
+        is_admin: bool = False,
+    ) -> List[Dict[str, Any]]:
+        clauses = ['1=1']
+        args: List[Any] = []
+        if tenant_id:
+            clauses.append("(tenant_id = ? OR tenant_id IS NULL OR tenant_id = '')")
+            args.append(tenant_id)
+        if owner_id and owner_id != 'anonymous' and not is_admin:
+            clauses.append('owner_id = ?')
+            args.append(owner_id)
         with self.get_connection() as conn:
-            rows = conn.execute('SELECT id FROM connector_sync_schedules ORDER BY created_at DESC').fetchall()
+            rows = conn.execute(
+                'SELECT id FROM connector_sync_schedules WHERE ' + ' AND '.join(clauses) + ' ORDER BY created_at DESC',
+                args,
+            ).fetchall()
         return [self.get_sync_schedule(row['id']) for row in rows]
 
     def list_due_sync_schedules(self) -> List[Dict[str, Any]]:
@@ -954,17 +1064,38 @@ class DatabaseService:
 
     def create_sync_dead_letter(self, job: Dict[str, Any], error_message: str) -> Dict[str, Any]:
         dead_letter_id = f'connector_dlq_{uuid.uuid4().hex[:16]}'
+        payload = job.get('payload', {})
+        eff_tenant = job.get('tenant_id') or payload.get('tenant_id') or 'default'
+        eff_owner = job.get('owner_id') or payload.get('owner_id') or 'anonymous'
         with self.get_connection() as conn:
             conn.execute('''INSERT INTO connector_sync_dead_letters
-                (id, job_id, connector_id, payload, error_message, attempt_count)
-                VALUES (?, ?, ?, ?, ?, ?)''',
-                (dead_letter_id, job['id'], job['connector_id'], json.dumps(job.get('payload', {}), ensure_ascii=False),
-                 error_message, job.get('attempt_count', 0)))
+                (id, job_id, connector_id, tenant_id, owner_id, payload, error_message, attempt_count)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)''',
+                (dead_letter_id, job['id'], job['connector_id'], eff_tenant, eff_owner,
+                 json.dumps(payload, ensure_ascii=False), error_message, job.get('attempt_count', 0)))
         return {'id': dead_letter_id, 'job_id': job['id']}
 
-    def list_sync_dead_letters(self, limit: int = 50) -> List[Dict[str, Any]]:
+    def list_sync_dead_letters(
+        self,
+        limit: int = 50,
+        tenant_id: str = None,
+        owner_id: str = None,
+        is_admin: bool = False,
+    ) -> List[Dict[str, Any]]:
+        clauses = ['1=1']
+        args: List[Any] = []
+        if tenant_id:
+            clauses.append("(tenant_id = ? OR tenant_id IS NULL OR tenant_id = '')")
+            args.append(tenant_id)
+        if owner_id and owner_id != 'anonymous' and not is_admin:
+            clauses.append('owner_id = ?')
+            args.append(owner_id)
+        args.append(limit)
         with self.get_connection() as conn:
-            rows = conn.execute('SELECT * FROM connector_sync_dead_letters ORDER BY created_at DESC LIMIT ?', (limit,)).fetchall()
+            rows = conn.execute(
+                'SELECT * FROM connector_sync_dead_letters WHERE ' + ' AND '.join(clauses) + ' ORDER BY created_at DESC LIMIT ?',
+                args,
+            ).fetchall()
         results = []
         for row in rows:
             item = dict(row)
@@ -1022,7 +1153,7 @@ class DatabaseService:
         """
         with self.get_connection() as conn:
             cursor = conn.execute(
-                '''SELECT document_images.*, documents.tenant_id, documents.visibility
+                '''SELECT document_images.*, documents.tenant_id, documents.visibility, documents.owner_id, documents.user_id
                    FROM document_images JOIN documents ON documents.id = document_images.document_id
                    WHERE document_images.document_id = ? ORDER BY image_index''',
                 (doc_id,)
@@ -1035,7 +1166,7 @@ class DatabaseService:
         placeholders = ','.join(['?' for _ in doc_ids])
         with self.get_connection() as conn:
             cursor = conn.execute(
-                f'''SELECT document_images.*, documents.tenant_id, documents.visibility
+                f'''SELECT document_images.*, documents.tenant_id, documents.visibility, documents.owner_id, documents.user_id
                     FROM document_images JOIN documents ON documents.id = document_images.document_id
                     WHERE document_images.document_id IN ({placeholders}) ORDER BY document_images.document_id, image_index''',
                 doc_ids,
@@ -1051,9 +1182,27 @@ class DatabaseService:
                 (f'audit_{uuid.uuid4().hex[:16]}', tenant_id, user_id, query, result_count, latency_ms, int(no_answer), json.dumps(trace, ensure_ascii=False)),
             )
 
-    def list_retrieval_audits(self, limit: int = 50) -> List[Dict[str, Any]]:
+    def list_retrieval_audits(
+        self,
+        limit: int = 50,
+        tenant_id: str = None,
+        user_id: str = None,
+        is_admin: bool = False,
+    ) -> List[Dict[str, Any]]:
+        clauses = ['1=1']
+        args: List[Any] = []
+        if tenant_id:
+            clauses.append('tenant_id = ?')
+            args.append(tenant_id)
+        if user_id and user_id != 'anonymous' and not is_admin:
+            clauses.append('user_id = ?')
+            args.append(user_id)
+        args.append(limit)
         with self.get_connection() as conn:
-            cursor = conn.execute('SELECT * FROM retrieval_audit_logs ORDER BY created_at DESC LIMIT ?', (limit,))
+            cursor = conn.execute(
+                'SELECT * FROM retrieval_audit_logs WHERE ' + ' AND '.join(clauses) + ' ORDER BY created_at DESC LIMIT ?',
+                args,
+            )
             records = []
             for row in cursor.fetchall():
                 item = dict(row)

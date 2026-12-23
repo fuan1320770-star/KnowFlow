@@ -202,9 +202,14 @@ class DocumentVectorStoreService:
         collection = self._get_chunk_collection()
         n_results = min(max(top_k * 5, top_k), max(len(chunk_by_id), top_k))
         tenant_ids = {str(chunk.get("tenant_id")) for chunk in all_chunks if chunk.get("tenant_id")}
-        where = {"document_id": {"$in": selected_doc_ids}}
+        owner_ids = {str(chunk.get("owner_id")) for chunk in all_chunks if chunk.get("owner_id")}
+        visibilities = {str(chunk.get("visibility")) for chunk in all_chunks if chunk.get("visibility")}
+        filters: List[Dict[str, Any]] = [{"document_id": {"$in": selected_doc_ids}}]
         if len(tenant_ids) == 1:
-            where = {"$and": [where, {"tenant_id": next(iter(tenant_ids))}]}
+            filters.append({"tenant_id": next(iter(tenant_ids))})
+        if len(owner_ids) == 1 and visibilities == {"private"}:
+            filters.append({"owner_id": next(iter(owner_ids))})
+        where: Dict[str, Any] = filters[0] if len(filters) == 1 else {"$and": filters}
         try:
             result = collection.query(
                 query_embeddings=[query_embedding],
@@ -257,7 +262,14 @@ class DocumentVectorStoreService:
         collection = self._get_document_collection()
         n_results = min(max(top_k * 5, top_k), max(len(document_by_id), top_k))
         tenant_ids = {str(document.get("tenant_id")) for document in all_documents if document.get("tenant_id")}
-        where = None if len(tenant_ids) != 1 else {"tenant_id": next(iter(tenant_ids))}
+        owner_ids = {str(document.get("owner_id")) for document in all_documents if document.get("owner_id")}
+        visibilities = {str(document.get("visibility")) for document in all_documents if document.get("visibility")}
+        doc_filters: List[Dict[str, Any]] = []
+        if len(tenant_ids) == 1:
+            doc_filters.append({"tenant_id": next(iter(tenant_ids))})
+        if len(owner_ids) == 1 and visibilities == {"private"}:
+            doc_filters.append({"owner_id": next(iter(owner_ids))})
+        where = None if not doc_filters else (doc_filters[0] if len(doc_filters) == 1 else {"$and": doc_filters})
         try:
             result = collection.query(
                 query_embeddings=[query_embedding],
@@ -414,6 +426,7 @@ class DocumentVectorStoreService:
             "heading_path": heading_path,
             "embedding_model": str(chunk.get("embedding_model", "")),
             "tenant_id": str(chunk.get("tenant_id", "default")),
+            "owner_id": str(chunk.get("owner_id") or chunk.get("user_id") or "anonymous"),
             "visibility": str(chunk.get("visibility", "tenant")),
         }
 
@@ -425,6 +438,7 @@ class DocumentVectorStoreService:
             "status": str(document.get("status", "")),
             "embedding_model": str(document.get("embedding_model", "")),
             "tenant_id": str(document.get("tenant_id", "default")),
+            "owner_id": str(document.get("owner_id") or document.get("user_id") or "anonymous"),
             "visibility": str(document.get("visibility", "tenant")),
         }
 
@@ -442,6 +456,7 @@ class DocumentVectorStoreService:
             "page_num": int(image.get("page_num") or 0),
             "image_embedding_model": str(image.get("image_embedding_model", "")),
             "tenant_id": str(image.get("tenant_id", "default")),
+            "owner_id": str(image.get("owner_id") or image.get("user_id") or "anonymous"),
             "visibility": str(image.get("visibility", "tenant")),
         }
 
