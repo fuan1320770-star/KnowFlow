@@ -40,8 +40,10 @@ def build_identity(payload: Dict[str, Any], user=None) -> Dict[str, Any]:
         except Exception:
             user = None
     user_id = getattr(user, "user_id", None) or payload.get("user_id") or os.getenv("USER_DEFAULT_ID", "default")
-    tenant_id = payload.get("tenant_id") or os.getenv("WORKFLOW_DEFAULT_TENANT_ID", "default")
-    workspace_id = payload.get("workspace_id") or ""
+    # 系统字段只来自认证会话（令牌 claims）与持久化信息；业务 payload 里的 tenant/workspace 仅在无会话时兜底
+    tenant_id = (getattr(user, "tenant_id", None) or payload.get("tenant_id")) if user is not None else payload.get("tenant_id")
+    tenant_id = tenant_id or os.getenv("WORKFLOW_DEFAULT_TENANT_ID", "default")
+    workspace_id = (getattr(user, "workspace_id", None) or payload.get("workspace_id") or "") if user is not None else (payload.get("workspace_id") or "")
     role_ids = list(getattr(user, "roles", None) or [])
     return {
         "user_id": str(user_id),
@@ -147,6 +149,10 @@ def build_ts_payload(prepared: Dict[str, Any], payload: Dict[str, Any]) -> Dict[
     if os.getenv("OUTLINE_AUTO_CONFIRM", "false").lower() == "true":
         interactive = False
     cfg = get_config()
+    # 阶段 2：TS 主链路节点开关（默认启用；可用环境变量回退兼容 Activity）
+    research_enabled = os.getenv("WORKFLOW_TS_RESEARCH", "true").lower() not in ("0", "false", "off")
+    review_enabled = os.getenv("WORKFLOW_TS_REVIEW", "true").lower() not in ("0", "false", "off")
+    compat_outline = os.getenv("WORKFLOW_TS_COMPAT_OUTLINE", "false").lower() in ("1", "true", "on")
     return {
         "task_id": prepared["task_id"],
         "workflow_id": prepared["workflow_id"],
@@ -157,6 +163,10 @@ def build_ts_payload(prepared: Dict[str, Any], payload: Dict[str, Any]) -> Dict[
             **flat,
             "interactive": interactive,
             "max_concurrent_sections": int(os.getenv("MAX_CONCURRENT_SECTIONS", "3")),
+            "research": research_enabled,
+            "review": review_enabled,
+            "compat_outline": compat_outline,
+            "target_audience": str(flat.get("target_audience") or "intermediate"),
         },
         "params_meta": params_meta if isinstance(params_meta, dict) else {},
         "config_version": cfg.schema_version if hasattr(cfg, "schema_version") else SCHEMA_VERSION,

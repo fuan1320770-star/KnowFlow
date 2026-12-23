@@ -19,6 +19,8 @@ import type {
   Citation,
   Outline,
   ProgressEvent,
+  ReviewResult,
+  ResearchResult,
   SectionDraft,
 } from "../contracts.js";
 
@@ -29,11 +31,21 @@ export const approvalSignal = defineSignal<[ApprovalSignal]>("approval");
 export const cancelSignal = defineSignal<[Record<string, unknown>]>("cancel");
 export const stateQuery = defineQuery<{ awaiting_round: number; current_round: number; stage: string }>("state");
 
-const { emitProgress, planOutline, ragRetrieveActivity, writeSectionActivity, assembleBlogActivity, reportTerminalActivity } =
-  proxyActivities<typeof Activities>({
-    startToCloseTimeout: "5 minutes",
-    retry: { maximumAttempts: 3, initialInterval: "1s", backoffCoefficient: 2 },
-  } satisfies ActivityOptions);
+const {
+  emitProgress,
+  planOutline,
+  planOutlineNative,
+  researchActivity,
+  ragRetrieveActivity,
+  writeSectionActivity,
+  assembleBlogActivity,
+  reviewActivity,
+  reportTerminalActivity,
+  recordNodeAudit,
+} = proxyActivities<typeof Activities>({
+  startToCloseTimeout: "5 minutes",
+  retry: { maximumAttempts: 3, initialInterval: "1s", backoffCoefficient: 2 },
+} satisfies ActivityOptions);
 
 const fastActivities = proxyActivities<Pick<typeof Activities, "emitProgress">>({
   startToCloseTimeout: "30 seconds",
@@ -53,6 +65,9 @@ interface WorkflowState {
   cancelRequested: boolean;
   cancelled: boolean;
   pendingActivities: string[];
+  research: ResearchResult | null;
+  review: ReviewResult | null;
+  degraded: boolean;
 }
 
 async function emit(state: WorkflowState, type: ProgressEvent["type"], data: Record<string, unknown>, eventIdSuffix?: string): Promise<void> {
@@ -98,6 +113,9 @@ export async function blogGenerationWorkflow(input: BlogTaskInput): Promise<Reco
     cancelRequested: false,
     cancelled: false,
     pendingActivities: [],
+    research: null,
+    review: null,
+    degraded: false,
   };
 
   setHandler(approvalSignal, (signal: ApprovalSignal) => {
@@ -124,22 +142,42 @@ export async function blogGenerationWorkflow(input: BlogTaskInput): Promise<Reco
   const articleType = String(input.params.article_type || "tutorial");
   const targetLength = String(input.params.target_length || "medium");
   const interactive = Boolean(input.interactive) && String(input.params.draft_mode || "") !== "auto";
+  // 阶段 2：剩余生成节点（大纲/调研/审校）默认走 TS 主链路；compat_outline=true 时回退兼容 Activity
+  const useCompatOutline = input.params.compat_outline === true;
+  const enableResearch = input.params.research !== false;
+  const enableReview = input.params.review !== false;
 
   try {
     await emit(state, "progress", { stage: "planner", message: "正在生成大纲", progress: 10 });
 
     stage = "planning";
-    // ── 1. 大纲 ──
-    const outline = await planOutline({
-      task_id: input.task_id,
-      tenant_id: input.tenant_id,
-      workspace_id: input.workspace_id,
-      user_id: input.user_id,
-      topic,
-      article_type: articleType,
-      target_length: targetLength,
-      approval_timeout_seconds: input.approval_timeout_seconds,
-    });
+    // ── 1. 大纲（TS 原生节点：模型经统一网关 + 审计/成本；兼容模式走 Python 兼容 Activity）──
+    let outline: Outline;
+    if (useCompatOutline) {
+      outline = await planOutline({
+        task_id: input.task_id,
+        tenant_id: input.tenant_id,
+        workspace_id: input.workspace_id,
+        user_id: input.user_id,
+        topic,
+        article_type: articleType,
+        target_length: targetLength,
+        approval_timeout_seconds: input.approval_timeout_seconds,
+      });
+    } else {
+      const planned = await planOutlineNative({
+        task_id: input.task_id,
+        tenant_id: input.tenant_id,
+        workspace_id: input.workspace_id,
+        user_id: input.user_id,
+        topic,
+        article_type: articleType,
+        target_length: targetLength,
+        approval_timeout_seconds: input.approval_timeout_seconds,
+      });
+      outline = planned.outline;
+      if (planned.usage.degraded) state.degraded = true;
+    }
     state.outline = outline;
     await emit(state, "outline_ready", {
       stage: "planner",
@@ -210,12 +248,47 @@ export async function blogGenerationWorkflow(input: BlogTaskInput): Promise<Reco
 
     const activeOutline = state.outline as Outline;
 
+    // ── 2.5 调研（TS 原生节点：检索词 → 权限受限 RAG 引用 → 摘要蒸馏）──
+    if (enableResearch) {
+      stage = "researching";
+      await emit(state, "progress", { stage: "researcher", message: "正在调研资料", progress: 33 });
+      try {
+        const researched = await researchActivity({
+          task_id: input.task_id,
+          tenant_id: input.tenant_id,
+          workspace_id: input.workspace_id,
+          user_id: input.user_id,
+          topic,
+          article_type: articleType,
+          target_audience: String(input.params.target_audience || "intermediate"),
+          outline: activeOutline,
+        });
+        state.research = researched.research;
+        if (researched.usage.degraded || researched.research.degraded) state.degraded = true;
+        await emit(state, "progress", {
+          stage: "researcher",
+          message: `调研完成：${researched.research.citations.length} 条引用`,
+          progress: 34,
+          citations_count: researched.research.citations.length,
+          queries: researched.research.queries,
+          degraded: researched.research.degraded,
+        }, `${input.task_id}:research:done`);
+      } catch (err) {
+        // 调研失败不阻塞主链路（降级为无调研）
+        state.degraded = true;
+        await recordNodeAudit({
+          task_id: input.task_id, node: "research", logical_step_id: "research", status: "degraded", degraded: true,
+          error: err instanceof Error ? err.message.slice(0, 300) : String(err),
+        });
+      }
+    }
+
     // ── 3. 章节写作（rag_retrieve → write_section），受限并发 ──
     stage = "writing";
     // 章节并发预算（由服务端配置传入，Workflow 内不读取 process.env —— 保证重放确定性）
     const maxConcurrent = Math.max(1, Math.min(Number(input.params.max_concurrent_sections || 3), 8));
     const sections: SectionDraft[] = [];
-    const allCitations: Citation[] = [];
+    const allCitations: Citation[] = [...((state.research?.citations as Citation[]) || [])];
     const sectionList = activeOutline.sections || [];
     let previousSummary = "";
 
@@ -255,6 +328,7 @@ export async function blogGenerationWorkflow(input: BlogTaskInput): Promise<Reco
             article_type: articleType,
             citations,
             previous_summary: i === 0 && idx === 0 ? "" : previousSummary,
+            research_summary: state.research ? `${state.research.summary} ${(state.research.key_points || []).slice(0, 4).join("；")}` : "",
           });
           return { written, citations };
         }),
@@ -296,6 +370,53 @@ export async function blogGenerationWorkflow(input: BlogTaskInput): Promise<Reco
       citations: dedupeCitations(allCitations),
     });
 
+    // ── 4.5 审校（TS 原生节点：客观指标 + LLM 复核，降级确定性兜底）──
+    let review: ReviewResult | null = null;
+    if (enableReview) {
+      stage = "reviewing";
+      await emit(state, "progress", { stage: "reviewer", message: "正在审校成稿", progress: 90 });
+      try {
+        let targetWordCount = Number(input.params.target_word_count || 0);
+        if (!targetWordCount) {
+          const perSection = activeOutline.sections.reduce((sum, sec) => sum + Number(sec.target_words || 0), 0);
+          targetWordCount = perSection || result.word_count;
+        }
+        const reviewed = await reviewActivity({
+          task_id: input.task_id,
+          tenant_id: input.tenant_id,
+          workspace_id: input.workspace_id,
+          user_id: input.user_id,
+          markdown: result.markdown_content,
+          outline: activeOutline,
+          citations: result.citations,
+          target_word_count: targetWordCount,
+        });
+        review = reviewed.review;
+        state.review = review;
+        if (review.degraded || reviewed.usage.degraded) state.degraded = true;
+        await emit(state, "progress", {
+          stage: "reviewer",
+          message: `审校完成：得分 ${review.score}`,
+          progress: 95,
+          review_score: review.score,
+          review_approved: review.approved,
+          issues: review.issues.length,
+          review_source: review.source,
+        }, `${input.task_id}:review:done`);
+      } catch (err) {
+        state.degraded = true;
+        await recordNodeAudit({
+          task_id: input.task_id, node: "review", logical_step_id: "review", status: "degraded", degraded: true,
+          error: err instanceof Error ? err.message.slice(0, 300) : String(err),
+        });
+      }
+    }
+    if (review) {
+      result.review_score = review.score;
+      result.review_approved = review.approved;
+      result.degraded = state.degraded;
+    }
+
     // ── 5. 终态回写（Python 幂等结算配额）──
     stage = "settling";
     await reportTerminalActivity({
@@ -312,6 +433,9 @@ export async function blogGenerationWorkflow(input: BlogTaskInput): Promise<Reco
       result_ref: result.result_ref,
       word_count: result.word_count,
       sections_count: result.sections_count,
+      review_score: review?.score,
+      review_approved: review?.approved,
+      degraded: state.degraded,
     }, `${input.task_id}:complete`);
     return { status: "completed", task_id: input.task_id, result_ref: result.result_ref, word_count: result.word_count };
   } catch (err) {

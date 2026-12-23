@@ -157,6 +157,40 @@ async function executeToolCall<T>(
     const resp = await callPython<WriteSectionResult>("POST", "/internal/workflow/compat/write-section", payload, effectiveCfg, idempotencyKey);
     return resp as unknown as T;
   }
+  if (name === "research") {
+    const payload = {
+      ...base,
+      topic: String(args.topic ?? ""),
+      article_type: String(args.article_type ?? "tutorial"),
+      target_audience: String(args.target_audience ?? "intermediate"),
+      top_k: Number(args.top_k ?? 4),
+    };
+    const resp = await callPython<Record<string, unknown>>("POST", "/internal/workflow/compat/research", payload, effectiveCfg, idempotencyKey);
+    return resp as unknown as T;
+  }
+  if (name === "review") {
+    const payload = {
+      ...base,
+      markdown: String(args.markdown ?? ""),
+      outline: (args.outline as Record<string, unknown>) || {},
+      citations: (args.citations as unknown[]) || [],
+      target_word_count: Number(args.target_word_count ?? 0),
+    };
+    const resp = await callPython<Record<string, unknown>>("POST", "/internal/workflow/compat/review", payload, effectiveCfg, idempotencyKey);
+    return resp as unknown as T;
+  }
+  if (name === "llm_generate") {
+    const payload = {
+      ...base,
+      purpose: String(args.purpose ?? ""),
+      messages: [{ role: "user", content: String(args.prompt ?? "") }],
+      json_mode: Boolean(args.json_mode ?? false),
+      temperature: args.temperature === undefined ? 0.7 : Number(args.temperature),
+      model: String(args.model ?? ""),
+    };
+    const resp = await callPython<Record<string, unknown>>("POST", "/internal/workflow/compat/llm", payload, effectiveCfg, idempotencyKey);
+    return resp as unknown as T;
+  }
   throw new AdapterError(`unsupported tool: ${name}`, 400, false);
 }
 

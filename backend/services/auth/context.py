@@ -42,6 +42,7 @@ class UserContext:
     roles: List[str] = field(default_factory=list)
     tier: str = "default"
     workspace_id: Optional[str] = None
+    tenant_id: Optional[str] = None
     is_admin: bool = False
     authenticated: bool = False
 
@@ -55,6 +56,7 @@ class UserContext:
             "roles": list(self.roles or []),
             "tier": self.tier,
             "workspace_id": self.workspace_id,
+            "tenant_id": self.tenant_id,
             "is_admin": self.is_admin,
         }
 
@@ -104,8 +106,12 @@ def _b64decode(text: str) -> bytes:
 
 
 def issue_token(user_id: str, ttl_seconds: int = 86400, roles: Iterable[str] = (),
-                display_name: str = "", tier: str = "default") -> str:
-    """签发 <payload>.<signature> 形式的用户令牌（HMAC-SHA256）。"""
+                display_name: str = "", tier: str = "default",
+                workspace_id: Optional[str] = None, tenant_id: Optional[str] = None) -> str:
+    """签发 <payload>.<signature> 形式的用户令牌（HMAC-SHA256）。
+
+    workspace_id / tenant_id 可选（团队工作空间与多租户隔离用）；缺省时令牌只承载用户身份。
+    """
     body = {
         "uid": str(user_id),
         "exp": int(time.time()) + int(ttl_seconds),
@@ -113,6 +119,10 @@ def issue_token(user_id: str, ttl_seconds: int = 86400, roles: Iterable[str] = (
         "name": display_name,
         "tier": tier,
     }
+    if workspace_id:
+        body["workspace_id"] = str(workspace_id)
+    if tenant_id:
+        body["tenant_id"] = str(tenant_id)
     raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     payload = _b64encode(raw)
     sig = hmac.new(_token_secret(), payload.encode("ascii"), hashlib.sha256).hexdigest()
@@ -157,6 +167,7 @@ def _context_from_claims(claims: Dict[str, Any], authenticated: bool = True) -> 
         roles=roles,
         tier=str(claims.get("tier") or "default"),
         workspace_id=claims.get("workspace_id"),
+        tenant_id=claims.get("tenant_id"),
         is_admin=is_admin,
         authenticated=authenticated,
     )

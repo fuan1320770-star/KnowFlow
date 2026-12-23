@@ -86,6 +86,64 @@ export interface BlogResultPayload {
   citations: Citation[];
   images_count?: number;
   code_blocks_count?: number;
+  review_score?: number;
+  review_approved?: boolean;
+  degraded?: boolean;
+}
+
+export interface ResearchResult {
+  topic: string;
+  queries: string[];
+  queries_source: string;
+  sources: string[];
+  citations: Citation[];
+  summary: string;
+  key_points: string[];
+  gaps: string[];
+  digest_source: string;
+  degraded: boolean;
+}
+
+export interface ReviewMetrics {
+  word_count: number;
+  target_word_count: number;
+  completion_ratio: number;
+  sections_total: number;
+  sections_covered: number;
+  section_coverage: number;
+  citations_available: number;
+  valid_citations: number;
+  invalid_citations: string[];
+  code_blocks: number;
+  paragraphs: number;
+}
+
+export interface ReviewIssue {
+  severity: "high" | "medium" | "low" | string;
+  type: string;
+  message: string;
+}
+
+export interface ReviewResult {
+  score: number;
+  approved: boolean;
+  issues: ReviewIssue[];
+  summary: string;
+  source: string;
+  metrics?: ReviewMetrics;
+  degraded?: boolean;
+}
+
+export interface LlmGenerateResult {
+  ok: boolean;
+  content: string | null;
+  json?: unknown;
+  degraded: boolean;
+  model?: string;
+  usage?: Record<string, number>;
+  cost_usd?: number;
+  latency_ms?: number;
+  error?: { code: string; message: string; retryable: boolean };
 }
 
 export interface ProgressEvent {

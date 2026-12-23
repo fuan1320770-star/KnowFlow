@@ -50,6 +50,56 @@ export const TOOLS: Record<string, ToolDefinition> = {
     returns: "{ results: [{ chunk_id, document_id, title, content, score }], no_answer }",
     policy: { timeoutMs: 30_000, maxAttempts: 2, backoffBaseMs: 300, idempotent: true, sideEffect: false, requiredPermission: "kb:read" },
   },
+  research: {
+    name: "research",
+    version: "v1",
+    description: "调研节点：检索词生成 + 权限受限 RAG 引用 + 摘要蒸馏",
+    argsSchema: {
+      type: "object",
+      properties: {
+        topic: { type: "string", minLength: 1, maxLength: 256 },
+        article_type: { type: "string" },
+        target_audience: { type: "string" },
+        top_k: { type: "number" },
+      },
+      required: ["topic"],
+    },
+    returns: "{ research: { queries, citations, summary, key_points, gaps, degraded } }",
+    policy: { timeoutMs: 90_000, maxAttempts: 2, backoffBaseMs: 500, idempotent: true, sideEffect: false, requiredPermission: "kb:read" },
+  },
+  review: {
+    name: "review",
+    version: "v1",
+    description: "审校节点：客观指标 + LLM 质量复核（降级时确定性兜底）",
+    argsSchema: {
+      type: "object",
+      properties: {
+        markdown: { type: "string", minLength: 1 },
+        target_word_count: { type: "number" },
+      },
+      required: ["markdown"],
+    },
+    returns: "{ review: { score, approved, issues, summary, metrics, source } }",
+    policy: { timeoutMs: 120_000, maxAttempts: 2, backoffBaseMs: 500, idempotent: true, sideEffect: false, requiredPermission: "generate:write" },
+  },
+  llm_generate: {
+    name: "llm_generate",
+    version: "v1",
+    description: "模型调用（经 Python LlmGateway：ModelGuard 网关 + 审计 + 成本观测）",
+    argsSchema: {
+      type: "object",
+      properties: {
+        purpose: { type: "string", minLength: 1, maxLength: 64 },
+        prompt: { type: "string", minLength: 1 },
+        json_mode: { type: "boolean" },
+        temperature: { type: "number" },
+        model: { type: "string" },
+      },
+      required: ["purpose", "prompt"],
+    },
+    returns: "{ ok, content, json, degraded, model, usage, cost_usd, latency_ms, error }",
+    policy: { timeoutMs: 150_000, maxAttempts: 2, backoffBaseMs: 800, idempotent: true, sideEffect: false, requiredPermission: "generate:write" },
+  },
   write_section: {
     name: "write_section",
     version: "v1",
@@ -93,6 +143,10 @@ export function validateToolArgs(tool: ToolDefinition, args: Record<string, unkn
     const actualType = Array.isArray(value) ? "array" : typeof value;
     if (prop.type === "number" && actualType !== "number") {
       errors.push(`arg ${key} must be number`);
+      continue;
+    }
+    if (prop.type === "boolean" && actualType !== "boolean") {
+      errors.push(`arg ${key} must be boolean`);
       continue;
     }
     if (prop.type === "string") {

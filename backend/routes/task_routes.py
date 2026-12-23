@@ -388,9 +388,15 @@ def cancel_task(task_id: str):
         handler = get_approval_handler()
         if handler.is_temporal_task(task_id):
             body = request.get_json(silent=True) or {}
+            from services.auth.context import current_user_context
+
+            user = current_user_context()
             status, payload = handler.cancel(
                 task_id,
                 request_id=str(body.get('request_id') or request.headers.get('X-Request-Id') or ''),
+                actor=user.user_id,
+                tenant_id=str(getattr(user, 'tenant_id', None) or ''),
+                is_admin=bool(getattr(user, 'is_admin', False)),
             )
             return jsonify(payload), status
     except Exception as exc:

@@ -640,10 +640,14 @@ class TestCompatSteps:
         monkeypatch.setattr(rp, "get_retrieval_pipeline_service", lambda: _Pipeline())
         store = WorkflowStore()
         store.create_or_get_map("t3", workflow_id="blog-t3", engine="temporal", tenant_id="tn", owner_id="u9")
-        res = compat.rag_retrieve("t3", "spoofed", "spoofed", "query", top_k=3)
-        # 身份从持久化映射恢复，不信任调用方传入
+        # 调用方省略身份：principal 从持久化映射恢复（不信任调用方传入的身份）
+        res = compat.rag_retrieve("t3", "", "", "query", top_k=3)
         assert res["results"][0]["chunk_id"] == "c1"
         assert res["interface_version"] == "rag/v1"
+        # 阶段 2：调用方声明与映射冲突的租户/用户 → 跨租户访问拒绝
+        denied = compat.rag_retrieve("t3", "spoofed", "", "query", top_k=3)
+        assert denied["denied"] is True and denied["results"] == []
+        assert denied["error"]["code"] == "tenant_denied"
 
 
 # ══════════════════════════ internal API ══════════════════════════

@@ -101,11 +101,61 @@ CREATE TABLE IF NOT EXISTS workflow_terminal_settlements (
     detail TEXT,
     settled_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS workflow_llm_calls (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default',
+    workspace_id TEXT DEFAULT '',
+    owner_id TEXT DEFAULT '',
+    purpose TEXT DEFAULT '',
+    caller TEXT DEFAULT '',
+    model TEXT DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'ok',
+    prompt_tokens INTEGER DEFAULT 0,
+    completion_tokens INTEGER DEFAULT 0,
+    total_tokens INTEGER DEFAULT 0,
+    cost_usd REAL DEFAULT 0,
+    latency_ms INTEGER DEFAULT 0,
+    degraded INTEGER DEFAULT 0,
+    error TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_workflow_llm_calls_task ON workflow_llm_calls(task_id);
+CREATE INDEX IF NOT EXISTS idx_workflow_llm_calls_tenant ON workflow_llm_calls(tenant_id, created_at);
+
+CREATE TABLE IF NOT EXISTS workflow_node_audit (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default',
+    workspace_id TEXT DEFAULT '',
+    node TEXT NOT NULL,
+    logical_step_id TEXT DEFAULT '',
+    engine TEXT DEFAULT 'ts',
+    status TEXT DEFAULT 'ok',
+    attempts INTEGER DEFAULT 1,
+    duration_ms INTEGER DEFAULT 0,
+    tool TEXT DEFAULT '',
+    tool_version TEXT DEFAULT '',
+    args_hash TEXT DEFAULT '',
+    degraded INTEGER DEFAULT 0,
+    error TEXT,
+    payload_json TEXT DEFAULT '{}',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_workflow_node_audit_task ON workflow_node_audit(task_id, created_at);
 """
 
 
 def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
+
+
+def _now_us() -> str:
+    """微秒精度时间戳（审计记录按写入顺序排序用）。"""
+    return datetime.now().isoformat(timespec="microseconds")
 
 
 def default_workflow_db_path():
@@ -426,6 +476,130 @@ class WorkflowStore:
             conn.execute(
                 "UPDATE workflow_terminal_settlements SET quota_settled = 1 WHERE task_id = ?", (task_id,)
             )
+
+    # ── 模型调用审计与成本（阶段 2：模型及工具审计、成本观测）──
+
+    def record_llm_call(
+        self,
+        task_id: str,
+        *,
+        purpose: str = "",
+        caller: str = "",
+        model: str = "",
+        status: str = "ok",
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+        total_tokens: int = 0,
+        cost_usd: float = 0.0,
+        latency_ms: int = 0,
+        degraded: bool = False,
+        error: str = "",
+        tenant_id: str = "",
+        workspace_id: str = "",
+        owner_id: str = "",
+    ) -> str:
+        call_id = f"llm_{uuid.uuid4().hex[:14]}"
+        with self._scope() as conn:
+            conn.execute(
+                """INSERT INTO workflow_llm_calls
+                (id, task_id, tenant_id, workspace_id, owner_id, purpose, caller, model, status,
+                 prompt_tokens, completion_tokens, total_tokens, cost_usd, latency_ms, degraded, error, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    call_id, task_id, tenant_id or "default", workspace_id or "", owner_id or "",
+                    purpose or "", caller or "", model or "", status,
+                    int(prompt_tokens or 0), int(completion_tokens or 0), int(total_tokens or 0),
+                    float(cost_usd or 0.0), int(latency_ms or 0), 1 if degraded else 0,
+                    str(error or "")[:500] or None, _now_us(),
+                ),
+            )
+        return call_id
+
+    def list_llm_calls(self, task_id: str, limit: int = 500) -> List[Dict[str, Any]]:
+        with self._scope() as conn:
+            rows = conn.execute(
+                "SELECT * FROM workflow_llm_calls WHERE task_id = ? ORDER BY created_at ASC, id ASC LIMIT ?",
+                (task_id, limit),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def record_node_audit(
+        self,
+        task_id: str,
+        node: str,
+        *,
+        logical_step_id: str = "",
+        engine: str = "ts",
+        status: str = "ok",
+        attempts: int = 1,
+        duration_ms: int = 0,
+        tool: str = "",
+        tool_version: str = "",
+        args_hash: str = "",
+        degraded: bool = False,
+        error: str = "",
+        payload: Optional[Dict[str, Any]] = None,
+        tenant_id: str = "",
+        workspace_id: str = "",
+    ) -> str:
+        audit_id = f"aud_{uuid.uuid4().hex[:14]}"
+        with self._scope() as conn:
+            conn.execute(
+                """INSERT INTO workflow_node_audit
+                (id, task_id, tenant_id, workspace_id, node, logical_step_id, engine, status, attempts,
+                 duration_ms, tool, tool_version, args_hash, degraded, error, payload_json, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    audit_id, task_id, tenant_id or "default", workspace_id or "", node,
+                    logical_step_id or "", engine or "ts", status, int(attempts or 0),
+                    int(duration_ms or 0), tool or "", tool_version or "", args_hash or "",
+                    1 if degraded else 0, str(error or "")[:500] or None,
+                    json.dumps(payload or {}, ensure_ascii=False, default=str)[:4000], _now_us(),
+                ),
+            )
+        return audit_id
+
+    def list_node_audit(self, task_id: str, limit: int = 500) -> List[Dict[str, Any]]:
+        with self._scope() as conn:
+            rows = conn.execute(
+                "SELECT * FROM workflow_node_audit WHERE task_id = ? ORDER BY created_at ASC, id ASC LIMIT ?",
+                (task_id, limit),
+            ).fetchall()
+        out = []
+        for row in rows:
+            item = dict(row)
+            try:
+                item["payload"] = json.loads(item.get("payload_json") or "{}")
+            except (TypeError, ValueError):
+                item["payload"] = {}
+            out.append(item)
+        return out
+
+    def cost_summary(self, task_id: str) -> Dict[str, Any]:
+        """按任务的成本与调用汇总（阶段 2 成本观测）。"""
+        calls = self.list_llm_calls(task_id)
+        audit = self.list_node_audit(task_id)
+        prompt_tokens = sum(int(c.get("prompt_tokens") or 0) for c in calls)
+        completion_tokens = sum(int(c.get("completion_tokens") or 0) for c in calls)
+        cost_usd = round(sum(float(c.get("cost_usd") or 0.0) for c in calls), 6)
+        by_purpose: Dict[str, Dict[str, Any]] = {}
+        for c in calls:
+            bucket = by_purpose.setdefault(c.get("purpose") or "unknown", {"calls": 0, "tokens": 0, "cost_usd": 0.0, "degraded": 0})
+            bucket["calls"] += 1
+            bucket["tokens"] += int(c.get("total_tokens") or 0)
+            bucket["cost_usd"] = round(bucket["cost_usd"] + float(c.get("cost_usd") or 0.0), 6)
+            bucket["degraded"] += 1 if int(c.get("degraded") or 0) else 0
+        return {
+            "task_id": task_id,
+            "llm_calls": len(calls),
+            "node_events": len(audit),
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": prompt_tokens + completion_tokens,
+            "cost_usd": cost_usd,
+            "degraded_calls": sum(1 for c in calls if int(c.get("degraded") or 0)),
+            "by_purpose": by_purpose,
+        }
 
 
 _store_lock = None

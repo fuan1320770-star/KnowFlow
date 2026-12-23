@@ -38,6 +38,8 @@ class ApprovalHandler:
         request_id: str = "",
         actor: str = "",
         round_no: Optional[int] = None,
+        tenant_id: str = "",
+        is_admin: bool = False,
     ) -> Tuple[int, Dict[str, Any]]:
         """转发审批；返回 (http_status, body)。
 
@@ -47,6 +49,13 @@ class ApprovalHandler:
         mapping = self.store.get_map(task_id)
         if not mapping or (mapping.get("engine") or "") != "temporal":
             return 404, {"success": False, "error": "任务不在 Temporal 引擎上"}
+
+        # 多租户/空间权限复核（审批期间调岗、离职、移出空间或撤权 → 立即拒绝）
+        # 仅在任务绑定空间时强制空间成员校验；未绑定空间的历史/个人任务沿用路由层所有者校验
+        if (actor or tenant_id) and str(mapping.get("workspace_id") or ""):
+            ok, code, _ = self._check_access(task_id, actor=actor, tenant_id=tenant_id, permission="task:approve", is_admin=is_admin)
+            if not ok:
+                return 403, {"success": False, "error": "无权审批该任务（空间成员关系或权限已变更）", "code": code or "permission_denied"}
 
         current_round = int(mapping.get("pending_approval_round") or 0)
         target_round = int(round_no if round_no is not None else current_round)
@@ -115,11 +124,16 @@ class ApprovalHandler:
                 logger.debug("补投审批 Signal 失败 task=%s: %s", data.get("task_id"), exc)
         return resent
 
-    def cancel(self, task_id: str, *, request_id: str = "", wait_seconds: float = 5.0) -> Tuple[int, Dict[str, Any]]:
+    def cancel(self, task_id: str, *, request_id: str = "", wait_seconds: float = 5.0,
+               actor: str = "", tenant_id: str = "", is_admin: bool = False) -> Tuple[int, Dict[str, Any]]:
         """请求 Temporal 取消并等待确认；确认后写唯一业务终态。"""
         mapping = self.store.get_map(task_id)
         if not mapping or (mapping.get("engine") or "") != "temporal":
             return 404, {"success": False, "error": "任务不在 Temporal 引擎上"}
+        if (actor or tenant_id) and str(mapping.get("workspace_id") or ""):
+            ok, code, _ = self._check_access(task_id, actor=actor, tenant_id=tenant_id, permission="task:cancel", is_admin=is_admin)
+            if not ok:
+                return 403, {"success": False, "error": "无权取消该任务（空间成员关系或权限已变更）", "code": code or "permission_denied"}
         if mapping.get("status") in ("completed", "failed", "cancelled"):
             return 400, {"success": False, "error": f"任务已处于终态: {mapping['status']}"}
 
@@ -161,6 +175,12 @@ class ApprovalHandler:
                 return 409, {"success": False, "error": f"任务已进入终态: {status}"}
             time.sleep(0.2)
         return 202, {"success": True, "pending": True, "message": "取消请求已提交，等待工作流确认后回写终态", "task_id": task_id}
+
+    @staticmethod
+    def _check_access(task_id: str, *, actor: str, tenant_id: str, permission: str, is_admin: bool = False):
+        from .compat import check_task_access
+
+        return check_task_access(task_id, caller_tenant_id=tenant_id, caller_user_id=actor, permission=permission, is_admin=is_admin)
 
     def _settle_cancelled(self, task_id: str, detail: str) -> None:
         self.terminal.settle(

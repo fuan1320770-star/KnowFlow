@@ -31,6 +31,17 @@ def build_health_payload() -> tuple:
         components['mysql'] = {'ok': db_ok}
 
     healthy = db_ok and redis_ok
+    # 阶段 2 端到端监控：Temporal 链路启用时才探活 TS 控制面（未启用为 skipped，不阻断健康检查）
+    try:
+        from services.workflow_engine.observability import workflow_components
+
+        wf_components = workflow_components()
+        components.update(wf_components)
+        workflow_ts_ok = bool((wf_components.get('workflow_ts') or {}).get('ok', True))
+        if (wf_components.get('workflow_engine') or {}).get('enabled') and not workflow_ts_ok:
+            healthy = False
+    except Exception as exc:  # 观测失败不影响健康检查主路径
+        components['workflow_engine'] = {'ok': True, 'error': str(exc)[:120]}
     strict = os.environ.get('HEALTH_STRICT', 'false').lower() == 'true'
     payload = {
         'status': 'ok' if healthy else 'degraded',
@@ -92,6 +103,33 @@ def create_app(config_class=None):
     @app.route('/health')
     def health_check():
         return build_health_response()
+
+    @app.route('/api/workflow/metrics')
+    def workflow_metrics():
+        """阶段 2 观测指标快照：积压/待审批/终态同步延迟/事件补发/审批补投/LLM 成本（内部/运维用，非管理员 403）。"""
+        from flask import jsonify
+        from services.auth.context import current_user_context
+        from services.workflow_engine.observability import metrics_snapshot
+
+        user = current_user_context()
+        if not bool(getattr(user, 'is_admin', False)):
+            return jsonify({'success': False, 'error': '仅管理员可访问'}), 403
+        return jsonify({'success': True, 'metrics': metrics_snapshot()})
+
+    @app.route('/api/workflow/tasks/<task_id>/trace')
+    def workflow_task_trace(task_id: str):
+        """按任务 ID 的故障定位聚合（映射/审批/事件/模型调用/节点审计/成本）；本人或管理员。"""
+        from flask import jsonify
+        from services.auth.context import current_user_context
+        from services.workflow_engine.observability import task_trace
+        from services.workflow_engine.store import WorkflowStore
+
+        user = current_user_context()
+        mapping = WorkflowStore().get_map(task_id) or {}
+        owner = str(mapping.get('owner_id') or '')
+        if not bool(getattr(user, 'is_admin', False)) and owner and owner != user.user_id:
+            return jsonify({'success': False, 'error': '任务不存在'}), 404
+        return jsonify({'success': True, 'trace': task_trace(task_id)})
 
     @app.route('/ready')
     def readiness_check():

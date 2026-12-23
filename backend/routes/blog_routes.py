@@ -823,6 +823,8 @@ def _resume_via_temporal(task_id: str, action: str, outline, data=None):
             request_id=request_id,
             actor=user.user_id,
             round_no=int(round_no) if round_no is not None else None,
+            tenant_id=str(getattr(user, 'tenant_id', None) or ''),
+            is_admin=bool(getattr(user, 'is_admin', False)),
         )
         if body.get('duplicate'):
             body['message'] = '审批请求已处理（幂等）'

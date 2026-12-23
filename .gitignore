@@ -120,3 +120,6 @@ backend/outputs/
 deploy.sh
 remote_deploy.sh
 deploy_only.sh
+
+# 阶段 2 备份恢复演练临时目录
+backend/.drills/

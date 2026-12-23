@@ -166,7 +166,13 @@ class TerminalHandler:
             from services.database_service import get_db_service
 
             db = get_db_service()
-            if db.get_history(history_id, user_id=None) is not None:
+            try:
+                with db.get_connection() as conn:
+                    row = conn.execute("SELECT 1 FROM history_records WHERE id = ?", (history_id,)).fetchone()
+                exists = row is not None
+            except Exception:
+                exists = db.get_history(history_id, user_id=None) is not None
+            if exists:
                 return
             outline = payload.get("outline")
             if isinstance(outline, (dict, list)):

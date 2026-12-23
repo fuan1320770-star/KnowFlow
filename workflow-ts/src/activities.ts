@@ -10,7 +10,15 @@
 import { ApplicationFailure, Context } from "@temporalio/activity";
 import { callPython, adapterConfigFromEnv } from "./adapters/python.js";
 import { invokeTool, citationsToText, ToolCallRecord, TaskIdentity } from "./agents/generation-agent.js";
-import type { Outline, OutlineSection, Citation, ProgressEvent, BlogResultPayload, SectionDraft, RagRetrieveResult } from "./contracts.js";
+import type { Outline, OutlineSection, Citation, ProgressEvent, BlogResultPayload, SectionDraft, RagRetrieveResult, ResearchResult, ReviewResult } from "./contracts.js";
+import {
+  conductResearch,
+  generateOutline,
+  reviewDocument,
+  researchTextForSection,
+  summarizeUsages,
+  LlmUsageRecord,
+} from "./agents/content-agents.js";
 
 export interface ProgressInput {
   task_id: string;
@@ -113,6 +121,8 @@ export interface WriteSectionInput {
   article_type: string;
   citations?: Citation[];
   previous_summary?: string;
+  /** 调研摘要（阶段 2）：作为写作参考上下文 */
+  research_summary?: string;
 }
 
 export interface WriteSectionOutput extends SectionDraft {
@@ -127,7 +137,7 @@ export async function writeSectionActivity(input: WriteSectionInput): Promise<Wr
       section_id: input.section.id,
       title: input.section.title,
       outline: input.section.content_outline || "",
-      citations: citationsToText(input.citations || []),
+      citations: [citationsToText(input.citations || []), input.research_summary || ""].filter(Boolean).join("\n\n调研上下文：\n"),
       topic: input.topic,
       article_type: input.article_type,
     },
@@ -226,3 +236,144 @@ export async function reportTerminalActivity(input: TerminalInput): Promise<{ se
     `${input.task_id}:terminal:${input.status}`,
   );
 }
+
+// ── 阶段 2：迁移节点（大纲 / 调研 / 审校 / 节点审计）──
+
+export interface NodeAuditInput {
+  task_id: string;
+  node: string;
+  logical_step_id?: string;
+  status?: string;
+  attempts?: number;
+  duration_ms?: number;
+  degraded?: boolean;
+  error?: string;
+  payload?: Record<string, unknown>;
+}
+
+/** 节点审计上报（非关键路径：重试耗尽/失败均吞掉，不阻塞主流程）。 */
+export async function recordNodeAudit(input: NodeAuditInput): Promise<{ recorded: boolean }> {
+  try {
+    const cfg = adapterConfigFromEnv();
+    await callPython("POST", "/internal/workflow/audit/node", {
+      task_id: input.task_id,
+      node: input.node,
+      logical_step_id: input.logical_step_id || input.node,
+      engine: "ts",
+      status: input.status || "ok",
+      attempts: input.attempts || 1,
+      duration_ms: input.duration_ms || 0,
+      degraded: Boolean(input.degraded),
+      error: input.error || "",
+      payload: { ...(input.payload || {}) },
+    }, cfg, `${input.task_id}:audit:${input.node}:${input.logical_step_id || ""}`);
+    return { recorded: true };
+  } catch {
+    return { recorded: false };
+  }
+}
+
+export interface PlanOutlineNativeInput {
+  task_id: string;
+  tenant_id: string;
+  workspace_id: string;
+  user_id: string;
+  topic: string;
+  article_type: string;
+  target_length: string;
+  approval_timeout_seconds?: number;
+}
+
+export interface PlanOutlineNativeOutput {
+  outline: Outline;
+  source: "llm" | "rule";
+  usage: { cost_usd: number; tokens: number; degraded: boolean };
+}
+
+/** TS 原生大纲节点：模型调用经 llm_generate（Python LlmGateway 审计/成本），不可用时确定性兜底。 */
+export async function planOutlineNative(input: PlanOutlineNativeInput): Promise<PlanOutlineNativeOutput> {
+  const started = Date.now();
+  const identity = identityFor(input.task_id, input.tenant_id, input.workspace_id, input.user_id);
+  const { outline, source, usages, toolCalls } = await generateOutline(
+    { identity, logicalStepId: "outline", idempotencyKey: `${input.task_id}:outline`, cfg: adapterConfigFromEnv() },
+    { task_id: input.task_id, topic: input.topic, article_type: input.article_type, target_length: input.target_length },
+  );
+  const summary = summarizeUsages(usages, toolCalls);
+  await recordNodeAudit({
+    task_id: input.task_id, node: "outline", logical_step_id: "outline", attempts: Math.max(1, summary.llm_calls),
+    duration_ms: Date.now() - started, degraded: summary.degraded_llm_calls > 0,
+    payload: { source, sections: outline.sections.length, llm_calls: summary.llm_calls, cost_usd: summary.llm_cost_usd },
+  });
+  return { outline, source, usage: { cost_usd: summary.llm_cost_usd, tokens: summary.llm_tokens, degraded: summary.degraded_llm_calls > 0 } };
+}
+
+export interface ResearchInput {
+  task_id: string;
+  tenant_id: string;
+  workspace_id: string;
+  user_id: string;
+  topic: string;
+  article_type: string;
+  target_audience: string;
+  outline?: Outline;
+}
+
+export interface ResearchOutput {
+  research: ResearchResult;
+  usage: { cost_usd: number; tokens: number; degraded: boolean; llm_calls: number };
+}
+
+/** 调研节点（TS 主链路）：检索词 → rag_retrieve（权限受限 RAG）→ 摘要蒸馏。 */
+export async function researchActivity(input: ResearchInput): Promise<ResearchOutput> {
+  const started = Date.now();
+  const identity = identityFor(input.task_id, input.tenant_id, input.workspace_id, input.user_id);
+  const { research, usages, toolCalls } = await conductResearch(
+    { identity, logicalStepId: "research", idempotencyKey: `${input.task_id}:research`, cfg: adapterConfigFromEnv() },
+    { task_id: input.task_id, topic: input.topic, article_type: input.article_type, target_audience: input.target_audience, outline: input.outline },
+  );
+  const summary = summarizeUsages(usages, toolCalls);
+  await recordNodeAudit({
+    task_id: input.task_id, node: "research", logical_step_id: "research", duration_ms: Date.now() - started,
+    degraded: research.degraded || summary.degraded_llm_calls > 0,
+    payload: { queries: research.queries, queries_source: research.queries_source, citations: research.citations.length,
+      digest_source: research.digest_source, llm_calls: summary.llm_calls, cost_usd: summary.llm_cost_usd },
+  });
+  return { research, usage: { cost_usd: summary.llm_cost_usd, tokens: summary.llm_tokens, degraded: summary.degraded_llm_calls > 0, llm_calls: summary.llm_calls } };
+}
+
+export interface ReviewInput {
+  task_id: string;
+  tenant_id: string;
+  workspace_id: string;
+  user_id: string;
+  markdown: string;
+  outline: Outline | null;
+  citations: Citation[];
+  target_word_count: number;
+}
+
+export interface ReviewOutput {
+  review: ReviewResult;
+  usage: { cost_usd: number; tokens: number; degraded: boolean; llm_calls: number };
+}
+
+/** 审校节点（TS 主链路）：客观指标 + LLM 复核（降级时确定性兜底）。 */
+export async function reviewActivity(input: ReviewInput): Promise<ReviewOutput> {
+  const started = Date.now();
+  const identity = identityFor(input.task_id, input.tenant_id, input.workspace_id, input.user_id);
+  const { review, usages, toolCalls } = await reviewDocument(
+    { identity, logicalStepId: "review", idempotencyKey: `${input.task_id}:review`, cfg: adapterConfigFromEnv() },
+    { task_id: input.task_id, markdown: input.markdown, outline: input.outline, citations: input.citations, target_word_count: input.target_word_count },
+  );
+  const summary = summarizeUsages(usages, toolCalls);
+  await recordNodeAudit({
+    task_id: input.task_id, node: "review", logical_step_id: "review", duration_ms: Date.now() - started,
+    degraded: Boolean(review.degraded) || summary.degraded_llm_calls > 0,
+    payload: { score: review.score, approved: review.approved, issues: review.issues.length, source: review.source,
+      llm_calls: summary.llm_calls, cost_usd: summary.llm_cost_usd },
+  });
+  return { review, usage: { cost_usd: summary.llm_cost_usd, tokens: summary.llm_tokens, degraded: summary.degraded_llm_calls > 0, llm_calls: summary.llm_calls } };
+}
+
+export { researchTextForSection };
+export type { LlmUsageRecord };
