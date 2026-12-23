@@ -268,6 +268,13 @@ class BlogService:
         def run_resume():
             from langgraph.types import Command
             token = task_id_context.set(task_id)
+            mg_tokens = None
+            try:
+                from integrations.modelguard import set_task_context
+
+                mg_tokens = set_task_context(task_id, task_info.get('user_id'))
+            except Exception:
+                pass
             try:
                 config = task_info['config']
                 task_manager = task_info.get('task_manager')
@@ -291,6 +298,13 @@ class BlogService:
                         task_info=task_info,
                     )
             finally:
+                if mg_tokens is not None:
+                    try:
+                        from integrations.modelguard import reset_task_context
+
+                        reset_task_context(mg_tokens)
+                    except Exception:
+                        pass
                 task_id_context.reset(token)
                 self._interrupted_tasks.pop(task_id, None)
 
@@ -656,6 +670,15 @@ class BlogService:
             for logger_name in sse_logger_names:
                 logging.getLogger(logger_name).addHandler(sse_handler)
         
+        # 阶段 F：绑定 ModelGuard 会话上下文（vb_<task_id>）；未启用时仅设置 contextvar
+        mg_tokens = None
+        try:
+            from integrations.modelguard import set_task_context
+
+            mg_tokens = set_task_context(task_id, user_id)
+        except Exception:
+            mg_tokens = None
+
         # 等待 SSE 连接建立
         time.sleep(0.5)
 
@@ -1464,6 +1487,13 @@ class BlogService:
             if task_log_handler and not locals().get('_interrupted'):
                 from logging_config import remove_task_logger
                 remove_task_logger(task_log_handler)
+            if mg_tokens is not None:
+                try:
+                    from integrations.modelguard import reset_task_context
+
+                    reset_task_context(mg_tokens)
+                except Exception:
+                    pass
     
     def _record_task_memory(self, task_id: str, user_id: str, final_state: dict, task_info: dict):
         """阶段 G：任务完成时写行为事实 + LLM 抽取偏好事实（失败不影响主流程）。"""

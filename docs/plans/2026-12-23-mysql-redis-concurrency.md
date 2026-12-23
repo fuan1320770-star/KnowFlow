@@ -1,6 +1,6 @@
 # vibe-blog 高并发改造方案：MySQL + Redis + 独立 Worker
 
-> 状态：已确认，实施中（阶段 A、B、C、G、H、E 已完成）
+> 状态：已确认，实施中（阶段 A、B、C、G、H、E、F 已完成）
 > 日期：2026-12-23
 > 目标：在不改变前端接口契约、不重写 Agent/工作流的前提下，把「单进程 + 内存队列 + SQLite」的架构升级为「多进程 API + Redis 任务队列 + MySQL 持久化 + 独立 Worker」，并保留 SQLite/内存模式作为本地开发与测试的默认回退。
 
@@ -135,6 +135,22 @@ flowchart LR
 - **测试** `tests/test_archive.py`（21 项：温层/冷层归档、热层不动、幂等重跑、dry-run 无写、回读完整正文、缓存命中不重复读存储、对象缺失降级轻列、`book_chapters` 仍可解析、删除清对象、回读归属隔离、长尾表清理含 task_queue 先归档、文档 embedding 归档、cron 匹配/每分钟防重入/选主租约、本地存储防穿越、OSS 存储假服务往返）。
 - **测试隔离修复（阶段 H 遗留）**：`NotificationOutbox` 懒建表（`INFRA_SCHEMA_SQL`，进程内路径缓存 + `NOTIFICATION_OUTBOX_DB_PATH` 覆盖），全新数据目录首次访问 outbox 不再 500；`conftest.py` 增加 session 级 autouse fixture 把默认库 / `task_queue.db` / 归档目录 / outputs 重定向到临时目录。
 - **已知边界**：真实 OSS / MySQL 端到端归档留给阶段 D compose 冒烟；`ARCHIVE_RETENTION_DAYS` 仅作记录（对象过期删除依赖对象存储生命周期或后续任务）；本地 `outputs/` 清理只按 mtime，不追踪数据库引用。
+
+#### 阶段 F 实现落点（已完成）
+
+- **配置** `backend/integrations/modelguard/config.py`：`ModelGuardConfig.from_env()`（`MODELGUARD_ENABLED=false` 默认、`MODE=gateway|callback`、`BASE_URL`、`API_KEY`、`APP=vibe-blog`、`TOOL_GATE_MODE=off|observe|enforce`、`AUDIT_EVENTS=true`、`TIMEOUT_SECONDS=3`、`FAIL_OPEN=true`）；`gateway_base_url=<base>/v1`、`auth_headers()`（Bearer + X-API-Key）、`headers_for_session()`（`X-ModelGuard-Session/App/User`）。
+- **插件** `backend/integrations/modelguard/plugin.py`：`ModelGuardPlugin`（默认 no-op 单例 `get_modelguard_plugin()`）：
+  - 会话关联 `session_id_for(task_id)` → `vb_<task_id>`；contextvar `set_task_context/reset_task_context/current_task_id/current_user_id`；
+  - 模型调用：`llm_client_kwargs()`（gateway 模式返回网关 base_url/api_key）、`apply_gateway_to_llm(llm_service)`、`build_http_client()`（httpx event hook 每次请求动态注入 `X-ModelGuard-Session: vb_<task_id>`/`App`/`User`）；callback 模式 `report_llm_call()` 走 LiteLLM 兼容 `POST /api/integrations/litellm/logs`；
+  - ToolGate：`before_tool_call()` → `POST /api/tool-gate/check`（`decision`/`requires_approval`/`decision_id`/`enforced`；`observe` 恒放行、`enforce` 按 allowed 阻断；失败 `fail_open` 放行）；`after_tool_call()` → `POST /api/tool-gate/executions`（status/duration_ms/result_summary/decision_id/call_id）；`ToolDecision`；
+  - 审计事件：`emit_event()` → `POST /api/audit/events`（`session_id/type/agent/severity/status/detail/idempotency_key`，不传手写 ts 由 ModelGuard 生成）；`emit_task_event(task_id, complete|error|cancelled, data)` 映射 `agent.task_completed|agent.task_failed|agent.task_cancelled`；
+  - 所有外部调用带 `MODELGUARD_TIMEOUT_SECONDS` 超时，失败按 `FAIL_OPEN` 降级并记 warning。
+- **LLM 接线**：`services/llm_factory.py::create_llm_client` 在 gateway 模式覆盖 `base_url`/`api_key` 并使用插件 `build_http_client`；`services/llm_service.py` 新增 `_modelguard_plugin()/_modelguard_gateway()/_report_modelguard_callback()`，`_create_chat_model` 回退分支同样走网关；`chat/chat_stream/chat_with_image` 在 callback 模式旁路上报（成功/异常/流式延迟）；`init_llm_service` 调 `apply_gateway_to_llm`。
+- **工具接线** `services/blog_generator/tools/invoke.py::run_tool_with_retry`：校验通过后调用 `plugin.before_tool_call`（`enforce` 且 deny → 写 `tool_calls.status=rejected`、不外呼、返 `status=rejected` 带 `toolgate:` 前缀）；成功/失败后调 `_modelguard_after` 上报执行回执；`tool_gate_mode=off` 或插件未启用时不产生任何 HTTP。
+- **任务上下文接线**：`services/blog_generator/blog_service.py::_run_generation`（及 resume 线程）与 `services/task_queue/worker_runtime.py::default_executor` 在任务线程内 `set_task_context(task_id, user_id)` 并在 finally 复位；`services/task_service.py::TaskManager.send_event` 对 `complete/error/cancelled` 转发 `plugin.emit_task_event`。
+- **冒烟脚本** `scripts/mg_smoke.py`：对运行中的 ModelGuard 走完整链路（网关 chat → ToolGate check/executions → audit events → `GET /api/audit/sessions/vb_<task_id>` 断言 traces[source=gateway]/tool_decisions/tool_executions/agent.task_completed），支持 `--base-url/--key-file/--api-key/--model/--task-id`；本地实测：临时数据目录起 ModelGuard（127.0.0.1:18077），13 项断言全部通过（session=vb_smoke_*，traces=1 decisions=1 executions=1 events=1）。
+- **测试** `tests/test_modelguard_plugin.py`（21 项：默认关闭全 no-op 且无 HTTP、gateway kwargs/动态 header/factory 覆盖、session 格式、observe 只记录/enforce deny 阻断不外呼/enforce allow/off 无调用/不可达 fail-open、审计事件 payload/TaskManager 终态转发/可关闭、callback 模式 payload 与 chat 旁路上报、gateway 模式不发 callback、apply_gateway_to_llm）；相关回归（llm_factory/resilient/tool_validation/tool_manager/chat_generate/api）196 passed / 2 skipped。
+- **已知边界**：`MODELGUARD_MODE` 为单值二选一（gateway 与 callback 不同时开启）；Prompt/Skill 版本治理（`X-ModelGuard-Prompt`/`X-ModelGuard-Skill`）仅预留接缝未实施；沙箱容器标签/快照上报为可选项未做。
 
 > 为什么不用 SQLAlchemy/Alembic 全量迁移：现有代码 1300+ 行裸 SQL、39 处 `get_db_service()` 调用点，全量 ORM 化的回归风险远大于收益。适配层方案可逐表灰度（先 task_queue，后业务表）。
 

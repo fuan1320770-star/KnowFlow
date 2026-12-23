@@ -131,6 +131,16 @@ class TaskManager:
                 logger.warning(f"SSE 队列不存在 [{task_id}]，后续同任务事件将静默丢弃")
         # 跨进程事件流（Redis 模式）：即使本进程无本地队列也要发布
         self._publish_remote(task_id, event, data, event_id=event_id, timestamp=timestamp)
+        # 阶段 F：终态事件转发给 ModelGuard 审计（启用时；失败静默）
+        if event in ("complete", "error", "cancelled"):
+            try:
+                from integrations.modelguard import get_modelguard_plugin
+
+                plugin = get_modelguard_plugin()
+                if plugin is not None and plugin.enabled:
+                    plugin.emit_task_event(task_id, event, data if isinstance(data, dict) else {})
+            except Exception:
+                pass
     
     def send_progress(self, task_id: str, stage: str, progress: int, message: str, **extra):
         """发送进度更新"""

@@ -640,7 +640,16 @@ def default_executor(task: BlogTask, runtime: "WorkerRuntime") -> None:
 
     token = task_id_context.set(task.id)
     from services.auth.context import reset_request_user, set_scope_user_id
-    scope_token = set_scope_user_id(task.user_id or (task.payload or {}).get("user_id"))
+    scope_user = task.user_id or (task.payload or {}).get("user_id")
+    scope_token = set_scope_user_id(scope_user)
+    mg_tokens = None
+    mg_tokens = None
+    try:
+        from integrations.modelguard import set_task_context
+
+        mg_tokens = set_task_context(task.id, scope_user)
+    except Exception:
+        pass
     try:
         task_manager = get_task_manager()
         task_manager.configure_event_sink(
@@ -663,6 +672,13 @@ def default_executor(task: BlogTask, runtime: "WorkerRuntime") -> None:
         finally:
             queue_bridge.clear_runtime_context()
     finally:
+        if mg_tokens is not None:
+            try:
+                from integrations.modelguard import reset_task_context
+
+                reset_task_context(mg_tokens)
+            except Exception:
+                pass
         reset_request_user(scope_token)
         task_id_context.reset(token)
 
