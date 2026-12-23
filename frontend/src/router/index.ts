@@ -73,6 +73,11 @@ const routes = [
     component: () => import('../views/WorkflowWorkbench.vue')
   },
   {
+    path: '/workspace',
+    name: 'Workspace',
+    component: () => import('../views/Workspace.vue')
+  },
+  {
     path: '/connectors',
     name: 'ConnectorManager',
     component: () => import('../views/ConnectorManager.vue')

@@ -115,7 +115,32 @@ class EventProjector:
             delivered += 1
             if _is_terminal_event(item["event_type"], payload):
                 self._try_update_map_terminal(tid, item["event_type"])
+            elif item["event_type"] == "awaiting_approval":
+                self._try_update_map_awaiting(tid, payload)
+            elif item["event_type"] == "outline_confirmed":
+                self._try_update_map_confirmed(tid, payload)
         return delivered
+
+    def _try_update_map_awaiting(self, task_id: str, payload: Dict[str, Any]) -> None:
+        """投影 awaiting_approval 时同步待审批轮次（工作台刷新/审批待办无需等待对账周期）。"""
+        try:
+            round_no = int(payload.get("round") or 0)
+            if round_no > 0:
+                self.store.update_map(task_id, status="interrupted", pending_approval_round=round_no)
+        except Exception:
+            logger.debug("同步待审批轮次失败 task=%s", task_id, exc_info=True)
+
+    def _try_update_map_confirmed(self, task_id: str, payload: Dict[str, Any]) -> None:
+        try:
+            round_no = int(payload.get("round") or 0)
+            fields: Dict[str, Any] = {"status": "running"}
+            if round_no > 0:
+                fields["approval_round"] = round_no
+                # 当前待审批轮次已确认：清零，避免工作台仍显示待审批
+                fields["pending_approval_round"] = 0
+            self.store.update_map(task_id, **fields)
+        except Exception:
+            logger.debug("同步大纲确认状态失败 task=%s", task_id, exc_info=True)
 
     def flush_all(self, limit: int = 500) -> int:
         """Worker 周期补发：所有任务的全部待投递事件。"""

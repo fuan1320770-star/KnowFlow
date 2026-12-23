@@ -120,6 +120,24 @@ def _current_user():
     return current_user_context()
 
 
+def _resolve_workspace(user, data: dict):
+    """阶段 3：解析新任务所属空间（显式 workspace_id > 会话当前空间 > 空）；非法返回 (None, 响应)。"""
+    from services.workspace_service import resolve_workspace_for_request
+
+    requested = str((data or {}).get('workspace_id') or '').strip()
+    workspace_id, error_code = resolve_workspace_for_request(user, requested, permission='task:create')
+    if error_code:
+        status = 404 if error_code in ('workspace_not_found', 'workspace_denied') else (403 if error_code in ('tenant_denied', 'permission_denied') else 400)
+        msg = {
+            'workspace_not_found': '空间不存在',
+            'workspace_denied': '空间不存在或你不是该空间成员',
+            'tenant_denied': '跨租户空间访问被拒绝',
+            'permission_denied': '空间权限不足（需要 task:create）',
+        }.get(error_code, error_code)
+        return None, (jsonify({'success': False, 'error': msg, 'code': error_code}), status)
+    return workspace_id, None
+
+
 def _quota_rejection(user):
     """配额/每用户限流检查；不通过时返回 429 响应，通过返回 None。"""
     from services.auth.quotas import get_user_quota_service
@@ -516,6 +534,9 @@ def generate_blog():
             logger.info(f"✅ 加载文档知识: {len(document_knowledge)} 条")
 
         user = _current_user()
+        workspace_id, ws_err = _resolve_workspace(user, data)
+        if ws_err is not None:
+            return ws_err
         rejected = _quota_rejection(user)
         if rejected is not None:
             return rejected
@@ -537,6 +558,8 @@ def generate_blog():
             'background_investigation': background_investigation,
             'interactive': interactive,
             'user_id': user.user_id,
+            'workspace_id': workspace_id,
+            'tenant_id': str(getattr(user, 'tenant_id', None) or 'default'),
         }
 
         if _use_redis_queue():
@@ -596,6 +619,9 @@ def generate_blog_mini():
             return jsonify({'success': False, 'error': '博客生成服务不可用'}), 500
 
         user = _current_user()
+        workspace_id, ws_err = _resolve_workspace(user, data)
+        if ws_err is not None:
+            return ws_err
         rejected = _quota_rejection(user)
         if rejected is not None:
             return rejected
@@ -614,6 +640,8 @@ def generate_blog_mini():
             'video_aspect_ratio': video_aspect_ratio,
             'custom_config': None,
             'user_id': user.user_id,
+            'workspace_id': workspace_id,
+            'tenant_id': str(getattr(user, 'tenant_id', None) or 'default'),
         }
 
         if _use_redis_queue():
@@ -739,12 +767,19 @@ def polish_selection():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
-def _check_task_ownership(task_id: str):
-    """任务归属校验：存在且有归属则要求同用户/admin；不存在或无归属信息（本地模式）放行给后续 404 逻辑。"""
+def _check_task_ownership(task_id: str, permission: str = "task:approve"):
+    """任务访问校验（阶段 3）：优先工作流映射的空间成员/角色（如 approver 可审批同空间任务）；
+    回落到 task_queue.user_id 归属校验（本人/admin；不存在或无归属信息放行给后续 404 逻辑）。"""
     from services.auth.context import current_user_context
     from services.db.connection import connection_scope, resolve_db_config
+    from services.task_access import decide_access
 
     user = current_user_context()
+    decision, _ = decide_access(user, task_id, permission)
+    if decision == "deny":
+        return jsonify({'success': False, 'error': '任务不存在'}), 404
+    if decision == "allow":
+        return None
     try:
         db_path = None if resolve_db_config().backend == "mysql" else os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "task_queue.db"

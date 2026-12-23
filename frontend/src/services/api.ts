@@ -2,6 +2,54 @@
 
 const API_BASE = ''
 
+// ========== 会话与当前空间（阶段 3：团队工作空间/SSO） ==========
+// 令牌由 SSO 回调（/api/auth/feishu|oidc/callback）通过 URL ?token= 下发后写入 localStorage；
+// 当前空间由空间切换器写入；新任务自动携带当前空间标识，后端按成员关系与权限校验。
+
+const TOKEN_KEY = 'vibe-blog-token'
+const WORKSPACE_KEY = 'vibe-blog-workspace'
+
+export function getAuthToken(): string {
+  try {
+    return localStorage.getItem(TOKEN_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function setAuthToken(token: string): void {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token)
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getCurrentWorkspaceId(): string {
+  try {
+    return localStorage.getItem(WORKSPACE_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
+export function setCurrentWorkspaceId(workspaceId: string): void {
+  try {
+    if (workspaceId) localStorage.setItem(WORKSPACE_KEY, workspaceId)
+    else localStorage.removeItem(WORKSPACE_KEY)
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function authHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = { ...extra }
+  const token = getAuthToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  return headers
+}
+
 // ========== 博客相关 API ==========
 
 export interface BlogGenerateParams {
@@ -17,6 +65,7 @@ export interface BlogGenerateParams {
   deep_thinking?: boolean
   background_investigation?: boolean
   interactive?: boolean
+  workspace_id?: string
   custom_config?: {
     sections_count?: number
     images_count?: number
@@ -62,12 +111,15 @@ export interface HistoryResponse {
   total_pages: number
 }
 
-// 创建博客生成任务
+// 创建博客生成任务（自动携带当前空间标识与认证令牌；显式 params.workspace_id 优先）
 export async function createBlogTask(params: BlogGenerateParams): Promise<{ success: boolean; task_id?: string; error?: string }> {
+  const body: BlogGenerateParams = { ...params }
+  const workspaceId = body.workspace_id || getCurrentWorkspaceId()
+  if (workspaceId) body.workspace_id = workspaceId
   const response = await fetch(`${API_BASE}/api/blog/generate`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params)
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body)
   })
   return response.json()
 }
@@ -141,10 +193,13 @@ export async function evaluateArticle(blogId: string): Promise<{ success: boolea
 
 // 创建 Mini 博客生成任务
 export async function createMiniBlogTask(params: BlogGenerateParams): Promise<{ success: boolean; task_id?: string; error?: string }> {
+  const body: BlogGenerateParams = { ...params }
+  const workspaceId = body.workspace_id || getCurrentWorkspaceId()
+  if (workspaceId) body.workspace_id = workspaceId
   const response = await fetch(`${API_BASE}/api/blog/generate/mini`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params)
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body)
   })
   return response.json()
 }
@@ -168,14 +223,237 @@ export async function createStorybookTask(params: {
 // 取消任务
 export async function cancelTask(taskId: string): Promise<{ success: boolean; error?: string }> {
   const response = await fetch(`${API_BASE}/api/tasks/${taskId}/cancel`, {
-    method: 'POST'
+    method: 'POST',
+    headers: authHeaders()
   })
   return response.json()
 }
 
-// 创建 SSE 连接
-export function createTaskStream(taskId: string): EventSource {
-  return new EventSource(`${API_BASE}/api/tasks/${taskId}/stream`)
+// 创建 SSE 连接（阶段 3：EventSource 无法自定义头 → 令牌走 ?token=；lastEventId 用于断线续传）
+export function createTaskStream(taskId: string, lastEventId = ''): EventSource {
+  const query = new URLSearchParams()
+  const token = getAuthToken()
+  if (token) query.set('token', token)
+  if (lastEventId) query.set('last_id', lastEventId)
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  return new EventSource(`${API_BASE}/api/tasks/${taskId}/stream${suffix}`)
+}
+
+// 任务时间线（阶段 3 工作台刷新/重连恢复）：业务状态 + 事件序列 + 审批记录 + 大纲 + 权限
+export interface TaskTimelineEvent {
+  event_id: string
+  type: string
+  seq: number
+  data: Record<string, any>
+  ts?: string
+  status?: string
+}
+
+export interface TaskTimeline {
+  success: boolean
+  task_id: string
+  status: string
+  engine?: string
+  workspace_id?: string
+  result_ref?: string
+  progress?: number | null
+  current_stage?: string | null
+  error?: string
+  pending_approval_round?: number
+  approval_round?: number
+  awaiting_approval?: boolean
+  outline?: { title?: string; sections?: any[]; sections_titles?: string[] } | null
+  events?: TaskTimelineEvent[]
+  approvals?: Array<{ round: number; request_id: string; action: string; actor: string; delivered: number; created_at: string }>
+  last_seq?: number
+  permissions?: string[]
+  error_message?: string
+}
+
+export async function getTaskTimeline(taskId: string): Promise<TaskTimeline> {
+  const response = await fetch(`${API_BASE}/api/tasks/${taskId}/timeline`, { headers: authHeaders() })
+  return response.json()
+}
+
+// 确认/修改大纲（阶段 3：携带当前待审批轮次，避免陈旧页面对已变更的轮次重复审批）
+export async function resumeTaskWithRound(
+  taskId: string,
+  action: 'accept' | 'edit',
+  outline?: any,
+  round?: number
+): Promise<{ success: boolean; error?: string; duplicate?: boolean; delivered?: boolean; message?: string }> {
+  const body: Record<string, any> = { action, outline }
+  if (round !== undefined && round !== null) body.round = round
+  const response = await fetch(`${API_BASE}/api/tasks/${taskId}/resume`, {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(body)
+  })
+  return response.json()
+}
+
+// ========== 认证 / SSO（阶段 3，方案 §9.1） ==========
+
+export interface CurrentUser {
+  user_id: string
+  display_name: string
+  roles: string[]
+  tenant_id?: string
+  workspace_id?: string
+  is_admin: boolean
+  authenticated: boolean
+  sso?: boolean
+}
+
+export async function getAuthMe(): Promise<{ success: boolean; user?: CurrentUser; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/auth/me`, { headers: authHeaders() })
+  if (!response.ok) return { success: false, error: `HTTP ${response.status}` }
+  return response.json()
+}
+
+// 飞书 / 通用 OIDC 登录入口地址（浏览器整页跳转）
+export function ssoAuthorizeUrl(provider: 'feishu' | 'oidc', redirect?: string): string {
+  const query = new URLSearchParams()
+  if (redirect) query.set('redirect', redirect)
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  return `${API_BASE}/api/auth/${provider}/authorize${suffix}`
+}
+
+// ========== 工作空间（阶段 3，方案 §9.1/§9.2） ==========
+
+export interface Workspace {
+  id: string
+  name: string
+  description?: string
+  kind?: string
+  tenant_id?: string
+  feishu_department_id?: string
+  member_role?: string
+  permissions?: string[]
+}
+
+export interface WorkspaceMember {
+  workspace_id: string
+  user_id: string
+  role: string
+  source?: string
+  status?: string
+  synced_at?: string
+}
+
+export async function listWorkspaces(): Promise<{ success: boolean; workspaces?: Workspace[]; current?: string; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workspaces`, { headers: authHeaders() })
+  return response.json()
+}
+
+export async function createWorkspace(data: { name: string; description?: string; kind?: string }): Promise<{ success: boolean; workspace?: Workspace; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workspaces`, {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(data)
+  })
+  return response.json()
+}
+
+export async function ensurePersonalWorkspace(): Promise<{ success: boolean; workspace?: Workspace; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workspaces/personal/ensure`, { method: 'POST', headers: authHeaders() })
+  return response.json()
+}
+
+export async function getWorkspace(workspaceId: string): Promise<{ success: boolean; workspace?: Workspace; permissions?: string[]; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workspaces/${encodeURIComponent(workspaceId)}`, { headers: authHeaders() })
+  return response.json()
+}
+
+export async function listWorkspaceMembers(workspaceId: string): Promise<{ success: boolean; members?: WorkspaceMember[]; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workspaces/${encodeURIComponent(workspaceId)}/members`, { headers: authHeaders() })
+  return response.json()
+}
+
+export async function upsertWorkspaceMember(workspaceId: string, userId: string, role: string): Promise<{ success: boolean; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workspaces/${encodeURIComponent(workspaceId)}/members`, {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ user_id: userId, role })
+  })
+  return response.json()
+}
+
+export async function removeWorkspaceMember(workspaceId: string, userId: string): Promise<{ success: boolean; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workspaces/${encodeURIComponent(workspaceId)}/members/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+    headers: authHeaders()
+  })
+  return response.json()
+}
+
+export interface WorkspaceTaskItem {
+  task_id: string
+  name?: string
+  workflow_id?: string
+  engine?: string
+  owner_id?: string
+  status?: string
+  progress?: number
+  current_stage?: string
+  pending_approval_round?: number
+  created_at?: string
+  updated_at?: string
+  settlement?: { status?: string; result_ref?: string; settled_at?: string } | null
+}
+
+export async function listWorkspaceTasks(workspaceId: string, params: { status?: string; engine?: string; keyword?: string; page?: number; page_size?: number } = {}): Promise<{ success: boolean; items?: WorkspaceTaskItem[]; total?: number; page?: number; pages?: number; error?: string }> {
+  const query = new URLSearchParams()
+  if (params.status) query.set('status', params.status)
+  if (params.engine) query.set('engine', params.engine)
+  if (params.keyword) query.set('keyword', params.keyword)
+  if (params.page) query.set('page', String(params.page))
+  if (params.page_size) query.set('page_size', String(params.page_size))
+  const suffix = query.toString() ? `?${query.toString()}` : ''
+  const response = await fetch(`${API_BASE}/api/workspaces/${encodeURIComponent(workspaceId)}/tasks${suffix}`, { headers: authHeaders() })
+  return response.json()
+}
+
+export interface WorkspaceApprovalItem {
+  task_id: string
+  name?: string
+  workflow_id?: string
+  owner_id?: string
+  pending_approval_round?: number
+  status?: string
+  progress?: number
+  current_stage?: string
+  created_at?: string
+  updated_at?: string
+}
+
+export async function listWorkspaceApprovals(workspaceId: string): Promise<{ success: boolean; items?: WorkspaceApprovalItem[]; total?: number; can_approve?: boolean; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workspaces/${encodeURIComponent(workspaceId)}/approvals`, { headers: authHeaders() })
+  return response.json()
+}
+
+export interface WorkspaceUsageSummary {
+  tasks: number
+  terminal_by_status: Record<string, number>
+  members: number
+  llm_calls: number
+  cost_usd: number
+  degraded_llm_calls: number
+  by_owner: Record<string, { calls: number; cost_usd: number; degraded: number }>
+}
+
+export async function getWorkspaceUsage(workspaceId: string): Promise<{ success: boolean; summary?: WorkspaceUsageSummary; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workspaces/${encodeURIComponent(workspaceId)}/usage`, { headers: authHeaders() })
+  return response.json()
+}
+
+export async function syncFeishuOrg(tenantKey = ''): Promise<{ success: boolean; stats?: Record<string, any>; error?: string }> {
+  const response = await fetch(`${API_BASE}/api/workspaces/feishu/sync`, {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ tenant_key: tenantKey })
+  })
+  return response.json()
 }
 
 // 获取历史记录

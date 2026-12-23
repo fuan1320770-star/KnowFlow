@@ -22,12 +22,57 @@ from .store import WorkflowStore
 logger = logging.getLogger(__name__)
 
 
-def resolve_engine(explicit_engine: Optional[str] = None, payload: Optional[Dict[str, Any]] = None) -> str:
-    """引擎归属：任务上显式指定 > payload 里的 workflow_engine > 环境默认 WORKFLOW_ENGINE（默认 python）。"""
-    for candidate in (explicit_engine, (payload or {}).get("workflow_engine"), (payload or {}).get("engine")):
+def resolve_engine(explicit_engine: Optional[str] = None, payload: Optional[Dict[str, Any]] = None,
+                   *, task_id: str = "", tenant_id: str = "", workspace_id: str = "", user_id: str = "") -> str:
+    """引擎归属：任务上显式指定 > payload 里的 workflow_engine > 灰度路由（阶段 3）> 环境默认 WORKFLOW_ENGINE。
+
+    灰度路由（services/workflow_engine/rollout.py）：按租户/空间/用户白名单 + 百分比稳定分桶决定新任务是否走
+    Temporal；ROLLOUT_PAUSED 或关闭灰度时回退 python；任务显式指定 engine（如运维受控重试）不参与灰度判定。
+    """
+    payload = payload or {}
+    for candidate in (explicit_engine, payload.get("workflow_engine"), payload.get("engine")):
         if candidate in (ENGINE_PYTHON, ENGINE_TEMPORAL):
             return candidate
-    return get_config().default_engine
+    cfg = get_config()
+    try:
+        from .rollout import decide_rollout
+
+        decision = decide_rollout(
+            task_id or str(payload.get("task_id") or ""),
+            tenant_id=tenant_id or str(payload.get("tenant_id") or ""),
+            workspace_id=workspace_id or str(payload.get("workspace_id") or ""),
+            user_id=user_id or str(payload.get("user_id") or ""),
+            explicit_engine=None,
+            default_engine=cfg.default_engine,
+        )
+        return decision["engine"]
+    except Exception:
+        logger.debug("灰度路由判定异常，回落默认引擎", exc_info=True)
+        return cfg.default_engine
+
+
+def resolve_engine_with_reason(
+    explicit_engine: Optional[str] = None, payload: Optional[Dict[str, Any]] = None,
+    *, task_id: str = "", tenant_id: str = "", workspace_id: str = "", user_id: str = "",
+) -> Dict[str, Any]:
+    """同 resolve_engine，但返回判定依据（engine/reason/bucket/matched），供审计与运营查询。"""
+    payload = payload or {}
+    for candidate in (explicit_engine, payload.get("workflow_engine"), payload.get("engine")):
+        if candidate in (ENGINE_PYTHON, ENGINE_TEMPORAL):
+            return {"engine": candidate, "reason": "explicit", "bucket": None, "matched": []}
+    try:
+        from .rollout import decide_rollout
+
+        return decide_rollout(
+            task_id or str(payload.get("task_id") or ""),
+            tenant_id=tenant_id or str(payload.get("tenant_id") or ""),
+            workspace_id=workspace_id or str(payload.get("workspace_id") or ""),
+            user_id=user_id or str(payload.get("user_id") or ""),
+            explicit_engine=None,
+            default_engine=get_config().default_engine,
+        )
+    except Exception:
+        return {"engine": get_config().default_engine, "reason": "fallback_error", "bucket": None, "matched": []}
 
 
 def build_identity(payload: Dict[str, Any], user=None) -> Dict[str, Any]:
@@ -70,9 +115,13 @@ def prepare_task(
     """
     store = store or WorkflowStore()
     cfg = get_config()
-    effective_engine = resolve_engine(engine, payload)
     workflow_id = stable_workflow_id(task_id, prefix=str(payload.get("kind") or "blog"))
     identity = build_identity({**(payload or {}), "task_id": task_id}, user=user)
+    decision = resolve_engine_with_reason(
+        engine, payload, task_id=task_id, tenant_id=identity["tenant_id"],
+        workspace_id=identity["workspace_id"], user_id=identity["user_id"],
+    )
+    effective_engine = decision["engine"]
 
     existing = store.get_map(task_id)
     if existing is not None and existing.get("workflow_id"):
@@ -104,9 +153,17 @@ def prepare_task(
     )
     if params:
         store.save_params(task_id, params, config_version)
+    if effective_engine == ENGINE_TEMPORAL:
+        try:
+            store.record_rollout(task_id, decision["engine"], decision["reason"], decision.get("bucket"),
+                                 tenant_id=identity["tenant_id"], workspace_id=identity["workspace_id"],
+                                 owner_id=identity["user_id"], detail={"matched": decision.get("matched") or []})
+        except Exception:
+            logger.debug("记录灰度判定失败 task=%s", task_id, exc_info=True)
     return {
         "task_id": task_id,
         "engine": effective_engine,
+        "rollout": decision,
         "workflow_id": mapping.get("workflow_id") or workflow_id,
         "tenant_id": identity["tenant_id"],
         "workspace_id": identity["workspace_id"],

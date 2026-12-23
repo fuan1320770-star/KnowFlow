@@ -146,6 +146,33 @@ CREATE TABLE IF NOT EXISTS workflow_node_audit (
 );
 
 CREATE INDEX IF NOT EXISTS idx_workflow_node_audit_task ON workflow_node_audit(task_id, created_at);
+
+CREATE TABLE IF NOT EXISTS workflow_rollout_decisions (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    tenant_id TEXT DEFAULT 'default',
+    workspace_id TEXT DEFAULT '',
+    owner_id TEXT DEFAULT '',
+    engine TEXT NOT NULL,
+    reason TEXT DEFAULT '',
+    bucket INTEGER,
+    detail_json TEXT DEFAULT '{}',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_workflow_rollout_task ON workflow_rollout_decisions(task_id);
+
+CREATE TABLE IF NOT EXISTS workflow_retry_audit (
+    id TEXT PRIMARY KEY,
+    source_task_id TEXT NOT NULL,
+    new_task_id TEXT NOT NULL,
+    actor TEXT DEFAULT '',
+    engine TEXT DEFAULT '',
+    tenant_id TEXT DEFAULT 'default',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_workflow_retry_source ON workflow_retry_audit(source_task_id);
 """
 
 
@@ -219,7 +246,7 @@ class WorkflowStore:
         existing = self.get_map(task_id)
         if existing is not None:
             return existing
-        now = _now()
+        now = _now_us()
         with self._scope() as conn:
             conn.execute(
                 """INSERT INTO workflow_task_map
@@ -574,6 +601,33 @@ class WorkflowStore:
                 item["payload"] = {}
             out.append(item)
         return out
+
+    def record_rollout(self, task_id: str, engine: str, reason: str, bucket: Optional[int],
+                       *, tenant_id: str = "", workspace_id: str = "", owner_id: str = "",
+                       detail: Optional[Dict[str, Any]] = None) -> str:
+        rid = f"rol_{uuid.uuid4().hex[:12]}"
+        with self._scope() as conn:
+            conn.execute(
+                """INSERT INTO workflow_rollout_decisions
+                (id, task_id, tenant_id, workspace_id, owner_id, engine, reason, bucket, detail_json, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (rid, task_id, tenant_id or "default", workspace_id or "", owner_id or "", engine, reason or "",
+                 bucket, json.dumps(detail or {}, ensure_ascii=False, default=str), _now_us()),
+            )
+        return rid
+
+    def list_rollout_decisions(self, tenant_id: Optional[str] = None, limit: int = 500) -> List[Dict[str, Any]]:
+        with self._scope() as conn:
+            if tenant_id:
+                rows = conn.execute(
+                    "SELECT * FROM workflow_rollout_decisions WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ?",
+                    (tenant_id, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM workflow_rollout_decisions ORDER BY created_at DESC LIMIT ?", (limit,)
+                ).fetchall()
+        return [dict(r) for r in rows]
 
     def cost_summary(self, task_id: str) -> Dict[str, Any]:
         """按任务的成本与调用汇总（阶段 2 成本观测）。"""

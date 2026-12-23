@@ -80,6 +80,7 @@ def submit_task(
         session_id=session_id,
         idempotency_key=idempotency_key,
         engine=engine,
+        workspace_id=payload.get("workspace_id") or None,
         payload=dict(payload),
     )
     db = TaskDB()

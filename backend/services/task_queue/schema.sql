@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS task_queue (
     error TEXT,
     interrupt_worker TEXT,
     interrupt_expires_at TIMESTAMP,
-    engine TEXT DEFAULT 'python'
+    engine TEXT DEFAULT 'python',
+    workspace_id TEXT
 );
 
 -- 定时任务配置

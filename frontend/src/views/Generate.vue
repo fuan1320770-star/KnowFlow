@@ -4,6 +4,14 @@
     <div class="generate-main">
       <!-- 左栏：活动日志 -->
       <div class="generate-left" v-show="!isMobile || mobileTab === 'activity'" :style="!isMobile ? { width: splitRatio + '%', flexShrink: 0 } : {}">
+        <div class="timeline-shell">
+          <TaskTimeline
+            :steps="timelineSteps"
+            :events="timelineEvents"
+            :pending-items="timelinePending"
+            :sections="timelineSections"
+          />
+        </div>
         <ProgressDrawer
           :visible="true"
           :expanded="true"
@@ -24,6 +32,9 @@
           @confirm-outline="confirmOutline"
         />
       </div>
+
+      <!-- 权限变化 / 恢复失败提示（阶段 3：调岗、离职、移出空间后以当前权限处理后续操作） -->
+      <div v-if="wsError" class="generate-ws-error" role="alert">{{ wsError }}</div>
 
       <!-- 可拖拽分割线 -->
       <div v-if="!isMobile" class="split-handle" @pointerdown="handlePointerDown">
@@ -241,6 +252,8 @@
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useTaskStream } from '@/composables/useTaskStream'
+import { useTaskTimeline } from '@/composables/useTaskTimeline'
+import TaskTimeline from '@/components/workbench/TaskTimeline.vue'
 import { useExport } from '@/composables/useExport'
 import { useMarkdownRenderer } from '@/composables/useMarkdownRenderer'
 import { useTypingAnimation } from '@/composables/useTypingAnimation'
@@ -297,15 +310,24 @@ const {
   savedOutputPath,
   outlineData,
   waitingForOutline,
+  approvalRound,
   citations,
   completedBlogId,
   tokenUsage,
   activeSectionIndex,
+  restored,
+  wsError,
   connectSSE,
+  restoreFromTimeline,
   confirmOutline,
   stopGeneration,
   addProgressItem,
 } = useTaskStream()
+const taskTimeline = useTaskTimeline()
+const timelineSteps = computed(() => taskTimeline.steps.value)
+const timelineEvents = computed(() => taskTimeline.events.value)
+const timelinePending = computed(() => taskTimeline.pendingItems.value)
+const timelineSections = computed(() => taskTimeline.sections.value)
 
 const exportComposable = useExport()
 const copied = ref(false)
@@ -792,24 +814,49 @@ const goBack = () => {
   router.push('/')
 }
 
-// 页面加载时连接 SSE
-onMounted(() => {
+// 页面加载：先以业务库时间线恢复（刷新/重连/深链接），未终态则连接 SSE 实时刷新
+onMounted(async () => {
   window.addEventListener('resize', onResize)
   const taskId = route.params.taskId as string
   if (taskId) {
     currentTaskId.value = taskId
     isLoading.value = true
     addProgressItem(`任务 ${taskId} 已连接`)
+    const timeline = await restoreFromTimeline(taskId)
+    void taskTimeline.restore(taskId)
+    const terminal = timeline && ['completed', 'failed', 'cancelled'].includes(String(timeline.status || ''))
+    if (terminal) {
+      // 终态任务：不再建立 SSE 连接，直接展示恢复后的产物/状态
+      isLoading.value = false
+      return
+    }
     connectSSE(taskId, (data) => {
-      if (data.id) {
+      if (data.id || data.result_ref) {
         addProgressItem(`文章已生成，可点击查看详情`)
       }
     })
   }
 })
 
+// 切换空间：活跃任务订阅不再匹配当前空间时，按任务归属重新核验并重连（旧订阅响应按原任务归属处理）
+let onWorkspaceChanged: (() => void) | null = null
+onMounted(() => {
+  onWorkspaceChanged = async () => {
+    const taskId = currentTaskId.value
+    if (!taskId || !isLoading.value) return
+    const timeline = await restoreFromTimeline(taskId)
+    if (timeline) {
+      void taskTimeline.restore(taskId)
+      const terminal = ['completed', 'failed', 'cancelled'].includes(String(timeline.status || ''))
+      if (!terminal) connectSSE(taskId)
+    }
+  }
+  window.addEventListener('workspace-changed', onWorkspaceChanged)
+})
+
 onUnmounted(() => {
   window.removeEventListener('resize', onResize)
+  if (onWorkspaceChanged) window.removeEventListener('workspace-changed', onWorkspaceChanged)
   resetSelectionState()
   tooltipVisible.value = false
   if (hoverShowTimer) clearTimeout(hoverShowTimer)
@@ -848,6 +895,26 @@ onUnmounted(() => {
   flex: none;
   overflow-y: auto;
   transition: all 0.3s ease-out;
+}
+
+.timeline-shell {
+  padding: 0 16px;
+}
+
+.generate-ws-error {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 10px 16px;
+  background: #fdecea;
+  color: #8a2b24;
+  border-left: 4px solid #b3261e;
+  border-radius: 4px;
+  font-size: 13px;
+  max-width: 80vw;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
 }
 
 .generate-right {

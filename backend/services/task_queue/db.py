@@ -541,6 +541,7 @@ class TaskDB:
             interrupt_worker=row.get('interrupt_worker'),
             interrupt_expires_at=TaskDB._parse_dt(row.get('interrupt_expires_at')),
             engine=row.get('engine') or 'python',
+            workspace_id=row.get('workspace_id'),
             payload=payload,
         )
 

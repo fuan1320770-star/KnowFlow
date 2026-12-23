@@ -197,6 +197,11 @@ def resolve_user(
     args = args or {}
     auth_header = headers.get("Authorization") or headers.get("authorization")
     token = parse_authorization(auth_header)
+    if not token:
+        # EventSource 无法自定义请求头：仅当无 Authorization 头时允许 ?token= 传入会话令牌（SSE 订阅场景）
+        query_token = str((args or {}).get("token") or "").strip() if args else ""
+        if query_token:
+            token = query_token
     if token:
         claims = verify_token(token)
         if claims and claims.get("uid"):

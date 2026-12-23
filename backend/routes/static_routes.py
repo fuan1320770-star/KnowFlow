@@ -189,7 +189,9 @@ def api_docs():
 
 @static_bp.route('/api/config', methods=['GET'])
 def get_frontend_config():
-    """获取前端配置"""
+    """获取前端配置（阶段 3：附带 SSO 登录入口可用性，前端据此显示飞书/OIDC 登录按钮）"""
+    feishu_enabled = bool(os.environ.get('FEISHU_APP_ID', '').strip() and os.environ.get('FEISHU_APP_SECRET', '').strip())
+    oidc_enabled = bool(os.environ.get('OIDC_ISSUER', '').strip() and os.environ.get('OIDC_CLIENT_ID', '').strip())
     return jsonify({
         'success': True,
         'config': {
@@ -198,6 +200,15 @@ def get_frontend_config():
                 'book_scan': os.environ.get('BOOK_SCAN_ENABLED', 'false').lower() == 'true',
                 'cover_video': os.environ.get('COVER_VIDEO_ENABLED', 'true').lower() == 'true',
                 'xhs_tab': os.environ.get('XHS_TAB_ENABLED', 'false').lower() == 'true',
+                'sso_feishu': feishu_enabled,
+                'sso_oidc': oidc_enabled,
+                'workspace': True,
+            },
+            'sso': {
+                'feishu': feishu_enabled,
+                'oidc': oidc_enabled,
+                'feishu_authorize_url': '/api/auth/feishu/authorize' if feishu_enabled else '',
+                'oidc_authorize_url': '/api/auth/oidc/authorize' if oidc_enabled else '',
             },
             'reviewer_enabled': os.environ.get('REVIEWER_ENABLED', 'false').lower() == 'true',
             'book_scan_enabled': os.environ.get('BOOK_SCAN_ENABLED', 'false').lower() == 'true'

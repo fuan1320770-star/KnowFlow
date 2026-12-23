@@ -109,11 +109,22 @@ def _task_owner(task_id: str):
         return False, None
 
 
-def _task_access_denied(task_id: str):
-    """任务归属校验：存在且有归属且非本人非 admin → 返回 404 响应；否则 None。"""
+def _task_access_denied(task_id: str, permission: str = ""):
+    """任务访问校验（阶段 3）：优先按工作流映射的空间成员/角色判定；回落到任务所有者或 admin。
+
+    - 任务绑定空间：当前用户为 active 成员且具备所需权限 → 放行（审批人可查看/审批同空间任务）；
+    - 非成员/缺权限/跨租户 → 404（不暴露任务存在性）；
+    - 未绑定空间或旧引擎任务：沿用 task_queue.user_id 归属校验（本人或 admin）。
+    """
     from services.auth.context import current_user_context
+    from services.task_access import decide_access
 
     user = current_user_context()
+    decision, _ = decide_access(user, task_id, permission or "task:read")
+    if decision == "deny":
+        return jsonify({'success': False, 'error': '任务不存在'}), 404
+    if decision == "allow":
+        return None
     found, owner = _task_owner(task_id)
     if not owner:
         # 本地内存模式：任务归属记在 TaskManager.TaskProgress.user_id（mock/旧对象可能不是字符串，忽略）
@@ -128,6 +139,27 @@ def _task_access_denied(task_id: str):
     if user.is_admin or owner == user.user_id:
         return None
     return jsonify({'success': False, 'error': '任务不存在'}), 404
+
+
+def _attach_mapping_fields(payload: dict, task_id: str) -> None:
+    """为任务状态补全阶段 3 字段：当前用户权限 + 映射里的引擎/空间/审批轮次/结果引用。"""
+    try:
+        from services.auth.context import current_user_context
+        from services.task_access import task_permissions
+        from services.workflow_engine.store import WorkflowStore
+
+        user = current_user_context()
+        payload['permissions'] = task_permissions(user, task_id)
+        mapping = WorkflowStore().get_map(task_id)
+        if mapping:
+            payload['engine'] = mapping.get('engine') or 'temporal'
+            payload['workflow_id'] = mapping.get('workflow_id')
+            payload['workspace_id'] = mapping.get('workspace_id') or ''
+            payload['pending_approval_round'] = int(mapping.get('pending_approval_round') or 0)
+            payload['approval_round'] = int(mapping.get('approval_round') or 0)
+            payload['result_ref'] = mapping.get('result_ref') or ''
+    except Exception:
+        logger.debug("附加任务映射字段失败 task=%s", task_id, exc_info=True)
 
 
 def _format_sse(event: dict) -> str:
@@ -328,18 +360,17 @@ def get_task_status(task_id: str):
     task = task_manager.get_task(task_id)
 
     if task:
-        return jsonify({
-            'success': True,
-            'task': {
-                'task_id': task.task_id,
-                'status': task.status,
-                'current_stage': task.current_stage,
-                'stage_progress': task.stage_progress,
-                'overall_progress': task.overall_progress,
-                'message': task.message,
-                'error': task.error
-            }
-        })
+        payload = {
+            'task_id': task.task_id,
+            'status': task.status,
+            'current_stage': task.current_stage,
+            'stage_progress': task.stage_progress,
+            'overall_progress': task.overall_progress,
+            'message': task.message,
+            'error': task.error
+        }
+        _attach_mapping_fields(payload, task_id)
+        return jsonify({'success': True, 'task': payload})
 
     if _redis_mode():
         from services.task_queue.db import TaskDB
@@ -359,25 +390,98 @@ def get_task_status(task_id: str):
                 'attempts': row.attempts,
             }
             # Temporal 引擎任务：附带审批轮次/引擎归属（来自持久化映射）
-            try:
-                from services.workflow_engine.store import WorkflowStore
-
-                mapping = WorkflowStore().get_map(task_id)
-                if mapping:
-                    payload['engine'] = mapping.get('engine') or 'temporal'
-                    payload['workflow_id'] = mapping.get('workflow_id')
-                    payload['pending_approval_round'] = int(mapping.get('pending_approval_round') or 0)
-            except Exception:
-                pass
+            _attach_mapping_fields(payload, task_id)
             return jsonify({'success': True, 'task': payload})
 
     return jsonify({'success': False, 'error': '任务不存在'}), 404
 
 
+@task_bp.route('/api/tasks/<task_id>/timeline')
+def get_task_timeline(task_id: str):
+    """任务时间线（阶段 3 写作工作台刷新/重连恢复）：业务状态 + 事件序列 + 审批记录 + 大纲 + 权限。
+
+    以业务库（事件投影表/映射/结算/审批请求）为权威读数，SSE 只做实时通知；游玩/刷新后据此恢复当前步骤、
+    待确认大纲与可用操作。
+    """
+    denied = _task_access_denied(task_id, permission='task:read')
+    if denied is not None:
+        return denied
+    from services.auth.context import current_user_context
+
+    user = current_user_context()
+    try:
+        from services.workflow_engine.events import get_projector
+        from services.workflow_engine.store import WorkflowStore
+        from services.task_access import task_permissions
+
+        store = WorkflowStore()
+        snapshot = get_projector().task_snapshot(task_id)
+        mapping = snapshot.get("workflow") or {}
+        settlement = store.get_settlement(task_id)
+        try:
+            with store._scope() as conn:
+                approvals = [dict(r) for r in conn.execute(
+                    "SELECT task_id, round, request_id, action, actor, delivered, created_at FROM workflow_approval_requests "
+                    "WHERE task_id = ? ORDER BY created_at ASC", (task_id,)
+                ).fetchall()]
+        except Exception:
+            approvals = []
+        events = snapshot.get("events") or []
+        outline = None
+        for ev in reversed(events):
+            data = ev.get("data") or {}
+            if ev.get("type") in ("awaiting_approval", "outline_ready") and isinstance(data.get("outline"), dict):
+                outline = data.get("outline")
+                break
+        # 历史任务兼容：旧引擎任务无事件表 → 从 task_queue 取权威状态
+        task_info = {}
+        try:
+            from services.db.connection import connection_scope, resolve_db_config
+
+            db_path = None if resolve_db_config().backend == "mysql" else os.path.join(
+                os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "task_queue.db"
+            )
+            with connection_scope(db_path) as conn:
+                row = conn.execute(
+                    "SELECT id, name, status, progress, current_stage, stage_detail, error, engine, workspace_id, user_id FROM task_queue WHERE id = ?",
+                    (task_id,),
+                ).fetchone()
+                if row is not None:
+                    task_info = dict(row)
+        except Exception:
+            task_info = {}
+        status = (settlement or {}).get("status") or mapping.get("status") or task_info.get("status") or ""
+        result_ref = (settlement or {}).get("result_ref") or mapping.get("result_ref") or ""
+        permissions = task_permissions(user, task_id)
+        pending_round = int(mapping.get("pending_approval_round") or 0)
+        return jsonify({
+            "success": True,
+            "task_id": task_id,
+            "status": status,
+            "engine": mapping.get("engine") or task_info.get("engine") or "",
+            "workspace_id": mapping.get("workspace_id") or task_info.get("workspace_id") or "",
+            "result_ref": result_ref,
+            "progress": task_info.get("progress"),
+            "current_stage": task_info.get("current_stage"),
+            "error": task_info.get("error") or (settlement or {}).get("detail") or "",
+            "pending_approval_round": pending_round,
+            "approval_round": int(mapping.get("approval_round") or 0),
+            "awaiting_approval": bool(pending_round > 0 and status not in ("completed", "failed", "cancelled")),
+            "outline": outline,
+            "events": events,
+            "approvals": approvals,
+            "last_seq": snapshot.get("last_seq") or 0,
+            "permissions": permissions,
+        })
+    except Exception as exc:
+        logger.warning("读取任务时间线失败 task=%s: %s", task_id, exc, exc_info=True)
+        return jsonify({"success": False, "error": str(exc)}), 500
+
+
 @task_bp.route('/api/tasks/<task_id>/cancel', methods=['POST'])
 def cancel_task(task_id: str):
     """取消正在执行的任务"""
-    denied = _task_access_denied(task_id)
+    denied = _task_access_denied(task_id, permission='task:cancel')
     if denied is not None:
         return denied
 

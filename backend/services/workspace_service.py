@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from services.db.connection import connection_scope, is_mysql_backend
 from services.db.dialect import apply_ddl, get_dialect
@@ -268,6 +268,33 @@ def roles_for_member(tenant_id: str, workspace_id: str, user_id: str) -> List[st
         return get_workspace_service().roles_for_member(tenant_id, workspace_id, user_id)
     except Exception:
         return []
+
+
+def resolve_workspace_for_request(user, requested_workspace_id: str = "", *, permission: str = "task:create",
+                                  tenant_id: str = "") -> Tuple[Optional[str], Optional[str]]:
+    """解析新建任务/操作所属空间（阶段 3）：
+
+    - 优先请求显式指定空间；否则用认证会话令牌里的当前空间；都没有 → 空（历史个人任务）。
+    - 指定了空间时校验：空间存在且同租户 + 当前用户是 active 成员且有权限（admin 放行）。
+    返回 (workspace_id, error_code)；error_code ∈ {None, workspace_not_found, tenant_denied, workspace_denied, permission_denied}。
+    """
+    tenant = tenant_id or str(getattr(user, "tenant_id", None) or "default")
+    ws = (requested_workspace_id or "").strip() or str(getattr(user, "workspace_id", None) or "")
+    if not ws:
+        return "", None
+    svc = get_workspace_service()
+    space = svc.get(tenant, ws)
+    if space is None:
+        return None, "workspace_not_found"
+    if str(space.get("tenant_id") or "default") != tenant and not bool(getattr(user, "is_admin", False)):
+        return None, "tenant_denied"
+    if bool(getattr(user, "is_admin", False)):
+        return ws, None
+    if not svc.is_member(tenant, ws, str(getattr(user, "user_id", "") or "")):
+        return None, "workspace_denied"
+    if permission and permission not in svc.permissions_for(tenant, ws, str(getattr(user, "user_id", "") or "")):
+        return None, "permission_denied"
+    return ws, None
 
 
 def check_workspace_access(tenant_id: str, workspace_id: str, user_id: str, *, is_admin: bool = False,
