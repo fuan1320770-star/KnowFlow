@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any, Iterable, Iterator, List, Optional, Sequence, Tuple
+from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .dialect import (
@@ -475,12 +476,27 @@ def connect_mysql(config: Optional[DbConfig] = None) -> MysqlConnection:
     return MysqlConnection(raw, pool=pool)
 
 
+def default_sqlite_path() -> str:
+    """SQLite 默认库文件：backend/data/banana_blog.db（与 DatabaseService 默认一致）。"""
+    return str(Path(__file__).resolve().parents[2] / "data" / "banana_blog.db")
+
+
 def connect(db_path: Optional[str] = None) -> DbConnection:
-    """创建一条未提交的连接；调用方负责 commit/rollback/close。"""
+    """创建一条未提交的连接；调用方负责 commit/rollback/close。
+
+    SQLite 且未指定路径时使用默认库文件（不是 :memory:），确保 ToolCallStore /
+    NotificationOutbox 等「默认连接」写到与 DatabaseService 同一个库。
+    """
     cfg = resolve_db_config()
     if cfg.backend == MYSQL:
         return connect_mysql(cfg)
-    return SqliteConnection(db_path or ":memory:")
+    if db_path is None:
+        db_path = default_sqlite_path()
+        try:
+            Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            db_path = ":memory:"
+    return SqliteConnection(db_path)
 
 
 @contextmanager

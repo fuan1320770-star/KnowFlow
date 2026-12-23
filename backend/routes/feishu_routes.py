@@ -249,94 +249,44 @@ def _send_card(chat_id, title, elements, header_color='blue', msg_type='chat_id'
 # ========== 进度轮询推送 ==========
 
 def _poll_task_progress(task_id, chat_id, user_id, topic):
-    """轮询任务进度，关键节点主动推送飞书卡片通知。"""
-    from services.task_service import TaskManager
-    tm = TaskManager()
+    """（兼容旧调用）把进度通知写入 Outbox，由分发器异步发送（跨进程、可重试）。"""
+    _enqueue_feishu_notification(task_id, chat_id, user_id, topic, stage='progress')
 
-    last_stage = ''
-    poll_interval = 5  # 秒
-    max_wait = 1800    # 最多等 30 分钟
-    elapsed = 0
 
-    while elapsed < max_wait:
-        time.sleep(poll_interval)
-        elapsed += poll_interval
+def _enqueue_feishu_notification(task_id, chat_id, user_id, topic, stage='progress'):
+    """写一条飞书通知到 notification_outbox（dedupe 幂等；由 Worker/分发器发送）。"""
+    from services.notifications import NotificationOutbox, make_dedupe_key
 
-        task = tm.get_task(task_id)
-        if not task:
-            break
-
-        # 阶段变化时推送进度
-        if task.current_stage and task.current_stage != last_stage:
-            last_stage = task.current_stage
-            stage_names = {
-                'analyze': '📊 分析主题',
-                'metaphor': '🎭 构思比喻',
-                'outline': '📋 生成大纲',
-                'research': '🔍 调研搜索',
-                'content': '✍️ 撰写内容',
-                'image': '🎨 生成配图',
-                'review': '🔍 审阅优化',
-                'assemble': '📦 组装文章',
-            }
-            stage_label = stage_names.get(last_stage, f'⚙️ {last_stage}')
-            progress = task.overall_progress or 0
-            bar = _progress_bar(progress)
-            _send_card(chat_id, f'⏳ 生成中：{topic}', [
-                _md_element(f'**当前阶段**：{stage_label}'),
-                _md_element(f'**总体进度**：{bar} {progress}%'),
-            ], header_color='blue',
-               template_key='progress',
-               variables={'topic': topic, 'stage': stage_label, 'progress': f'{progress}%'})
-
-        # 完成
-        if task.status == 'completed':
-            outputs = task.outputs or {}
-            word_count = outputs.get('word_count', 0)
-            section_count = outputs.get('section_count', 0)
-            _send_card(chat_id, f'✅ 写作完成：{topic}', [
-                _md_element(
-                    f'**字数**：~{word_count}\n'
-                    f'**章节**：{section_count}\n'
-                ),
-                _hr_element(),
-                _md_element('发送 **预览** 查看文章内容\n发送 **发布** 发布文章'),
-            ], header_color='green',
-               template_key='completed',
-               variables={'topic': topic, 'word_count': str(word_count), 'section_count': str(section_count)})
-            _user_sessions[user_id] = {
-                **_user_sessions.get(user_id, {}),
-                'status': 'completed',
-            }
-            return
-
-        # 失败
-        if task.status == 'failed':
-            error_msg = task.error or '未知错误'
-            _send_card(chat_id, f'❌ 生成失败：{topic}', [
-                _md_element(f'**错误**：{error_msg[:200]}'),
-                _hr_element(),
-                _md_element('发送 **写作** 重试，或发送新主题'),
-            ], header_color='red',
-               template_key='failed',
-               variables={'topic': topic, 'error': error_msg[:200]})
-            _user_sessions[user_id] = {
-                **_user_sessions.get(user_id, {}),
-                'status': 'failed',
-            }
-            return
-
-        # 取消
-        if task.status == 'cancelled':
-            _send_card(chat_id, f'🚫 已取消：{topic}', [
-                _md_element('任务已取消。发送新主题重新开始。'),
-            ], header_color='grey')
-            return
-
-    # 超时
-    _send_card(chat_id, f'⏰ 超时：{topic}', [
-        _md_element('生成时间过长，请发送 **状态** 查看进度。'),
-    ], header_color='orange')
+    elements = [
+        _md_element(f'**主题**：{topic}\n**任务 ID**：`{task_id}`'),
+        _hr_element(),
+        _note_element('完成后会自动通知你'),
+    ]
+    try:
+        NotificationOutbox().enqueue(
+            kind='feishu_card',
+            target=chat_id,
+            template='task_progress',
+            payload={
+                'title': f'🚀 开始写作：{topic}',
+                'elements': elements,
+                'header_color': 'blue',
+                'template_key': 'task_started',
+                'variables': {'topic': topic, 'task_id': task_id},
+            },
+            task_id=task_id,
+            user_id=user_id,
+            channel='feishu',
+            stage=stage,
+            dedupe_key=make_dedupe_key(task_id, 'feishu_card', stage, chat_id or ''),
+        )
+    except Exception as exc:
+        logger.warning('写入飞书通知 Outbox 失败（降级为同步发送）: %s', exc)
+        try:
+            _send_card(chat_id, f'🚀 开始写作：{topic}', elements, header_color='blue',
+                       template_key='task_started', variables={'topic': topic, 'task_id': task_id})
+        except Exception:
+            pass
 
 
 def _progress_bar(percent, length=10):
@@ -346,12 +296,18 @@ def _progress_bar(percent, length=10):
 
 
 def _start_progress_watcher(task_id, chat_id, user_id, topic):
-    """启动进度轮询线程。"""
-    threading.Thread(
-        target=_poll_task_progress,
-        args=(task_id, chat_id, user_id, topic),
-        daemon=True,
-    ).start()
+    """（兼容旧调用）不再起轮询线程：写 Outbox，由分发器在任务终态发送通知。"""
+    _enqueue_feishu_notification(task_id, chat_id, user_id, topic, stage='task_started')
+
+
+def _ensure_session_entry(user_id, **fields):
+    """写飞书会话字段（Redis hash 优先，进程内 dict 兜底）。"""
+    if _session_redis is not None:
+        view = _get_user_session(user_id)
+        for k, v in fields.items():
+            view[k] = v
+        return
+    _user_sessions.setdefault(user_id, {}).update(fields)
 
 
 # ========== 意图识别 ==========
@@ -439,9 +395,53 @@ def _call_chat_api(method, path, user_id, body=None):
 
 # ========== 会话管理（内存缓存，按 user_id 隔离） ==========
 
-# user_id → { session_id, topic, status, task_id }
-# 每个飞书用户独立一个活跃会话，多用户在同一群中互不干扰
+# 飞书用户活跃会话：优先存 Redis hash `vb:feishu:user:<open_id>`（TTL 7 天，多进程共享）；
+# Redis 不可用时退化到进程内 dict。
+_session_redis = None
+try:
+    from services.redis_client import get_redis as _get_redis_client, ping as _redis_ping
+
+    if os.getenv('FEISHU_SESSION_REDIS', 'true').lower() == 'true':
+        _candidate = _get_redis_client()
+        if _redis_ping(_candidate):
+            _session_redis = _candidate
+except Exception:
+    _session_redis = None
+
+_SESSION_TTL = 7 * 24 * 3600
 _user_sessions = {}
+
+
+class _SessionView(dict):
+    """让 `_user_sessions[user_id]` 读写同时落到 Redis hash 的兼容视图。"""
+
+    def __init__(self, user_id):
+        super().__init__()
+        self._uid = user_id
+        loaded = {}
+        if _session_redis is not None:
+            try:
+                loaded = _session_redis.hgetall(f'vb:feishu:user:{user_id}') or {}
+            except Exception:
+                loaded = {}
+        if not loaded and user_id in _user_sessions:
+            loaded = dict(_user_sessions[user_id])
+        dict.update(self, loaded)
+
+    def __setitem__(self, key, value):
+        dict.__setitem__(self, key, value)
+        if _session_redis is not None:
+            try:
+                _session_redis.hset(f'vb:feishu:user:{self._uid}', key, str(value))
+                _session_redis.expire(f'vb:feishu:user:{self._uid}', _SESSION_TTL)
+            except Exception:
+                pass
+        else:
+            _user_sessions.setdefault(self._uid, {})[key] = value
+
+
+def _get_user_session(user_id):
+    return _SessionView(user_id) if user_id else None
 
 
 # ========== 消息处理核心 ==========
@@ -449,7 +449,7 @@ _user_sessions = {}
 def _handle_message(chat_id, user_id, text, message_id):
     """处理飞书消息，路由到对话式写作 API。按 user_id 隔离会话。"""
     intent = _parse_intent(text)
-    session = _user_sessions.get(user_id)
+    session = (_get_user_session(user_id) if _session_redis is not None else _user_sessions.get(user_id)) if user_id else None
 
     def reply_text(msg):
         _reply_feishu_message(message_id, msg)
@@ -530,11 +530,12 @@ def _handle_message(chat_id, user_id, text, message_id):
                 'target_length': 'medium',
             })
 
-            _user_sessions[user_id] = {
-                'session_id': created['session_id'],
-                'topic': topic,
-                'status': 'created',
-            }
+            _ensure_session_entry(
+                user_id,
+                session_id=created['session_id'],
+                topic=topic,
+                status='created',
+            )
 
             if intent['action'] == 'create':
                 reply_card(f'✅ 会话已创建', [
@@ -561,8 +562,7 @@ def _handle_message(chat_id, user_id, text, message_id):
                 'POST', f'/api/chat/session/{created["session_id"]}/generate', user_id
             )
             task_id = gen_result.get('task_id')
-            _user_sessions[user_id]['status'] = 'generating'
-            _user_sessions[user_id]['task_id'] = task_id
+            _ensure_session_entry(user_id, status='generating', task_id=task_id)
 
             send_card(f'⏳ 一键生成已启动', [
                 _md_element(
@@ -594,7 +594,7 @@ def _handle_message(chat_id, user_id, text, message_id):
                 _hr_element(),
                 _md_element('发送 **大纲** 继续'),
             ], color='green')
-            _user_sessions[user_id]['status'] = 'researched'
+            _ensure_session_entry(user_id, status='researched')
             return
 
         # ---- 大纲 ----
@@ -618,7 +618,7 @@ def _handle_message(chat_id, user_id, text, message_id):
                     _hr_element(),
                     _md_element('发送 **写作** 开始写作'),
                 ], color='green')
-                _user_sessions[user_id]['status'] = 'outlined'
+                _ensure_session_entry(user_id, status='outlined')
             else:
                 send_card('⚠️ 大纲生成失败', [
                     _md_element('请重试'),
@@ -634,8 +634,7 @@ def _handle_message(chat_id, user_id, text, message_id):
                 return
             result = _call_chat_api('POST', f'/api/chat/session/{session["session_id"]}/generate', user_id)
             task_id = result.get('task_id')
-            _user_sessions[user_id]['status'] = 'generating'
-            _user_sessions[user_id]['task_id'] = task_id
+            _ensure_session_entry(user_id, status='generating', task_id=task_id)
 
             reply_card('✍️ 开始生成', [
                 _md_element(
@@ -680,7 +679,7 @@ def _handle_message(chat_id, user_id, text, message_id):
                 _md_element(f'**主题**：{session["topic"]}'),
             ], color='green',
                tpl='completed', tpl_vars={'topic': session['topic'], 'word_count': '0', 'section_count': '0'})
-            _user_sessions[user_id]['status'] = 'completed'
+            _ensure_session_entry(user_id, status='completed')
             return
 
         # ---- 自动（直接发主题） ----
@@ -688,17 +687,17 @@ def _handle_message(chat_id, user_id, text, message_id):
             if not session:
                 topic = intent['text']
                 created = _call_chat_api('POST', '/api/chat/session', user_id, {'topic': topic})
-                _user_sessions[user_id] = {
-                    'session_id': created['session_id'],
-                    'topic': topic,
-                    'status': 'created',
-                }
+                _ensure_session_entry(
+                    user_id,
+                    session_id=created['session_id'],
+                    topic=topic,
+                    status='created',
+                )
                 gen_result = _call_chat_api(
                     'POST', f'/api/chat/session/{created["session_id"]}/generate', user_id
                 )
                 task_id = gen_result.get('task_id')
-                _user_sessions[user_id]['status'] = 'generating'
-                _user_sessions[user_id]['task_id'] = task_id
+                _ensure_session_entry(user_id, status='generating', task_id=task_id)
 
                 reply_card(f'🚀 开始写作：{topic}', [
                     _md_element(

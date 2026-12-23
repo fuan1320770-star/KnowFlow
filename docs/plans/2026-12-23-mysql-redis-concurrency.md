@@ -1,6 +1,6 @@
 # vibe-blog 高并发改造方案：MySQL + Redis + 独立 Worker
 
-> 状态：已确认，实施中（阶段 A 已完成）
+> 状态：已确认，实施中（阶段 A、B 已完成）
 > 日期：2026-12-23
 > 目标：在不改变前端接口契约、不重写 Agent/工作流的前提下，把「单进程 + 内存队列 + SQLite」的架构升级为「多进程 API + Redis 任务队列 + MySQL 持久化 + 独立 Worker」，并保留 SQLite/内存模式作为本地开发与测试的默认回退。
 
@@ -69,6 +69,19 @@ flowchart LR
 - `backend/scripts/migrate_sqlite_to_mysql.py`：自动发现 `backend/data/*.db` 或 `--sqlite`，逐表分批 upsert，`--dry-run`、`--create-database`（`CREATE DATABASE IF NOT EXISTS`）；源库只读。
 - 测试：`tests/unit/test_db_dialect.py`（46 项：占位符/转义/upsert 改写、DDL 翻译、fake driver 的 MySQL 连接包装、参数与行转换、DDL 文件一致性、迁移脚本 helpers；`TEST_MYSQL_URL` 设置时同一套 CRUD 在真实 MySQL 复跑）。
 - 已知边界：MySQL 连接路径需真实 MySQL 实例才能端到端验证（本机当前无 MySQL，CI 以 service container + `TEST_MYSQL_URL` 跑）；SQLite 默认路径全部既有测试（unit/task_queue）通过。
+
+#### 阶段 B 实现落点（已完成）
+
+- **Redis 队列 / 事件流** `services/redis_client.py`（按 URL 缓存客户端，日志隐藏密码；`set_redis()` 供测试注入 fakeredis）、`services/queue_redis.py`：`RedisTaskQueue`（`vb:queue:{high|normal|low}`、消费组 `vb-workers`、`claim` 按优先级、`autoclaim` 崩溃接管、`ack`、取消标记 `vb:cancel:<id>`、任务锁 `vb:task:<id>:lock`、心跳 `vb:worker:<id>`、`publish_resume/read_resume`）、`RedisEventStream`（`vb:stream:<task_id>`，事件字段 `{id,ts,event,data}`，终态事件后 `EXPIRE` TTL、`replay` 续传）、`RedisCronLock`（`vb:cron:leader` NX PX 租约 + Lua 续期）、`RedisTokenBucket`（Lua 令牌桶，阶段 C 限流用）。
+- **Worker** `services/task_queue/worker_runtime.py`（`WorkerRuntime`：认领循环 / XAUTOCLAIM 恢复循环 / 心跳续租循环 / resume 指令监听、线程池并发 = `WORKER_CONCURRENCY`、优雅停机、`run_once` 测试驱动；`default_executor` 按 `kind` 分发 blog/xhs/chat 并保证终态落库）、`backend/worker.py`（独立进程入口：`--concurrency/--worker-id/--once`、信号处理、内置 Outbox 分发器线程、`CronLeaderRunner` Cron 选主）。
+- **权威状态与状态机**：`task_queue` 表补列 `kind/attempts/worker_id/lease_expires_at/heartbeat_at/cancel_requested_at/idempotency_key/session_id/error/interrupt_worker/interrupt_expires_at`（`schema.sql` + `TaskDB.init` 幂等迁移）；`QueueStatus` 增加 `assigned/interrupted`；`TaskDB` 新增乐观锁方法 `claim_task/renew_lease/update_progress_fields/finish_task/mark_interrupted/clear_interrupt/get_task_by_idempotency_key/get_tasks_by_statuses/save_task_if_status`；`BlogTask` 增加持久化字段与 `payload`。
+- **API 入队**：`services/task_dispatcher.py::submit_task`（先写 `task_queue` 行再 `XADD`，`idempotency_key` 幂等）；`blog_routes`（generate/mini）、`xhs_routes`、`chat_routes` 在 `QUEUE_BACKEND=redis` 时改走入队；`/api/tasks/<id>/resume` 查 `interrupt_worker` 后 `XADD vb:resume:<worker>`（本地中断记 `__local__` 走本地恢复，租约过期 409）。
+- **SSE 跨进程转发**：`routes/task_routes.py` SSE 端点在 Redis 模式读 `vb:stream:<task_id>`：`replay(Last-Event-ID|last_id)` 历史回放 + `read BLOCK 10s` + 10s 心跳，事件 id 用 Redis Stream ID；`SSE_ENABLED=false` 时 503；`GET /api/tasks/<id>`、`POST /api/tasks/<id>/cancel` 在 Redis 模式回落到 MySQL 权威表 / 取消标记。
+- **工具层（§2.6）**：`services/blog_generator/tools/invoke.py`（`ToolValidationError`、`normalize_query`、`normalize_max_results`、`validate_crawl_url`（SSRF：仅 http/https、内网/回环/元数据/保留端口拒绝、可选 DNS 解析）、`validate_tool_args`（JSON Schema + 业务校验 + `auto_fix`/`clamp`）、`ToolCallStore`（`tool_calls` 唯一键幂等读写、`record_rejected`）、`run_tool_with_retry`（校验失败不外呼记 rejected；命中缓存返回 `cached=True`；指数退避重试；失败记 failed）、`tool_policy_for/policy_allows_call`）；`tool_config.yaml` 增 `tool_policies`/`tool_overrides`；`ToolRegistry.get_policy/execute`；`ResearcherAgent._search_queries_parallel`（子查询并行 + 校验 + 幂等 + 重试 + SSE 事件，`TOOL_CALL_LAYER_ENABLED` 默认 true，`RESEARCHER_TOOL_MAX_WORKERS=4`）；`GET /api/tasks/<id>/tool-calls` 审计查询接口（`result_ref` 只返回长度）。
+- **通知 Outbox（§2.9）**：`services/notifications/outbox.py`（`NotificationOutbox` enqueue 幂等/dedupe、`claim_batch`（SQLite 条件 UPDATE / MySQL `SKIP LOCKED`）、mark_sent/mark_retry(指数退避 30s→1h)/mark_dead、replay、stats、list_items；`OutboxDispatcher` 线程 + 单次 `process_once`；`feishu_sender` 支持 `webhook`/`feishu_text`/`feishu_card`/`task_terminal`（终态通知发给该任务的飞书订阅 chat））；`queue_bridge.update_queue_status` 在 Worker 模式写终态同时写 `task_terminal` Outbox；飞书 `_start_progress_watcher/_poll_task_progress` 改为一律写 Outbox（不再起进程内轮询线程）；`routes/notification_routes.py`（列表/统计/retry/dispatch）；Worker 启动 Outbox 分发器线程；飞书 `_user_sessions` 在 Redis 可用时落 `vb:feishu:user:<open_id>` hash（TTL 7 天），不可用时退化为进程内 dict。
+- **常驻事件循环先行**：`utils/async_runtime.py`（`run_coroutine_sync` 等；`queue_bridge._run` 已切换，服务端其余 `asyncio.run()` 在阶段 C 清理）。
+- **测试**：`tests/test_queue_redis.py`（20 项，fakeredis：优先级/独占认领/取消/AUTOCLAIM/心跳/事件流 TTL 与回放/选主锁）；`tests/test_worker_runtime.py`（11 项：认领执行终态/失败重试耗尽/排队取消/重复消息跳过/抢跑不 ACK/续租/优雅停机/resume payload 交接/kind 分发）；`tests/test_tool_validation.py`（54 项表驱动：搜索与爬虫非法参数、归一化、clamp/auto_fix、rejected 不外呼、幂等缓存命中、重试成功/失败、策略 required/optional/never 与 YAML 解析）；`tests/test_outbox.py`（19 项：入队幂等/租约与过期接管/退避/dead/replay/分发器成功失败异常/崩溃后仅投递一次/线程）；`tests/test_sse_relay.py`（7 项：SSE 转发/Last-Event-ID 与 ?last_id 续传/终态结束/503）。
+- **已知边界**：真实 Redis/MySQL 进程的端到端验证留给阶段 D 的 compose 冒烟（本机无 MySQL 实例；fakeredis 不支持 Lua `EVAL`，`RedisTokenBucket` 与 `RedisCronLock.renew` 需真实 Redis 验证，`try_acquire/release` 已覆盖）。`TaskQueueManager.start_worker`（本地内存 Worker）保留用于测试与单进程部署。
 
 > 为什么不用 SQLAlchemy/Alembic 全量迁移：现有代码 1300+ 行裸 SQL、39 处 `get_db_service()` 调用点，全量 ORM 化的回归风险远大于收益。适配层方案可逐表灰度（先 task_queue，后业务表）。
 

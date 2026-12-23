@@ -216,34 +216,38 @@ class ResearcherAgent:
         queries = self.generate_search_queries(topic, target_audience)
         all_results = []
 
-        for query in queries:
-            try:
-                # 推送 search_started 事件
-                if self.task_manager and self.task_id:
-                    self.task_manager.send_event(self.task_id, 'result', {
-                        'type': 'search_started',
-                        'data': {'query': query, 'engine': 'zhipu'}
-                    })
-                result = self.search_service.search(query, max_results=max_results // len(queries))
-                if result.get('success') and result.get('results'):
-                    all_results.extend(result['results'])
-                    # 推送 search_results 事件
+        # 方案 §2.6：子查询并行 + 统一校验/幂等/重试（TOOL_CALL_LAYER_ENABLED=true 时启用）
+        if os.environ.get('TOOL_CALL_LAYER_ENABLED', 'true').lower() == 'true':
+            all_results = self._search_queries_parallel(queries, max_results)
+        else:
+            for query in queries:
+                try:
+                    # 推送 search_started 事件
                     if self.task_manager and self.task_id:
-                        card_results = []
-                        for r in result['results'][:10]:
-                            url = r.get('url', '')
-                            card_results.append({
-                                'url': url,
-                                'title': r.get('title', ''),
-                                'snippet': (r.get('content', '') or r.get('snippet', ''))[:120],
-                                'domain': _extract_domain(url),
-                            })
                         self.task_manager.send_event(self.task_id, 'result', {
-                            'type': 'search_results',
-                            'data': {'query': query, 'results': card_results}
+                            'type': 'search_started',
+                            'data': {'query': query, 'engine': 'zhipu'}
                         })
-            except Exception as e:
-                logger.error(f"搜索失败 [{query}]: {e}")
+                    result = self.search_service.search(query, max_results=max_results // len(queries))
+                    if result.get('success') and result.get('results'):
+                        all_results.extend(result['results'])
+                        # 推送 search_results 事件
+                        if self.task_manager and self.task_id:
+                            card_results = []
+                            for r in result['results'][:10]:
+                                url = r.get('url', '')
+                                card_results.append({
+                                    'url': url,
+                                    'title': r.get('title', ''),
+                                    'snippet': (r.get('content', '') or r.get('snippet', ''))[:120],
+                                    'domain': _extract_domain(url),
+                                })
+                            self.task_manager.send_event(self.task_id, 'result', {
+                                'type': 'search_results',
+                                'data': {'query': query, 'results': card_results}
+                            })
+                except Exception as e:
+                    logger.error(f"搜索失败 [{query}]: {e}")
 
         # 去重
         seen_urls = set()
@@ -267,6 +271,82 @@ class ResearcherAgent:
             )
 
         return final_results
+
+    def _search_queries_parallel(self, queries: List[str], max_results: int) -> List[Dict]:
+        """并行执行子查询：参数校验（空/超长拒绝）+ tool_calls 幂等 + 重试 + SSE 事件。"""
+        from ..tools.invoke import STATUS_REJECTED, run_tool_with_retry
+        from ..parallel import ParallelTaskExecutor
+
+        if not queries:
+            return []
+        per_query = max(1, max_results // len(queries))
+        tool_name = "search:zhipu"
+        step = "researcher.search"
+        task_id = self.task_id or ""
+        tool_max_workers = int(os.environ.get('RESEARCHER_TOOL_MAX_WORKERS', '4') or '4')
+
+        def _emit_query_result(query, results):
+            if self.task_manager and self.task_id:
+                card_results = [
+                    {
+                        'url': r.get('url', ''),
+                        'title': r.get('title', ''),
+                        'snippet': (r.get('content', '') or r.get('snippet', ''))[:120],
+                        'domain': _extract_domain(r.get('url', '')),
+                    }
+                    for r in results[:10]
+                ]
+                self.task_manager.send_event(self.task_id, 'result', {
+                    'type': 'search_results',
+                    'data': {'query': query, 'results': card_results}
+                })
+
+        def _make_fn(query: str):
+            def _fn(args):
+                return self.search_service.search(args['query'], max_results=per_query)
+            return _fn
+
+        def _run_one(query: str):
+            if self.task_manager and self.task_id:
+                self.task_manager.send_event(self.task_id, 'result', {
+                    'type': 'search_started',
+                    'data': {'query': query, 'engine': 'zhipu'}
+                })
+            outcome = run_tool_with_retry(
+                tool=tool_name,
+                task_id=task_id,
+                step=step,
+                args={"query": query, "max_results": per_query},
+                fn=_make_fn(query),
+                attempts=int(os.environ.get('TOOL_RETRY_ATTEMPTS', '3') or '3'),
+                auto_fix=False,
+                use_cache=True,
+                schema=None,
+            )
+            result = outcome.get("result") if outcome.get("ok") else None
+            if isinstance(result, dict) and result.get('success') and result.get('results'):
+                _emit_query_result(query, result['results'])
+                return list(result['results'])
+            if outcome.get("status") == STATUS_REJECTED:
+                logger.warning(f"搜索参数被拒绝 [{query}]: {outcome.get('error')}")
+            return []
+
+        # 单查询不起线程；多查询并行（受 RESEARCHER_TOOL_MAX_WORKERS 约束）
+        if len(queries) == 1:
+            return _run_one(queries[0])
+        executor = ParallelTaskExecutor(max_workers=tool_max_workers, default_timeout=120)
+        tasks = [
+            {"id": f"search-{i}", "name": f"search:{q[:20]}", "fn": _run_one, "args": (q,)}
+            for i, q in enumerate(queries)
+        ]
+        results = executor.run_parallel(tasks)
+        merged: List[Dict] = []
+        for task_result in results:
+            if task_result.success and isinstance(task_result.result, list):
+                merged.extend(task_result.result)
+            elif task_result.error:
+                logger.error(f"搜索子任务失败: {task_result.error}")
+        return merged
 
     @staticmethod
     def _clean_search_results(results: List[Dict]) -> List[Dict]:

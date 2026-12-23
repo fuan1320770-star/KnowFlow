@@ -32,6 +32,17 @@ class ToolConfig:
         self.use = use
         self.extra = extra  # max_results, api_key, timeout 等
 
+    @property
+    def policy(self) -> Dict[str, Any]:
+        """工具调用策略（policy / required_in / fail_open / capabilities / args_schema）。"""
+        from .invoke import tool_policy_for
+
+        merged = tool_policy_for(self.name, self.group)
+        for key in ("policy", "required_in", "fail_open", "capabilities", "args_schema"):
+            if key in self.extra:
+                merged[key] = self.extra[key]
+        return merged
+
 
 class ToolRegistry:
     """
@@ -45,6 +56,7 @@ class ToolRegistry:
         self._configs: Dict[str, ToolConfig] = {}
         self._groups: Dict[str, List[str]] = {}
         self._config_path: Optional[str] = None
+        self._policies: Dict[str, Any] = {}
 
     def load_from_yaml(self, config_path: str = None) -> None:
         """从 YAML 文件加载工具配置"""
@@ -71,6 +83,10 @@ class ToolRegistry:
         # 加载工具组
         for group in data.get("tool_groups", []):
             self._groups.setdefault(group["name"], [])
+        self._policies = {
+            "default": data.get("tool_policies", {}).get("default", {}),
+            "overrides": data.get("tool_overrides", {}) or {},
+        }
 
         # 加载工具
         for tool_data in data.get("tools", []):
@@ -140,6 +156,62 @@ class ToolRegistry:
     def get_tool_config(self, name: str) -> Optional[ToolConfig]:
         """获取工具配置"""
         return self._configs.get(name)
+
+    def get_policy(self, name: str) -> Dict[str, Any]:
+        """解析工具策略：工具自身 extra → tool_overrides → tool_policies.default → 内置默认。"""
+        from .invoke import tool_policy_for
+
+        config = self._configs.get(name)
+        group = config.group if config else ""
+        policy = tool_policy_for(name, group)
+        default = (self._policies.get("default") or {}).get(group or "search")
+        if isinstance(default, dict):
+            policy.update(default)
+        override = (self._policies.get("overrides") or {}).get(name)
+        if isinstance(override, dict):
+            policy.update(override)
+        if config is not None:
+            for key in ("policy", "required_in", "fail_open", "capabilities", "args_schema"):
+                if key in config.extra:
+                    policy[key] = config.extra[key]
+        return policy
+
+    def execute(
+        self,
+        name: str,
+        args: Dict[str, Any],
+        *,
+        task_id: str = "",
+        step: str = "",
+        attempts: int = 3,
+    ) -> Dict[str, Any]:
+        """
+        执行一个注册工具调用：参数校验 → 幂等/审计（tool_calls）→ 重试 → 返回统一结果。
+        """
+        from .invoke import run_tool_with_retry
+
+        tool = self._tools.get(name)
+        if tool is None:
+            return {"ok": False, "result": None, "cached": False, "status": "missing", "error": f"未知工具: {name}"}
+        policy = self.get_policy(name)
+        if isinstance(tool, BaseCrawlTool):
+            fn = lambda a: tool.scrape(a["url"])
+            expected = "crawl"
+        else:
+            fn = lambda a: tool.search(a["query"], max_results=a.get("max_results", 5))
+            expected = "search"
+        return run_tool_with_retry(
+            tool=name,
+            task_id=task_id,
+            step=step,
+            args=args,
+            fn=fn,
+            attempts=attempts,
+            schema=policy.get("args_schema"),
+            expected=expected,
+            fail_open=policy.get("fail_open", True),
+            auto_fix=(policy.get("policy") == "required"),
+        )
 
     def list_tools(self) -> List[str]:
         """列出所有已加载工具名"""

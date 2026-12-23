@@ -253,18 +253,33 @@ def generate(session_id):
     if err:
         return err, code
     from services.task_service import get_task_manager
-    from services.chat.generate_service import run_chat_generate
-    task_manager = get_task_manager()
-    task_id = task_manager.create_task()
-    from flask import current_app
-    run_chat_generate(
-        session_id=session_id,
-        session_mgr=_session_mgr,
-        dispatcher=_dispatcher,
-        task_manager=task_manager,
-        task_id=task_id,
-        app=current_app._get_current_object(),
-    )
+    from services.task_dispatcher import is_redis_queue_mode, submit_task
+
+    task_id = task_manager.create_task() if not is_redis_queue_mode() else None
+    if is_redis_queue_mode():
+        import uuid as _uuid
+        task_id = _uuid.uuid4().hex[:8]
+        try:
+            submit_task(
+                task_id, "chat",
+                {"session_id": session_id, "topic": session.topic},
+                name=f"对话写作: {session.topic[:30]}",
+                user_id=session.user_id or None,
+                session_id=session_id,
+            )
+        except Exception as exc:
+            return jsonify({"error": f"任务队列不可用: {exc}"}), 503
+    else:
+        from services.chat.generate_service import run_chat_generate
+        from flask import current_app
+        run_chat_generate(
+            session_id=session_id,
+            session_mgr=_session_mgr,
+            dispatcher=_dispatcher,
+            task_manager=task_manager,
+            task_id=task_id,
+            app=current_app._get_current_object(),
+        )
     return jsonify({
         "task_id": task_id,
         "session_id": session_id,

@@ -28,6 +28,21 @@ logger = logging.getLogger(__name__)
 _blog_service: Optional['BlogService'] = None
 
 
+
+
+def _payload_task_manager(payload: dict):
+    """Worker 跨进程 resume：返回配置了 Redis 事件流的 TaskManager。"""
+    from services.task_service import get_task_manager
+
+    tm = get_task_manager()
+    try:
+        from services.queue_redis import RedisEventStream
+        tm.configure_event_sink(stream=RedisEventStream(), cancel_checker=tm.cancel_checker)
+    except Exception:
+        pass
+    return tm
+
+
 class BlogService:
     """
     博客生成服务 - 与 vibe-blog 任务管理系统集成
@@ -204,7 +219,7 @@ class BlogService:
         """
         return self.resume_generation(task_id, action=action, outline=outline)
 
-    def resume_generation(self, task_id: str, action: str = 'accept', outline: dict = None) -> bool:
+    def resume_generation(self, task_id: str, action: str = 'accept', outline: dict = None, payload: dict = None) -> bool:
         """
         恢复中断的生成任务（101.113 LangGraph interrupt 方案）
 
@@ -214,11 +229,30 @@ class BlogService:
             task_id: 任务 ID
             action: 'accept' 或 'edit'
             outline: 修改后的大纲（仅 action='edit' 时需要）
+            payload: Worker 跨进程 resume 时携带的上下文（task_manager/app 等）
 
         Returns:
             是否成功启动恢复
         """
         task_info = self._interrupted_tasks.get(task_id)
+        if not task_info and payload and payload.get('payload_provided'):
+            # Worker 进程内：用入队时保存的 payload 重建 resume 所需上下文
+            task_info = {
+                'config': {"configurable": {"thread_id": f"blog_{task_id}"}},
+                'task_manager': _payload_task_manager(payload),
+                'app': None,
+                'topic': (payload.get('topic') or ''),
+                'article_type': payload.get('article_type', 'tutorial'),
+                'target_length': payload.get('target_length', 'medium'),
+                'interactive': True,
+                'generate_cover_video': payload.get('generate_cover_video', False),
+                'video_aspect_ratio': payload.get('video_aspect_ratio', '16:9'),
+                'article_config': payload.get('article_config') or {},
+                'token_tracker': None,
+                'task_log': None,
+                'sse_handler': None,
+                'sse_logger_names': [],
+            }
         if not task_info:
             logger.warning(f"resume_generation: 任务 {task_id} 不在中断列表中")
             return False
@@ -376,6 +410,31 @@ class BlogService:
             source_material=source_material
         )
     
+    def generate_now(self, task_id: str, task_manager=None, payload: dict = None) -> Dict[str, Any]:
+        """
+        同步执行生成（Worker 线程池内调用；不发 Flask 上下文）。返回执行结果摘要。
+
+        payload 为 generate_async 的同名参数集合；未知键忽略。
+        """
+        payload = dict(payload or {})
+        allowed = {
+            'topic', 'article_type', 'target_audience', 'audience_adaptation',
+            'target_length', 'source_material', 'document_ids', 'document_knowledge',
+            'image_style', 'generate_cover_video', 'video_aspect_ratio', 'custom_config',
+            'deep_thinking', 'background_investigation', 'interactive',
+        }
+        kwargs = {k: v for k, v in payload.items() if k in allowed}
+        kwargs.setdefault('topic', '')
+        kwargs.setdefault('article_type', 'tutorial')
+        kwargs.setdefault('target_audience', 'intermediate')
+        kwargs.setdefault('audience_adaptation', 'default')
+        kwargs.setdefault('target_length', 'medium')
+        return self._run_generation(
+            task_id=task_id,
+            task_manager=task_manager,
+            **kwargs,
+        )
+
     def generate_async(
         self,
         task_id: str,
@@ -793,6 +852,7 @@ class BlogService:
                         'task_id': task_id,
                         'message': '任务已被用户取消'
                     })
+                    update_queue_status(task_id, "cancelled")
                     return
                 
                 for node_name, state in event.items():
@@ -1105,6 +1165,12 @@ class BlogService:
                     'sse_handler': sse_handler,
                     'sse_logger_names': sse_logger_names,
                 }
+                # Redis 队列模式：把 interrupted 状态与「哪个 Worker 持有」写入权威表
+                try:
+                    from services.blog_generator.queue_bridge import record_interrupted
+                    record_interrupted(task_id)
+                except Exception:
+                    pass
                 # 不清理日志处理器，resume 时还需要
                 _interrupted = True
                 return
@@ -1442,6 +1508,7 @@ class BlogService:
                         'task_id': task_id,
                         'message': '任务已被用户取消'
                     })
+                    update_queue_status(task_id, "cancelled")
                     return
 
                 for node_name, state in event.items():
@@ -1794,6 +1861,12 @@ class BlogService:
             if task_log_handler:
                 from logging_config import remove_task_logger
                 remove_task_logger(task_log_handler)
+            # resume 结束：把「interrupted → running」的任务推进到终态（Worker 模式下表格状态收尾）
+            try:
+                from services.blog_generator.queue_bridge import finish_after_resume
+                finish_after_resume(task_id)
+            except Exception:
+                pass
 
     def _generate_cover_image(
         self,

@@ -41,29 +41,45 @@ def xhs_generate():
         generate_video = data.get('generate_video', True)
 
         task_id = f"xhs_{uuid.uuid4().hex[:12]}"
+        payload = {
+            'topic': topic,
+            'count': count,
+            'style': style,
+            'content': content,
+            'generate_video': generate_video,
+        }
 
-        task_manager = get_task_manager()
-        task_manager.create_task(task_id, 'xhs_generate')
+        from services.task_dispatcher import is_redis_queue_mode, submit_task
 
-        from services.xhs_service import XHSService
+        if is_redis_queue_mode():
+            try:
+                submit_task(task_id, "xhs", payload, name=f"小红书: {topic[:30]}", user_id=data.get('user_id'))
+            except Exception as exc:
+                logger.error(f"小红书任务入队失败: {exc}")
+                return jsonify({'success': False, 'error': f'任务队列不可用: {exc}'}), 503
+        else:
+            task_manager = get_task_manager()
+            task_manager.create_task(task_id, 'xhs_generate')
 
-        xhs_service = XHSService(
-            llm_client=get_llm_service(),
-            image_service=get_image_service(),
-            video_service=get_video_service(),
-            oss_service=None
-        )
+            from services.xhs_service import XHSService
 
-        xhs_service.generate_async(
-            task_id=task_id,
-            topic=topic,
-            count=count,
-            style=style,
-            content=content,
-            generate_video=generate_video,
-            task_manager=task_manager,
-            app=current_app._get_current_object()
-        )
+            xhs_service = XHSService(
+                llm_client=get_llm_service(),
+                image_service=get_image_service(),
+                video_service=get_video_service(),
+                oss_service=None
+            )
+
+            xhs_service.generate_async(
+                task_id=task_id,
+                topic=topic,
+                count=count,
+                style=style,
+                content=content,
+                generate_video=generate_video,
+                task_manager=task_manager,
+                app=current_app._get_current_object()
+            )
 
         logger.info(f"小红书生成任务已创建: {task_id}")
 

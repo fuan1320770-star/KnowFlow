@@ -11,9 +11,9 @@ task_queue 数据库层 — 异步 CRUD（SQLite / MySQL 双后端）
 import asyncio
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Sequence
 
 from services.db.connection import (
     SqliteConnection,
@@ -51,7 +51,7 @@ class TaskDB:
 
     def _run(self, fn: Callable, *args):
         """在线程池里跑同步数据库操作（调用方需在事件循环内 await）。"""
-        return asyncio.get_event_loop().run_in_executor(None, fn, *args)
+        return asyncio.get_running_loop().run_in_executor(None, fn, *args)
 
     def _sync(self, fn: Callable, *args):
         conn = self._connect()
@@ -72,34 +72,18 @@ class TaskDB:
 
         def _init(conn):
             apply_ddl(conn, script, self._dialect)
+            from services.db.schema import TASK_QUEUE_EXTRA_COLUMNS, ensure_columns
+            ensure_columns(conn, self._dialect, [(t, c, d) for c, d in TASK_QUEUE_EXTRA_COLUMNS for t in ("task_queue",)])
 
         await self._run(self._sync, _init)
 
     # ── 任务 CRUD ──
 
     async def save_task(self, task: BlogTask):
-        await self._run(self._sync, lambda conn: conn.execute("""
-                INSERT OR REPLACE INTO task_queue
-                (id, name, description, trigger_config, generation_config,
-                 publish_config, status, priority, queue_position,
-                 progress, current_stage, stage_detail,
-                 output_url, output_word_count, output_image_count,
-                 created_at, updated_at, started_at, completed_at,
-                 tags, user_id)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-            """, (
-                task.id, task.name, task.description,
-                task.trigger.model_dump_json(),
-                task.generation.model_dump_json(),
-                task.publish.model_dump_json(),
-                task.status.value, task.priority.value, task.queue_position,
-                task.progress, task.current_stage, task.stage_detail,
-                task.output_url, task.output_word_count, task.output_image_count,
-                task.created_at.isoformat(), task.updated_at.isoformat(),
-                task.started_at.isoformat() if task.started_at else None,
-                task.completed_at.isoformat() if task.completed_at else None,
-                json.dumps(task.tags), task.user_id,
-            )))
+        row = task.to_row_dict()
+        columns = list(row.keys())
+        sql = self._dialect.upsert_sql("task_queue", columns, key="id")
+        await self._run(self._sync, lambda conn: conn.execute(sql, tuple(row[c] for c in columns)))
 
     async def get_task(self, task_id: str) -> Optional[BlogTask]:
         def _get(conn):
@@ -108,6 +92,17 @@ class TaskDB:
             ).fetchone()
             return self._row_to_task(dict(row)) if row else None
         return await self._run(self._sync, _get)
+
+    async def get_task_by_idempotency_key(self, key: str) -> Optional[BlogTask]:
+        def _get(conn):
+            row = conn.execute(
+                "SELECT * FROM task_queue WHERE idempotency_key = ?", (key,)
+            ).fetchone()
+            return self._row_to_task(dict(row)) if row else None
+        try:
+            return await self._run(self._sync, _get)
+        except Exception:
+            return None
 
     async def get_tasks_by_status(
         self, status: QueueStatus, limit: int = 50
@@ -277,6 +272,184 @@ class TaskDB:
             return cursor.rowcount > 0
         return await self._run(self._sync, _del)
 
+    # ── 状态机（乐观锁） ──
+
+    async def save_task_if_status(
+        self, task: BlogTask, expected_statuses: Sequence[str]
+    ) -> bool:
+        """只有当前状态在 expected 内才整行覆盖（乐观锁，避免覆盖别人写入的终态）。"""
+        row = task.to_row_dict()
+        columns = list(row.keys())
+        set_sql = ", ".join(f"{c} = ?" for c in columns if c != "id")
+        values = [row[c] for c in columns if c != "id"] + [task.id]
+        placeholders = ",".join("?" for _ in expected_statuses)
+        sql = f"UPDATE task_queue SET {set_sql} WHERE id = ? AND status IN ({placeholders})"
+        args = tuple(values) + tuple(expected_statuses)
+
+        def _upd(conn):
+            cursor = conn.execute(sql, args)
+            return cursor.rowcount > 0
+
+        return await self._run(self._sync, _upd)
+
+    async def claim_task(
+        self, task_id: str, worker_id: str, lease_seconds: int = 90,
+        from_statuses: Sequence[str] = ("queued",),
+        require_expired_lease: bool = False,
+    ) -> Optional[BlogTask]:
+        """认领：status ∈ from_statuses → running，写 worker_id/lease/attempts+1。
+
+        `require_expired_lease=True` 用于崩溃接管：只接管租约已过期的行。
+        """
+        now = datetime.now()
+        lease = now + timedelta(seconds=lease_seconds)
+        placeholders = ",".join("?" for _ in from_statuses)
+        lease_clause = ""
+        extra = []
+        if require_expired_lease:
+            lease_clause = " AND (lease_expires_at IS NULL OR lease_expires_at < ?)"
+            extra.append(now.isoformat())
+
+        def _claim(conn):
+            cursor = conn.execute(
+                f"UPDATE task_queue SET status = 'running', worker_id = ?, lease_expires_at = ?, "
+                f"heartbeat_at = ?, attempts = attempts + 1, started_at = COALESCE(started_at, ?), "
+                f"updated_at = ? WHERE id = ? AND status IN ({placeholders}){lease_clause}",
+                (
+                    worker_id, lease.isoformat(), now.isoformat(), now.isoformat(),
+                    now.isoformat(), task_id, *from_statuses, *extra,
+                ),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = conn.execute("SELECT * FROM task_queue WHERE id = ?", (task_id,)).fetchone()
+            return self._row_to_task(dict(row)) if row else None
+
+        return await self._run(self._sync, _claim)
+
+    async def renew_lease(self, task_id: str, worker_id: str, lease_seconds: int = 90) -> bool:
+        now = datetime.now()
+        lease = now + timedelta(seconds=lease_seconds)
+
+        def _renew(conn):
+            cursor = conn.execute(
+                "UPDATE task_queue SET lease_expires_at = ?, heartbeat_at = ? "
+                "WHERE id = ? AND worker_id = ? AND status = 'running'",
+                (lease.isoformat(), now.isoformat(), task_id, worker_id),
+            )
+            return cursor.rowcount > 0
+
+        return await self._run(self._sync, _renew)
+
+    async def update_progress_fields(self, task_id: str, progress: int, stage: str = "", detail: str = "") -> bool:
+        def _upd(conn):
+            cursor = conn.execute(
+                "UPDATE task_queue SET progress = ?, current_stage = ?, stage_detail = ?, updated_at = ? "
+                "WHERE id = ? AND status IN ('running', 'interrupted')",
+                (progress, stage, detail, datetime.now().isoformat(), task_id),
+            )
+            return cursor.rowcount > 0
+
+        return await self._run(self._sync, _upd)
+
+    async def finish_task(
+        self, task_id: str, status: str, *, progress: int = None, stage: str = None,
+        detail: str = None, error: str = None, output_url: str = None,
+        output_word_count: int = None, output_image_count: int = None,
+    ) -> bool:
+        """写终态（completed/failed/cancelled），清 lease。"""
+        now = datetime.now().isoformat()
+        sets = ["status = ?", "completed_at = ?", "updated_at = ?", "lease_expires_at = NULL"]
+        args = [status, now, now]
+        if progress is not None:
+            sets.append("progress = ?")
+            args.append(progress)
+        if stage is not None:
+            sets.append("current_stage = ?")
+            args.append(stage)
+        if detail is not None:
+            sets.append("stage_detail = ?")
+            args.append(detail[:500])
+        if error is not None:
+            sets.append("error = ?")
+            args.append(error[:2000])
+        if output_url is not None:
+            sets.append("output_url = ?")
+            args.append(output_url)
+        if output_word_count is not None:
+            sets.append("output_word_count = ?")
+            args.append(output_word_count)
+        if output_image_count is not None:
+            sets.append("output_image_count = ?")
+            args.append(output_image_count)
+        args.append(task_id)
+
+        def _fin(conn):
+            cursor = conn.execute(
+                f"UPDATE task_queue SET {', '.join(sets)} WHERE id = ?", tuple(args)
+            )
+            return cursor.rowcount > 0
+
+        return await self._run(self._sync, _fin)
+
+    async def mark_interrupted(
+        self, task_id: str, worker_id: str, ttl_seconds: int = 1800, force: bool = False
+    ) -> bool:
+        """标记 interrupted；force=True 时不校验 status/worker（进程内本地中断的兜底记录）。"""
+        now = datetime.now()
+        expires = now + timedelta(seconds=ttl_seconds)
+
+        def _upd(conn):
+            if force:
+                cursor = conn.execute(
+                    "UPDATE task_queue SET status = 'interrupted', interrupt_worker = ?, "
+                    "interrupt_expires_at = ?, lease_expires_at = NULL, updated_at = ? "
+                    "WHERE id = ? AND status IN ('running', 'queued', 'assigned')",
+                    (worker_id, expires.isoformat(), now.isoformat(), task_id),
+                )
+            else:
+                cursor = conn.execute(
+                    "UPDATE task_queue SET status = 'interrupted', interrupt_worker = ?, "
+                    "interrupt_expires_at = ?, lease_expires_at = NULL, updated_at = ? "
+                    "WHERE id = ? AND status = 'running' AND worker_id = ?",
+                    (worker_id, expires.isoformat(), now.isoformat(), task_id, worker_id),
+                )
+            return cursor.rowcount > 0
+
+        return await self._run(self._sync, _upd)
+
+    async def clear_interrupt(self, task_id: str, worker_id: str = None) -> bool:
+        now = datetime.now().isoformat()
+        args = [now, task_id]
+        worker_clause = ""
+        if worker_id:
+            worker_clause = " AND interrupt_worker = ?"
+            args.append(worker_id)
+
+        def _upd(conn):
+            cursor = conn.execute(
+                f"UPDATE task_queue SET status = 'running', interrupt_worker = NULL, "
+                f"interrupt_expires_at = NULL, updated_at = ? "
+                f"WHERE id = ? AND status = 'interrupted'{worker_clause}",
+                tuple(args),
+            )
+            return cursor.rowcount > 0
+
+        return await self._run(self._sync, _upd)
+
+    async def get_tasks_by_statuses(self, statuses: Sequence[str], limit: int = 100) -> list[BlogTask]:
+        placeholders = ",".join("?" for _ in statuses)
+
+        def _get(conn):
+            rows = conn.execute(
+                f"SELECT * FROM task_queue WHERE status IN ({placeholders}) "
+                f"ORDER BY priority DESC, created_at ASC LIMIT ?",
+                (*statuses, limit),
+            ).fetchall()
+            return [self._row_to_task(dict(r)) for r in rows]
+
+        return await self._run(self._sync, _get)
+
     @staticmethod
     def _row_to_cron_job(row: dict) -> CronJob:
         schedule = CronSchedule(
@@ -317,18 +490,29 @@ class TaskDB:
     # ── 内部转换 ──
 
     @staticmethod
+    def _parse_dt(value):
+        if not value:
+            return None
+        if isinstance(value, datetime):
+            return value
+        try:
+            return datetime.fromisoformat(str(value))
+        except ValueError:
+            return None
+
+    @staticmethod
     def _row_to_task(row: dict) -> BlogTask:
+        gen_data = json.loads(row['generation_config'] or '{}')
+        payload = gen_data.pop('__payload__', None)
         return BlogTask(
             id=row['id'], name=row['name'],
             description=row['description'],
             trigger=TriggerConfig.model_validate_json(
-                row['trigger_config']
+                row['trigger_config'] or '{}'
             ),
-            generation=BlogGenerationConfig.model_validate_json(
-                row['generation_config']
-            ),
+            generation=BlogGenerationConfig.model_validate(gen_data),
             publish=PublishConfig.model_validate_json(
-                row['publish_config']
+                row['publish_config'] or '{}'
             ),
             status=QueueStatus(row['status']),
             priority=row['priority'],
@@ -344,7 +528,19 @@ class TaskDB:
             started_at=row['started_at'],
             completed_at=row['completed_at'],
             tags=json.loads(row['tags'] or '[]'),
-            user_id=row['user_id'],
+            user_id=row.get('user_id'),
+            kind=row.get('kind') or 'blog',
+            attempts=int(row.get('attempts') or 0),
+            worker_id=row.get('worker_id'),
+            lease_expires_at=TaskDB._parse_dt(row.get('lease_expires_at')),
+            heartbeat_at=TaskDB._parse_dt(row.get('heartbeat_at')),
+            cancel_requested_at=TaskDB._parse_dt(row.get('cancel_requested_at')),
+            idempotency_key=row.get('idempotency_key'),
+            session_id=row.get('session_id'),
+            error=row.get('error'),
+            interrupt_worker=row.get('interrupt_worker'),
+            interrupt_expires_at=TaskDB._parse_dt(row.get('interrupt_expires_at')),
+            payload=payload,
         )
 
     @staticmethod

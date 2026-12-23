@@ -9,6 +9,7 @@ task_queue 数据模型 — Pydantic v2
 - ExecutionRecord: 执行历史记录
 - SchedulerConfig: 全局调度配置
 """
+import json
 import uuid
 from datetime import datetime
 from enum import Enum
@@ -25,10 +26,25 @@ class TriggerType(str, Enum):
 
 class QueueStatus(str, Enum):
     QUEUED = "queued"
+    ASSIGNED = "assigned"
     RUNNING = "running"
+    INTERRUPTED = "interrupted"
     COMPLETED = "completed"
     FAILED = "failed"
     CANCELLED = "cancelled"
+
+
+TERMINAL_STATUSES = (
+    QueueStatus.COMPLETED.value,
+    QueueStatus.FAILED.value,
+    QueueStatus.CANCELLED.value,
+)
+
+
+class TaskKind(str, Enum):
+    BLOG = "blog"
+    XHS = "xhs"
+    CHAT = "chat"
 
 
 class TaskPriority(int, Enum):
@@ -97,6 +113,61 @@ class BlogTask(BaseModel):
 
     tags: list[str] = Field(default_factory=list)
     user_id: Optional[str] = None
+
+    # ── 持久化扩展（§2.7 权威状态） ──
+    kind: str = "blog"
+    attempts: int = 0
+    worker_id: Optional[str] = None
+    lease_expires_at: Optional[datetime] = None
+    heartbeat_at: Optional[datetime] = None
+    cancel_requested_at: Optional[datetime] = None
+    idempotency_key: Optional[str] = None
+    session_id: Optional[str] = None
+    error: Optional[str] = None
+    interrupt_worker: Optional[str] = None
+    interrupt_expires_at: Optional[datetime] = None
+    payload: Optional[dict] = None  # 生成参数（JSON，存于 generation_config 的 __payload__ 键）
+
+    def to_row_dict(self) -> dict:
+        """序列化为 task_queue 表的扁平列。"""
+        gen = self.generation.model_dump()
+        payload = dict(self.payload or {})
+        if payload:
+            gen = {**gen, "__payload__": payload}
+        return {
+            "id": self.id,
+            "name": self.name,
+            "description": self.description,
+            "trigger_config": self.trigger.model_dump_json(),
+            "generation_config": json.dumps(gen, ensure_ascii=False),
+            "publish_config": self.publish.model_dump_json(),
+            "status": self.status.value,
+            "priority": self.priority.value,
+            "queue_position": self.queue_position,
+            "progress": self.progress,
+            "current_stage": self.current_stage,
+            "stage_detail": self.stage_detail,
+            "output_url": self.output_url,
+            "output_word_count": self.output_word_count,
+            "output_image_count": self.output_image_count,
+            "created_at": self.created_at.isoformat(),
+            "updated_at": self.updated_at.isoformat(),
+            "started_at": self.started_at.isoformat() if self.started_at else None,
+            "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "tags": json.dumps(self.tags, ensure_ascii=False),
+            "user_id": self.user_id,
+            "kind": self.kind,
+            "attempts": self.attempts,
+            "worker_id": self.worker_id,
+            "lease_expires_at": self.lease_expires_at.isoformat() if self.lease_expires_at else None,
+            "heartbeat_at": self.heartbeat_at.isoformat() if self.heartbeat_at else None,
+            "cancel_requested_at": self.cancel_requested_at.isoformat() if self.cancel_requested_at else None,
+            "idempotency_key": self.idempotency_key,
+            "session_id": self.session_id,
+            "error": self.error,
+            "interrupt_worker": self.interrupt_worker,
+            "interrupt_expires_at": self.interrupt_expires_at.isoformat() if self.interrupt_expires_at else None,
+        }
 
 
 class ExecutionRecord(BaseModel):

@@ -52,7 +52,25 @@ class TaskManager:
         self.tasks: Dict[str, TaskProgress] = {}
         self.queues: Dict[str, Queue] = {}
         self.task_lock = Lock()
+        # 远端事件流（Redis Stream）；None 表示本地模式。
+        # QUEUE_BACKEND=redis 时由 configure_event_sink() 注入。
+        self.event_stream = None
+        self.cancel_checker = None
         logger.info("TaskManager 初始化完成")
+
+    def configure_event_sink(self, stream=None, cancel_checker=None):
+        """注入跨进程事件流/取消检查（Worker/API 在 Redis 模式下设置）。"""
+        self.event_stream = stream
+        self.cancel_checker = cancel_checker
+
+    def _publish_remote(self, task_id: str, event: str, data: Dict[str, Any], event_id: str = None, timestamp: float = None):
+        stream = getattr(self, 'event_stream', None)
+        if stream is None:
+            return
+        try:
+            stream.publish(task_id, event, data, event_id=event_id, ts=timestamp)
+        except Exception as exc:
+            logger.debug(f"SSE 事件发布到 Redis 失败 [{task_id}]: {exc}")
     
     def create_task(self, task_id: str = None, task_type: str = None) -> str:
         """创建新任务
@@ -84,22 +102,26 @@ class TaskManager:
     
     def send_event(self, task_id: str, event: str, data: Dict[str, Any]):
         """发送 SSE 事件（带唯一 ID 和时间戳）"""
+        event_id = uuid.uuid4().hex[:12]
+        timestamp = time.time()
         queue = self.queues.get(task_id)
         if queue:
             queue.put({
                 'event': event,
-                'id': uuid.uuid4().hex[:12],
-                'timestamp': time.time(),
+                'id': event_id,
+                'timestamp': timestamp,
                 'data': data,
             })
             if event not in ('writing_chunk', 'log', 'stream'):
                 logger.debug(f"SSE 事件已入队 [{task_id}]: {event}")
-        else:
+        elif getattr(self, 'event_stream', None) is None:
             # 队列不存在时只记录一次 warning，避免日志洪泛
             warn_key = f"_sse_warn_{task_id}"
             if not getattr(self, warn_key, False):
                 setattr(self, warn_key, True)
                 logger.warning(f"SSE 队列不存在 [{task_id}]，后续同任务事件将静默丢弃")
+        # 跨进程事件流（Redis 模式）：即使本进程无本地队列也要发布
+        self._publish_remote(task_id, event, data, event_id=event_id, timestamp=timestamp)
     
     def send_progress(self, task_id: str, stage: str, progress: int, message: str, **extra):
         """发送进度更新"""

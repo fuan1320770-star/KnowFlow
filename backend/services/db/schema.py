@@ -189,6 +189,7 @@ ARCHIVE_COLUMNS: List[Tuple[str, str, str]] = [
     ("history_records", "storage_tier", "TEXT DEFAULT 'hot'"),
     ("documents", "vector_archived", "INTEGER DEFAULT 0"),
     ("documents", "last_retrieved_at", "TIMESTAMP"),
+    ("writing_sessions", "task_id", "TEXT"),
 ]
 
 # task_queue 扩展列（§2.7 权威状态）：
