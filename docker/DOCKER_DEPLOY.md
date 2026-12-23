@@ -38,6 +38,11 @@ docker compose -f docker/docker-compose.yml down
 docker compose -f docker/docker-compose.yml up -d --build
 ```
 
+> 高并发部署（MySQL + Redis + 独立 Worker + 压测/归档/多用户/ModelGuard 插件）见
+> [docs/high-concurrency-deploy.md](../docs/high-concurrency-deploy.md)。
+> compose 已内置 `mysql`、`redis`、`worker` 服务；`backend` 默认 `DB_BACKEND=mysql`、`QUEUE_BACKEND=redis`，
+> 本地单机回退可在 `backend/.env` 设置 `DB_BACKEND=sqlite`、`QUEUE_BACKEND=local`、`RATE_LIMIT_BACKEND=local`。
+
 ## 前置条件
 
 - 安装 Docker（[下载地址](https://www.docker.com/products/docker-desktop)）

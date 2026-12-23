@@ -1,13 +1,52 @@
 services:
+  # ── 基础设施（阶段 D，§2.1 / §2.2）──
+  mysql:
+    image: mysql:8.0
+    container_name: vibe-blog-mysql
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-vibe_blog}
+      MYSQL_USER: ${MYSQL_USER:-vb}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-vbpass}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ../backend/migrations/mysql:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD:-rootpass} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: vibe-blog-redis
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # 知识库向量检索（Chroma）
   chroma:
     image: chromadb/chroma:0.5.23
     container_name: enterprise-knowledge-chroma
     ports:
-      - "8000:8000"
+      - "8001:8000"
     volumes:
       - chroma-data:/chroma/chroma
     restart: unless-stopped
 
+  # 知识库关键词检索（Elasticsearch / BM25）
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
     container_name: enterprise-knowledge-elasticsearch
@@ -24,29 +63,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 20
+    restart: unless-stopped
 
-  postgres:
-    image: postgres:16-alpine
-    container_name: vibe-blog-postgres
-    environment:
-      POSTGRES_DB: vibe_blog
-      POSTGRES_USER: vibe_blog
-      POSTGRES_PASSWORD: vibe_blog_dev
-    volumes:
-      - workflow-postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U vibe_blog -d vibe_blog"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  redis:
-    image: redis:7-alpine
-    container_name: vibe-blog-redis
-    volumes:
-      - workflow-redis-data:/data
-
-  # Flask 后端 - vibe-blog
+  # Flask 后端 - vibe-blog（API 进程，gunicorn gthread 多线程）
   backend:
     build:
       context: ../backend
@@ -61,6 +80,7 @@ services:
       - ../backend/logs:/app/logs
       - ../backend/uploads:/app/uploads
       - ../backend/data:/app/data
+      - ./entrypoint-worker.sh:/app/entrypoint-worker.sh:ro
     env_file:
       - ../backend/.env
     environment:
@@ -69,8 +89,17 @@ services:
       - LOG_DIR=/app/logs
       - OUTPUT_FOLDER=/app/outputs
       - UPLOAD_FOLDER=/app/uploads
-      - DATABASE_URL=postgresql://vibe_blog:vibe_blog_dev@postgres:5432/vibe_blog
-      - REDIS_URL=redis://redis:6379/0
+      # 高并发后端（阶段 A/B/C）：默认 MySQL + Redis + 独立 Worker；本地回退设 DB_BACKEND=sqlite / QUEUE_BACKEND=local
+      - DB_BACKEND=${DB_BACKEND:-mysql}
+      - DATABASE_URL=${DATABASE_URL:-mysql+pymysql://vb:vbpass@mysql:3306/vibe_blog?charset=utf8mb4}
+      - DB_POOL_SIZE=${DB_POOL_SIZE:-10}
+      - QUEUE_BACKEND=${QUEUE_BACKEND:-redis}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - API_WORKERS=${API_WORKERS:-4}
+      - API_THREADS=${API_THREADS:-8}
+      - RATE_LIMIT_BACKEND=${RATE_LIMIT_BACKEND:-redis}
+      - HEALTH_STRICT=${HEALTH_STRICT:-false}
+      # 知识库检索
       - VIBE_BLOG_INTERNAL=http://backend:5000
       - DOCUMENT_VECTOR_STORE=chroma
       - CHROMA_HOST=chroma
@@ -81,26 +110,74 @@ services:
       - FEISHU_APP_SECRET=${FEISHU_APP_SECRET:-}
       - FEISHU_VERIFICATION_TOKEN=${FEISHU_VERIFICATION_TOKEN:-}
       - FEISHU_ENCRYPT_KEY=${FEISHU_ENCRYPT_KEY:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      chroma:
+        condition: service_started
+      elasticsearch:
+        condition: service_healthy
     logging:
       driver: "local"
       options:
         max-size: "50m"
         max-file: "3"
     restart: unless-stopped
-    depends_on:
-      chroma:
-        condition: service_started
-      elasticsearch:
-        condition: service_healthy
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
       interval: 30s
       timeout: 10s
       retries: 3
+
+  # 独立 Worker 进程（阶段 B，§2.3）：认领 Redis Streams 队列并执行生成
+  worker:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+      args:
+        ENABLE_PUBLISHER: "false"
+    container_name: vibe-blog-worker
+    command: ["sh", "/app/entrypoint-worker.sh"]
+    volumes:
+      - ../backend/outputs:/app/outputs
+      - ../backend/logs:/app/logs
+      - ../backend/uploads:/app/uploads
+      - ../backend/data:/app/data
+      - ./entrypoint-worker.sh:/app/entrypoint-worker.sh:ro
+    env_file:
+      - ../backend/.env
+    environment:
+      - FLASK_ENV=production
+      - PYTHONUNBUFFERED=1
+      - LOG_DIR=/app/logs
+      - OUTPUT_FOLDER=/app/outputs
+      - UPLOAD_FOLDER=/app/uploads
+      - DB_BACKEND=${DB_BACKEND:-mysql}
+      - DATABASE_URL=${DATABASE_URL:-mysql+pymysql://vb:vbpass@mysql:3306/vibe_blog?charset=utf8mb4}
+      - DB_POOL_SIZE=${DB_POOL_SIZE:-5}
+      - QUEUE_BACKEND=${QUEUE_BACKEND:-redis}
+      - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
+      - WORKER_CONCURRENCY=${WORKER_CONCURRENCY:-4}
+      - WORKER_CRON_ENABLED=${WORKER_CRON_ENABLED:-true}
+      - OUTBOX_DISPATCHER_ENABLED=${OUTBOX_DISPATCHER_ENABLED:-true}
+      - MEMORY_ENABLED=${MEMORY_ENABLED:-false}
+      - ARCHIVE_ENABLED=${ARCHIVE_ENABLED:-false}
+      - MODELGUARD_ENABLED=${MODELGUARD_ENABLED:-false}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging:
+      driver: "local"
+      options:
+        max-size: "50m"
+        max-file: "3"
+    restart: unless-stopped
+    healthcheck:
+      disable: true
 
   # Vue 前端 - vibe-blog
   frontend:
@@ -114,6 +191,7 @@ services:
       - backend
     restart: unless-stopped
 
+  # Enterprise workflow executor（企业审核流；存储统一走 MySQL）
   workflow-worker:
     build:
       context: ../backend
@@ -123,13 +201,14 @@ services:
     env_file:
       - ../backend/.env
     environment:
-      - DATABASE_URL=postgresql://vibe_blog:vibe_blog_dev@postgres:5432/vibe_blog
+      - DB_BACKEND=${DB_BACKEND:-mysql}
+      - DATABASE_URL=${DATABASE_URL:-mysql+pymysql://vb:vbpass@mysql:3306/vibe_blog?charset=utf8mb4}
       - REDIS_URL=redis://redis:6379/0
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
       redis:
-        condition: service_started
+        condition: service_healthy
     restart: unless-stopped
 
   # Nginx 反向代理 (生产环境)
@@ -148,7 +227,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  mysql-data:
+  redis-data:
   chroma-data:
   elasticsearch-data:
-  workflow-postgres-data:
-  workflow-redis-data:

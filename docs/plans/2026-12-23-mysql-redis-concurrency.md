@@ -1,6 +1,6 @@
 # vibe-blog 高并发改造方案：MySQL + Redis + 独立 Worker
 
-> 状态：已确认，实施中（阶段 A、B、C、G、H、E、F 已完成）
+> 状态：已确认，已实施（阶段 A、B、C、G、H、E、F、D 全部完成）
 > 日期：2026-12-23
 > 目标：在不改变前端接口契约、不重写 Agent/工作流的前提下，把「单进程 + 内存队列 + SQLite」的架构升级为「多进程 API + Redis 任务队列 + MySQL 持久化 + 独立 Worker」，并保留 SQLite/内存模式作为本地开发与测试的默认回退。
 
@@ -151,6 +151,19 @@ flowchart LR
 - **冒烟脚本** `scripts/mg_smoke.py`：对运行中的 ModelGuard 走完整链路（网关 chat → ToolGate check/executions → audit events → `GET /api/audit/sessions/vb_<task_id>` 断言 traces[source=gateway]/tool_decisions/tool_executions/agent.task_completed），支持 `--base-url/--key-file/--api-key/--model/--task-id`；本地实测：临时数据目录起 ModelGuard（127.0.0.1:18077），13 项断言全部通过（session=vb_smoke_*，traces=1 decisions=1 executions=1 events=1）。
 - **测试** `tests/test_modelguard_plugin.py`（21 项：默认关闭全 no-op 且无 HTTP、gateway kwargs/动态 header/factory 覆盖、session 格式、observe 只记录/enforce deny 阻断不外呼/enforce allow/off 无调用/不可达 fail-open、审计事件 payload/TaskManager 终态转发/可关闭、callback 模式 payload 与 chat 旁路上报、gateway 模式不发 callback、apply_gateway_to_llm）；相关回归（llm_factory/resilient/tool_validation/tool_manager/chat_generate/api）196 passed / 2 skipped。
 - **已知边界**：`MODELGUARD_MODE` 为单值二选一（gateway 与 callback 不同时开启）；Prompt/Skill 版本治理（`X-ModelGuard-Prompt`/`X-ModelGuard-Skill`）仅预留接缝未实施；沙箱容器标签/快照上报为可选项未做。
+
+#### 阶段 D 实现落点（已完成）
+
+- **compose** `docker/docker-compose.yml`：新增 `mysql:8.0`（`../backend/migrations/mysql:/docker-entrypoint-initdb.d:ro`、`mysql-data` 卷、healthcheck）、`redis:7-alpine`（appendonly + noeviction、`redis-data` 卷、healthcheck）、`worker`（与 backend 同 Dockerfile，`command: ["sh", "/app/entrypoint-worker.sh"]`、`depends_on` mysql/redis healthy、`WORKER_CONCURRENCY/WORKER_CRON_ENABLED/OUTBOX_DISPATCHER_ENABLED/MEMORY_ENABLED/ARCHIVE_ENABLED/MODELGUARD_ENABLED` 等环境变量）；`backend` 增加 `DB_BACKEND=${DB_BACKEND:-mysql}`、`QUEUE_BACKEND=${QUEUE_BACKEND:-redis}`、`DATABASE_URL`、`REDIS_URL`、`RATE_LIMIT_BACKEND=${RATE_LIMIT_BACKEND:-redis}`，即 compose 默认即高并发形态，单机回退在 `backend/.env` 显式改 sqlite/local。`docker compose config` 静态校验通过（本机无 Docker daemon，未真正拉起容器）。
+- **Worker 入口** `docker/entrypoint-worker.sh`：修正为 `cd /app`（贴合镜像 WORKDIR），进程内启 `python worker.py`（`worker_runtime` 的 cron/outbox/archive 线程按 env 开关）。
+- **压测脚本** `backend/scripts/load_test.py`（async httpx）：`/health` 探活 → N 并发 `POST /api/blog/generate`（`X-User-Id` 轮转）→ 每任务 SSE 流统计非心跳事件直到 `complete/cancelled/error`；`--users/--expect-quota/--no-wait/--api-token/--output`；输出 JSON 含 p50/p95/max 延迟与各项检查结果。支持 `--api-token` 或 `X-User-Id` 身份。
+- **compose 冒烟** `backend/scripts/compose_smoke.py`：等 `/health` 就绪（database+redis 均 ok）→ 并发提交 10 个任务 → 每任务订阅 SSE → 中途 `docker compose restart worker`（`asyncio.to_thread` 执行）验证另一 worker 接管与任务不丢 → 校验 `archive/memory` 运维端点。
+- **测试**：
+  - `backend/tests/test_deploy_config.py`（9 项，全部通过）：MockTransport 驱动 `load_test.py` 主流程（健康检查、并发提交、SSE 聚合、p50/p95、quota 断言失败路径）＋ compose/Dockerfile/entrypoint/env 静态一致性断言（mysql/redis/worker 服务存在、`depends_on` healthy、默认 DB_BACKEND=mysql、QUEUE_BACKEND=redis、`entrypoint-worker.sh` 用 `cd /app`、`.env.example` 关键块存在）。
+  - `backend/tests/test_infra_integration.py`（6 项；无 `TEST_REDIS_URL`/`TEST_MYSQL_URL` 时自动 skip）：真实 Redis token bucket Lua、`RedisCronLock` renew、Streams enqueue/claim/ack/事件流、`WorkerRuntime.run_once`（真实 Redis + 临时 SQLite）、MySQL `DatabaseService` 归属过滤、MySQL `NotificationOutbox`。
+- **CI** `.github/workflows/test-backend.yml`：测试 job 增加 `services: mysql:8.0` + `redis:7-alpine`（健康检查）并注入 `TEST_MYSQL_URL=mysql+pymysql://vb:vbpass@127.0.0.1:3306/vibe_blog_it?charset=utf8mb4`、`TEST_REDIS_URL=redis://127.0.0.1:6379/0`，使集成测试在 CI 跑真库真 Redis。
+- **部署文档** `docs/high-concurrency-deploy.md`：架构图、compose 服务表、A–H 各阶段环境变量表、压测/冒烟/集成测试命令、迁移与回填脚本、14 条验收对照表、运维速查；`README.md` 与 `docker/DOCKER_DEPLOY.md` 加引用与新增环境变量说明。
+- **已知边界**：本机 Docker Desktop daemon 未运行（`docker ps` 失败），compose 端到端冒烟（mysql/redis 拉起 + worker 重启接管 + SSE 跨进程）未在本机执行，仅做了 `docker compose config` 静态校验、MockTransport 单测与 CI service container 编排；上线前需在有 Docker 的环境跑一遍 `backend/scripts/compose_smoke.py`。
 
 > 为什么不用 SQLAlchemy/Alembic 全量迁移：现有代码 1300+ 行裸 SQL、39 处 `get_db_service()` 调用点，全量 ORM 化的回归风险远大于收益。适配层方案可逐表灰度（先 task_queue，后业务表）。
 
