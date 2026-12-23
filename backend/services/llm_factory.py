@@ -160,11 +160,27 @@ def create_llm_client(
         return ChatAnthropic(**anthropic_kwargs)
     else:
         _ensure_openai()
-        # 使用不带代理的 httpx 客户端，避免系统代理干扰国内 API（如 dashscope）
-        no_proxy_client = httpx.Client(
-            proxy=None,
-            timeout=httpx.Timeout(timeout=300.0, connect=10.0),
-        )
+        # 阶段 F：ModelGuard gateway 模式 → 覆盖为网关地址/密钥，并在每次请求注入会话头
+        no_proxy_client = None
+        try:
+            from integrations.modelguard import get_modelguard_plugin
+
+            mg = get_modelguard_plugin()
+            if mg.enabled and mg.mode == "gateway":
+                mg_kwargs = mg.llm_client_kwargs()
+                if mg_kwargs.get("base_url"):
+                    base_url = mg_kwargs["base_url"]
+                    if mg_kwargs.get("api_key"):
+                        api_key = mg_kwargs["api_key"]
+                no_proxy_client = mg.build_http_client(timeout=300.0)
+        except Exception as mg_err:  # 插件失败不影响正常创建
+            logger.debug("ModelGuard 网关挂载失败: %s", mg_err)
+        if no_proxy_client is None:
+            # 使用不带代理的 httpx 客户端，避免系统代理干扰国内 API（如 dashscope）
+            no_proxy_client = httpx.Client(
+                proxy=None,
+                timeout=httpx.Timeout(timeout=300.0, connect=10.0),
+            )
         return ChatOpenAI(
             model=model_name,
             api_key=api_key,

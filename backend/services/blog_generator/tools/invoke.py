@@ -458,7 +458,33 @@ def run_tool_with_retry(
             logger.info("工具调用命中幂等缓存 [%s/%s] (%s)", tool, step, args_hash[:8])
             return {"ok": True, "result": result, "cached": True, "status": STATUS_OK, "error": None}
 
+    # 阶段 F：ModelGuard ToolGate（observe 只记录；enforce 时 deny 直接拒绝，不外呼）
+    mg_plugin = _modelguard_plugin()
+    mg_decision = None
+    mg_call_id = None
+    if mg_plugin is not None:
+        try:
+            mg_decision = mg_plugin.before_tool_call(
+                tool, checked, node=step.split(".")[0] if step else "", task_id=task_id, step=step,
+            )
+            mg_call_id = getattr(mg_decision, "call_id", None)
+            if mg_plugin.config.tool_gate_mode == "enforce" and not mg_decision.allowed:
+                if store is not None:
+                    store.upsert(
+                        task_id, step, tool, checked, STATUS_REJECTED,
+                        error=f"toolgate: {mg_decision.reason or mg_decision.decision}",
+                        attempts=0, user_id=user_id,
+                    )
+                logger.warning("ModelGuard ToolGate 拦截 [%s/%s]: %s (%s)", tool, step, mg_decision.decision, mg_decision.reason)
+                return {
+                    "ok": False, "result": None, "cached": False, "status": STATUS_REJECTED,
+                    "error": f"toolgate: {mg_decision.reason or mg_decision.decision}",
+                }
+        except Exception as mg_err:
+            logger.debug("ModelGuard before_tool_call 失败（忽略）: %s", mg_err)
+
     last_error: Optional[str] = None
+    started_all = time.monotonic()
     for attempt in range(1, max(1, attempts) + 1):
         started = time.monotonic()
         try:
@@ -469,6 +495,8 @@ def run_tool_with_retry(
                     task_id, step, tool, checked, STATUS_OK,
                     result=result, latency_ms=latency, attempts=attempt, user_id=user_id,
                 )
+            _modelguard_after(mg_plugin, tool, checked, result, "succeeded", task_id, step,
+                              mg_decision, mg_call_id, int((time.monotonic() - started_all) * 1000))
             return {"ok": True, "result": result, "cached": False, "status": STATUS_OK, "error": None}
         except Exception as exc:
             last_error = f"{type(exc).__name__}: {exc}"
@@ -481,7 +509,32 @@ def run_tool_with_retry(
             task_id, step, tool, checked, STATUS_FAILED,
             error=last_error, attempts=attempts, user_id=user_id,
         )
+    _modelguard_after(mg_plugin, tool, checked, None, "failed", task_id, step,
+                      mg_decision, mg_call_id, int((time.monotonic() - started_all) * 1000), error=last_error)
     return {"ok": False, "result": None, "cached": False, "status": STATUS_FAILED, "error": last_error}
+
+
+def _modelguard_plugin():
+    try:
+        from integrations.modelguard import get_modelguard_plugin
+
+        plugin = get_modelguard_plugin()
+        return plugin if plugin is not None and plugin.enabled else None
+    except Exception:
+        return None
+
+
+def _modelguard_after(plugin, tool, args, result, status, task_id, step, decision, call_id, latency_ms, error=None):
+    if plugin is None:
+        return
+    try:
+        plugin.after_tool_call(
+            tool, args, result=result, status=status, task_id=task_id,
+            node=step.split(".")[0] if step else "", step=step,
+            decision=decision, latency_ms=latency_ms, error=error, call_id=call_id,
+        )
+    except Exception as exc:
+        logger.debug("ModelGuard after_tool_call 失败（忽略）: %s", exc)
 
 
 # ══════════════════════════ 工具策略（required / optional / never） ══════════════════════════

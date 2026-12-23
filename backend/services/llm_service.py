@@ -170,16 +170,28 @@ class LLMService:
                     temperature=0.7,
                     max_output_tokens=self.max_tokens
                 )
-            elif self._openai_api_key:
+            elif self._openai_api_key or self._modelguard_gateway():
                 from langchain_openai import ChatOpenAI
-                no_proxy_client = httpx.Client(
-                    proxy=None,
-                    timeout=httpx.Timeout(timeout=300.0, connect=10.0),
-                )
+                api_key = self._openai_api_key
+                base_url = self._openai_api_base if self._openai_api_base else None
+                no_proxy_client = None
+                mg = self._modelguard_plugin()
+                if mg is not None:
+                    mg_kwargs = mg.llm_client_kwargs()
+                    if mg_kwargs.get("base_url"):
+                        base_url = mg_kwargs["base_url"]
+                        if mg_kwargs.get("api_key"):
+                            api_key = mg_kwargs["api_key"]
+                    no_proxy_client = mg.build_http_client(timeout=300.0)
+                if no_proxy_client is None:
+                    no_proxy_client = httpx.Client(
+                        proxy=None,
+                        timeout=httpx.Timeout(timeout=300.0, connect=10.0),
+                    )
                 return ChatOpenAI(
                     model=model_name,
-                    api_key=self._openai_api_key,
-                    base_url=self._openai_api_base if self._openai_api_base else None,
+                    api_key=api_key or "modelguard",
+                    base_url=base_url,
                     temperature=0.7,
                     max_tokens=self.max_tokens,
                     max_retries=6,
@@ -192,6 +204,47 @@ class LLMService:
             logger.error(f"创建模型失败 ({model_name}): {e}")
             return None
     
+    def _modelguard_plugin(self):
+        """阶段 F：取 ModelGuard 插件（未启用返回 None）。"""
+        try:
+            from integrations.modelguard import get_modelguard_plugin
+
+            plugin = getattr(self, "_modelguard_plugin_instance", None) or get_modelguard_plugin()
+            return plugin if plugin is not None and plugin.enabled else None
+        except Exception:
+            return None
+
+    def _modelguard_gateway(self):
+        plugin = self._modelguard_plugin()
+        return bool(plugin is not None and plugin.mode == "gateway")
+
+    def _report_modelguard_callback(self, model_name, messages, response, metadata, caller, started_at, error=None):
+        """callback 模式：旁路上报一次 LLM 调用（失败静默）。"""
+        plugin = self._modelguard_plugin()
+        if plugin is None or plugin.mode != "callback":
+            return
+        try:
+            tu = (metadata or {}).get("token_usage")
+            usage = {}
+            if tu is not None:
+                usage = {
+                    "prompt_tokens": int(getattr(tu, "input_tokens", 0) or 0),
+                    "completion_tokens": int(getattr(tu, "output_tokens", 0) or 0),
+                    "total_tokens": int(getattr(tu, "input_tokens", 0) or 0) + int(getattr(tu, "output_tokens", 0) or 0),
+                }
+            plugin.report_llm_call(
+                model=model_name,
+                messages=messages,
+                response=response,
+                usage=usage,
+                latency_ms=int((time.time() - started_at) * 1000) if started_at else None,
+                error=error,
+                status="error" if error else "success",
+                caller=caller or "",
+            )
+        except Exception:
+            pass
+
     def get_text_model(self):
         """获取文本生成模型"""
         if self._text_chat_model is None:
@@ -503,13 +556,16 @@ class LLMService:
                     model=model_name,
                 )
 
+            self._report_modelguard_callback(model_name, messages, content, metadata, caller, start_time)
             return _strip_thinking(content)
 
         except ContextLengthExceeded as e:
             logger.error(f"上下文超限: {e}")
+            self._report_modelguard_callback(model_name, messages, None, {}, caller, locals().get("start_time"), error=str(e))
             return None
         except Exception as e:
             logger.error(f"LLM 调用失败: {e}")
+            self._report_modelguard_callback(model_name, messages, None, {}, caller, locals().get("start_time"), error=str(e))
             return None
     
     def chat_stream(
@@ -558,6 +614,7 @@ class LLMService:
 
             langchain_messages = self._convert_messages(messages)
             label = f"[{caller}] " if caller else ""
+            stream_started = time.time()
 
             for attempt in range(DEFAULT_MAX_RETRIES):
                 attempts = attempt + 1
@@ -599,6 +656,9 @@ class LLMService:
                             model=model_name,
                         )
 
+                    self._report_modelguard_callback(
+                        model_name, messages, full_content, {}, caller, stream_started, error=None,
+                    )
                     return _strip_thinking(full_content.strip())
 
                 except LLMCallTimeout:
@@ -628,9 +688,11 @@ class LLMService:
 
         except ContextLengthExceeded as e:
             logger.error(f"流式调用上下文超限: {e}")
+            self._report_modelguard_callback(model_name, messages, None, {}, caller, locals().get("stream_started"), error=str(e))
             return None
         except Exception as e:
             logger.error(f"LLM 流式调用失败: {e}")
+            self._report_modelguard_callback(model_name, messages, None, {}, caller, locals().get("stream_started"), error=str(e))
             return None
     
     def chat_with_image(
@@ -674,8 +736,16 @@ class LLMService:
             )
             
             _rate_limit()
+            started_at = time.time()
             response = model.invoke([message])
-            return response.content.strip() if response else None
+            content = response.content.strip() if response else None
+            plugin = self._modelguard_plugin()
+            if plugin is not None and plugin.mode == "callback":
+                plugin.report_llm_call(
+                    model=self.text_model, messages=[{"role": "user", "content": prompt}],
+                    response=content, latency_ms=int((time.time() - started_at) * 1000),
+                )
+            return content
             
         except Exception as e:
             logger.warning(f"多模态调用失败: {e}")
@@ -749,6 +819,15 @@ def init_llm_service(config: dict) -> LLMService:
         smart_max_tokens=config.get('LLM_SMART_MAX_TOKENS', 8192),
         strategic_max_tokens=config.get('LLM_STRATEGIC_MAX_TOKENS', 4000),
     )
+    try:
+        from integrations.modelguard import get_modelguard_plugin
+
+        mg = get_modelguard_plugin()
+        if mg.enabled and mg.mode == "gateway":
+            mg.apply_gateway_to_llm(_llm_service)
+            logger.info("ModelGuard 插件已启用（gateway 模式）: %s", mg.config.gateway_base_url)
+    except Exception as mg_err:
+        logger.debug("ModelGuard 插件挂载失败: %s", mg_err)
     logger.info(f"LLM 服务已初始化: provider={_llm_service.provider_format}, text_model={_llm_service.text_model}")
     for tier_name in ('fast', 'smart', 'strategic'):
         tier_model = _llm_service._model_config[tier_name]['model']
