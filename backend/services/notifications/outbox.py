@@ -76,13 +76,52 @@ class OutboxItem:
             return {}
 
 
+# 进程内已确认建表的 SQLite 路径（懒建表，避免全新数据目录首次访问 500）
+_schema_ready_paths: set = set()
+
+
+def default_outbox_db_path() -> Optional[str]:
+    """测试/嵌入可用 NOTIFICATION_OUTBOX_DB_PATH 覆盖默认库路径。"""
+    value = os.getenv("NOTIFICATION_OUTBOX_DB_PATH", "").strip()
+    return value or None
+
+
 class NotificationOutbox:
     """Outbox 表的读写封装；`db_path` 仅在 SQLite 后端使用。"""
 
     def __init__(self, db_path: Optional[str] = None, lease_seconds: int = 120):
-        self.db_path = db_path
+        self.db_path = db_path if db_path is not None else default_outbox_db_path()
         self.lease_seconds = lease_seconds
         self._backend = resolve_db_config().backend
+
+    def _ensure_schema(self, conn) -> None:
+        """表缺失时自动建表（幂等；MySQL 每次查 information_schema 成本高，走进程内缓存标记）。"""
+        key = (self._backend, self.db_path or "")
+        if key in _schema_ready_paths:
+            return
+        try:
+            from services.db.dialect import apply_ddl, get_dialect
+            from services.db.schema import INFRA_SCHEMA_SQL
+
+            apply_ddl(conn, INFRA_SCHEMA_SQL, get_dialect(self._backend))
+            _schema_ready_paths.add(key)
+        except Exception as exc:
+            logger.debug("NotificationOutbox 懒建表失败: %s", exc)
+
+    def _scope(self):
+        """连接作用域：首次访问时确保 notification_outbox 表存在（全新数据目录/CI 隔离）。"""
+        conn_cm = connection_scope(self.db_path)
+
+        class _Scoped:
+            def __enter__(_self):
+                c = conn_cm.__enter__()
+                self._ensure_schema(c)
+                return c
+
+            def __exit__(_self, exc_type, exc, tb):
+                return conn_cm.__exit__(exc_type, exc, tb)
+
+        return _Scoped()
 
     # ── 入队 ──
 
@@ -130,7 +169,7 @@ class NotificationOutbox:
 
         if conn is not None:
             return _run(conn)
-        with connection_scope(self.db_path) as c:
+        with self._scope() as c:
             return _run(c)
 
     # ── 认领 ──
@@ -140,7 +179,7 @@ class NotificationOutbox:
         now = _now()
         lease_until = now + timedelta(seconds=self.lease_seconds)
         backend = resolve_db_config().backend
-        with connection_scope(self.db_path) as conn:
+        with self._scope() as conn:
             if backend == MYSQL:
                 rows = conn.execute(
                     """
@@ -191,7 +230,7 @@ class NotificationOutbox:
     # ── 回写 ──
 
     def mark_sent(self, item_id: str) -> None:
-        with connection_scope(self.db_path) as conn:
+        with self._scope() as conn:
             conn.execute(
                 """
                 UPDATE notification_outbox
@@ -203,7 +242,7 @@ class NotificationOutbox:
 
     def mark_retry(self, item_id: str, error: str, attempts: int) -> str:
         """可重试失败：指数退避后重新 pending；超过 max_attempts 进 dead。"""
-        with connection_scope(self.db_path) as conn:
+        with self._scope() as conn:
             row = conn.execute(
                 "SELECT attempts, max_attempts FROM notification_outbox WHERE id = ?", (item_id,)
             ).fetchone()
@@ -227,7 +266,7 @@ class NotificationOutbox:
             return STATUS_PENDING
 
     def mark_dead(self, item_id: str, error: str) -> None:
-        with connection_scope(self.db_path) as conn:
+        with self._scope() as conn:
             conn.execute(
                 "UPDATE notification_outbox SET status = ?, last_error = ?, lease_owner = NULL, lease_expires_at = NULL WHERE id = ?",
                 (STATUS_DEAD, error[:1000], item_id),
@@ -251,7 +290,7 @@ class NotificationOutbox:
             params.append(user_id)
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         params.append(limit)
-        with connection_scope(self.db_path) as conn:
+        with self._scope() as conn:
             rows = conn.execute(
                 f"SELECT * FROM notification_outbox {where} ORDER BY created_at DESC LIMIT ?",
                 tuple(params),
@@ -259,7 +298,7 @@ class NotificationOutbox:
             return [dict(r) for r in rows]
 
     def stats(self) -> Dict[str, int]:
-        with connection_scope(self.db_path) as conn:
+        with self._scope() as conn:
             rows = conn.execute(
                 "SELECT status, COUNT(*) AS count FROM notification_outbox GROUP BY status"
             ).fetchall()
@@ -270,7 +309,7 @@ class NotificationOutbox:
 
     def replay(self, item_id: str) -> bool:
         """把 dead/sent 的行重置为 pending（人工重放）。"""
-        with connection_scope(self.db_path) as conn:
+        with self._scope() as conn:
             cursor = conn.execute(
                 """
                 UPDATE notification_outbox
@@ -283,7 +322,7 @@ class NotificationOutbox:
             return cursor.rowcount > 0
 
     def get(self, item_id: str) -> Optional[Dict[str, Any]]:
-        with connection_scope(self.db_path) as conn:
+        with self._scope() as conn:
             row = conn.execute(
                 "SELECT * FROM notification_outbox WHERE id = ?", (item_id,)
             ).fetchone()
@@ -441,6 +480,10 @@ def _feishu_targets_for_task(task_id: Optional[str]) -> List[str]:
 
 
 _default_outbox: Optional[NotificationOutbox] = None
+
+
+def reset_outbox_schema_cache() -> None:
+    _schema_ready_paths.clear()
 
 
 def get_outbox() -> NotificationOutbox:

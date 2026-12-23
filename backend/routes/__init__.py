@@ -23,6 +23,7 @@ def register_all_blueprints(app):
     from routes.settings_routes import settings_bp
     from routes.notification_routes import notifications_bp
     from routes.memory_routes import memory_bp
+    from routes.archive_routes import archive_bp
 
     app.register_blueprint(static_bp)
     app.register_blueprint(transform_bp)
@@ -39,3 +40,4 @@ def register_all_blueprints(app):
     app.register_blueprint(settings_bp)
     app.register_blueprint(notifications_bp)
     app.register_blueprint(memory_bp)
+    app.register_blueprint(archive_bp)

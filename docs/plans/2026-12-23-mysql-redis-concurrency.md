@@ -1,6 +1,6 @@
 # vibe-blog 高并发改造方案：MySQL + Redis + 独立 Worker
 
-> 状态：已确认，实施中（阶段 A、B、C、G、H 已完成）
+> 状态：已确认，实施中（阶段 A、B、C、G、H、E 已完成）
 > 日期：2026-12-23
 > 目标：在不改变前端接口契约、不重写 Agent/工作流的前提下，把「单进程 + 内存队列 + SQLite」的架构升级为「多进程 API + Redis 任务队列 + MySQL 持久化 + 独立 Worker」，并保留 SQLite/内存模式作为本地开发与测试的默认回退。
 
@@ -117,6 +117,24 @@ flowchart LR
 - **脚本** `scripts/backfill_user_legacy.py`：默认 dry-run 统计 `documents/knowledge_chunks/document_images/history_records/books/execution_history/scheduled_tasks/writing_sessions` 中 `user_id IS NULL OR ''` 的行，`--apply` 回填 `legacy`（`--owner` 可改目标，`--include-task-queue` 同时处理 `task_queue.db` 的 `tasks`）。
 - **测试**：`tests/test_user_isolation.py`（14 项：token/头解析、admin、`can_see_owner`、历史/文档/书籍跨用户隔离与 404、旧数据 legacy 可见、任务归属 404、运维守卫）、`tests/test_user_quota.py`（10 项：并发/日配额 429、admin 绕过、Redis 日计数、用户令牌桶接线、角色/渠道、签名 URL 往返与路由 403/200/403、公平调度无饿死）；回归子集 410 passed / 13 skipped。
 - **已知边界**：飞书 `_user_sessions` 进程内缓存 + Redis 兼容视图保留（多进程共享已由既有 Redis hash 视图覆盖，未再引入 `chat_user_sessions` 表）；`notification_outbox.user_id` 已有列但分发器按行归属过滤未强制；`USER_AUTH_REQUIRED=false`（默认）时 `X-User-Id` 仍可自报，真实登录/SSO 不在本期。
+
+#### 阶段 E 实现落点（已完成）
+
+- **配置** `backend/services/archive/config.py`：`ArchiveSettings.from_env()`（`ARCHIVE_ENABLED` 默认 false、`ARCHIVE_HOT_DAYS=7`、`ARCHIVE_COLD_DAYS=90`、`ARCHIVE_RETENTION_DAYS=365`、`ARCHIVE_CRON=30 3 * * *`、`ARCHIVE_DIR=backend/archive`、`ARCHIVE_STORE=auto|local|oss`、`ARCHIVE_OSS_PREFIX=archive/`、`ARCHIVE_BATCH_SIZE=500`、`DOCUMENT_ARCHIVE_DAYS=180`、`ARCHIVE_TOOL_CALLS_DAYS=90`、`ARCHIVE_EXECUTION_HISTORY_DAYS=180`、`ARCHIVE_TASK_QUEUE_DAYS=90`、`ARCHIVE_OUTPUTS_RETENTION_DAYS=30`、`ARCHIVE_CACHE_TTL_SECONDS=900`；回读缓存默认仅 Redis 模式下开启）；`resolve_archive_dir()` 相对路径解析（`backend/archive` 或 `archive`）。
+- **存储** `services/archive/store.py`：`ArchiveStore`（`put/get/delete/exists`）、`LocalArchiveStore`（`file://` URI，key 防目录穿越，临时文件原子替换）、`OSSArchiveStore`（`oss://<prefix>/<key>`，复用 `services.oss_service.OSSService`）、`build_archive_store()`（`auto` 时 OSS 可用优先，否则本地，失败回退）。
+- **服务** `services/archive/service.py`：`ArchiveService.run(dry_run, now, enable_cleanup)`：
+  - 选候选：`SELECT * FROM history_records WHERE archived_at IS NULL AND created_at < now-HOT_DAYS ORDER BY created_at LIMIT ARCHIVE_BATCH_SIZE`（按 created_at 升序）；`created_at < now-COLD_DAYS` 记冷层，否则温层；
+  - 导出：`history/<yyyy>/<yyyy-mm>/<id>.json.gz`（`schema=vibe-blog.history-archive.v1`，含整行 history + `book_chapters` 引用 + `task_queue`/`execution_history`/`tool_calls`/`notification_outbox` 按 task_id）；写出后立即回读校验 sha256；
+  - 两阶段置空：`UPDATE history_records SET markdown_content/outline/citations/xhs_image_urls/xhs_copy_text/xhs_hashtags = NULL, archived_at=?, archive_uri=?, storage_tier=? WHERE id=? AND archived_at IS NULL`（乐观锁可重入）；失败不删源数据；统计 `bytes_before → bytes_after`；
+  - 审计：`archive_runs` 写 running → completed/partial/failed（`run_id`、窗口、`exported_count`、error、finished_at）；首次写失败时自动 `apply_infra_schema` 后重试；
+  - 清理：`tool_calls`（`ARCHIVE_TOOL_CALLS_DAYS`）、`execution_history`（在 task_queue.db 或主库）、`task_queue` 终态行先打包归档 `tasks/.../*.json.gz` 再删、`documents` 长期未检索（`COALESCE(last_retrieved_at, updated_at, created_at)`）清 `embedding`/`knowledge_chunks.embedding`/`document_images.image_embedding` 并置 `vector_archived=1`、本地 `outputs/{images,covers,videos}` 按 mtime 清理旧文件；
+  - 回读：`read_history(history_id)` 读缓存 `vb:archive:<id>`（Redis，TTL 900s）→ miss 时 `store.get(archive_uri)` 解压并只回填 6 个大字段（其余以当前行为准），写缓存；失败返回 None 由调用方降级轻列；`delete_history_archive()` 删除对象并清缓存。
+- **读取层接线** `services/database_service.py`：`_hydrate_archived_row/rows`（`archived_at` 非空且大字段为空 → `get_archive_service().read_history` 合并回填）；接入 `get_history`、`get_chapter_with_content`（章节正文回读，`book_chapters.blog_id` 引用不悬空）、`get_blogs_by_book`、`get_unassigned_blogs`、`get_all_blogs_with_book_info`；`delete_history` 先删归档对象再删行；`list_history_by_type` 轻列新增 `storage_tier`、`archived_at` 列。
+- **调度** `services/archive/job.py`：`cron_matches()`（croniter.match 精确到分钟）、`ArchiveJob.run_if_due(now)`（`ARCHIVE_ENABLED` 门控、同分钟防重入、`RedisCronLock` 选主失败跳过）、`run_once()`；`worker_runtime._archive_loop` 每 30s 调 `run_if_due`（`ARCHIVE_ENABLED=false` 时空转）。
+- **路由/脚本** `routes/archive_routes.py`（`GET /api/archive/runs`、`POST /api/archive/run` 默认 dry_run=true，admin 限制同 outbox）注册到 `routes/__init__.py`；`scripts/archive_now.py`（默认 dry-run，`--apply`、`--now`、`--no-cleanup`、`--json`）。
+- **测试** `tests/test_archive.py`（21 项：温层/冷层归档、热层不动、幂等重跑、dry-run 无写、回读完整正文、缓存命中不重复读存储、对象缺失降级轻列、`book_chapters` 仍可解析、删除清对象、回读归属隔离、长尾表清理含 task_queue 先归档、文档 embedding 归档、cron 匹配/每分钟防重入/选主租约、本地存储防穿越、OSS 存储假服务往返）。
+- **测试隔离修复（阶段 H 遗留）**：`NotificationOutbox` 懒建表（`INFRA_SCHEMA_SQL`，进程内路径缓存 + `NOTIFICATION_OUTBOX_DB_PATH` 覆盖），全新数据目录首次访问 outbox 不再 500；`conftest.py` 增加 session 级 autouse fixture 把默认库 / `task_queue.db` / 归档目录 / outputs 重定向到临时目录。
+- **已知边界**：真实 OSS / MySQL 端到端归档留给阶段 D compose 冒烟；`ARCHIVE_RETENTION_DAYS` 仅作记录（对象过期删除依赖对象存储生命周期或后续任务）；本地 `outputs/` 清理只按 mtime，不追踪数据库引用。
 
 > 为什么不用 SQLAlchemy/Alembic 全量迁移：现有代码 1300+ 行裸 SQL、39 处 `get_db_service()` 调用点，全量 ORM 化的回归风险远大于收益。适配层方案可逐表灰度（先 task_queue，后业务表）。
 

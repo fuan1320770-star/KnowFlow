@@ -108,6 +108,7 @@ class WorkerRuntime:
             asyncio.create_task(self._heartbeat_loop(stop)),
             asyncio.create_task(self._resume_loop(stop)),
             asyncio.create_task(self._memory_sync_loop(stop)),
+            asyncio.create_task(self._archive_loop(stop)),
         ]
         try:
             await asyncio.gather(*workers)
@@ -415,6 +416,34 @@ class WorkerRuntime:
             return get_memory_service().sync_pending(limit=50)
         except Exception:
             return 0
+
+    async def _archive_loop(self, stop: asyncio.Event) -> None:
+        """阶段 E：周期检查 ARCHIVE_CRON，到点且持 Cron 租约时执行会话归档（ARCHIVE_ENABLED=false 时空转）。"""
+        if os.getenv("ARCHIVE_ENABLED", "false").lower() != "true":
+            return
+        try:
+            from services.archive.job import ArchiveJob
+            from services.queue_redis import RedisCronLock
+
+            lock = RedisCronLock(self.worker_id)
+            job = ArchiveJob(lock=lock)
+        except Exception as exc:
+            logger.warning("[Worker %s] 归档任务初始化失败: %s", self.worker_id, exc)
+            return
+        loop = asyncio.get_running_loop()
+        while not self._stopping and not stop.is_set():
+            try:
+                await asyncio.sleep(30)
+                if self._stopping:
+                    break
+                await loop.run_in_executor(None, job.run_if_due)
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                if self._stopping:
+                    break
+                logger.warning("[Worker %s] 归档任务异常: %s", self.worker_id, exc)
+                await asyncio.sleep(60)
 
     # ── 心跳 / 续租 ──
 

@@ -12,6 +12,60 @@ backend_dir = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, backend_dir)
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _isolate_default_data_dir(tmp_path_factory):
+    """测试隔离：把「默认 SQLite 库 / task_queue.db / 归档 / outputs」重定向到临时目录，
+    避免全新检出（无 backend/data）或 CI 并行时写仓库数据目录、或读到本机旧库。"""
+    import shutil
+
+    data_dir = tmp_path_factory.mktemp("vb_data")
+    archive_dir = tmp_path_factory.mktemp("vb_archive")
+    outputs_dir = tmp_path_factory.mktemp("vb_outputs")
+
+    old_env = {k: os.environ.get(k) for k in (
+        "NOTIFICATION_OUTBOX_DB_PATH", "ARCHIVE_DIR", "ARCHIVE_OUTPUTS_DIR", "ARCHIVE_ENABLED",
+        "ARCHIVE_STORE", "ARCHIVE_CACHE_ENABLED",
+    )}
+    os.environ["NOTIFICATION_OUTBOX_DB_PATH"] = str(data_dir / "banana_blog.db")
+    os.environ["ARCHIVE_DIR"] = str(archive_dir)
+    os.environ["ARCHIVE_OUTPUTS_DIR"] = str(outputs_dir)
+    os.environ["ARCHIVE_ENABLED"] = "false"
+    os.environ["ARCHIVE_STORE"] = "local"
+    os.environ["ARCHIVE_CACHE_ENABLED"] = "false"
+
+    # 让默认路径函数指向临时目录
+    try:
+        import services.auth.quotas as _quotas
+
+        _orig_task_db = _quotas.default_task_db_path
+        _quotas.default_task_db_path = lambda: str(data_dir / "task_queue.db")
+    except Exception:
+        _quotas = None
+        _orig_task_db = None
+
+    try:
+        import services.db.connection as _conn
+
+        _orig_default_sqlite = _conn.default_sqlite_path
+        _conn.default_sqlite_path = lambda: str(data_dir / "banana_blog.db")
+    except Exception:
+        _conn = None
+        _orig_default_sqlite = None
+
+    yield
+
+    if _quotas is not None and _orig_task_db is not None:
+        _quotas.default_task_db_path = _orig_task_db
+    if _conn is not None and _orig_default_sqlite is not None:
+        _conn.default_sqlite_path = _orig_default_sqlite
+    for k, v in old_env.items():
+        if v is None:
+            os.environ.pop(k, None)
+        else:
+            os.environ[k] = v
+    shutil.rmtree(str(data_dir), ignore_errors=True)
+
+
 # ============ Flask App Fixtures ============
 
 @pytest.fixture

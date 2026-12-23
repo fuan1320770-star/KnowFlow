@@ -751,8 +751,40 @@ class DatabaseService:
         logger.info(f"保存历史记录: {history_id}, 主题: {topic}")
         return self.get_history(history_id)
     
+    _ARCHIVE_BLOB_COLUMNS = (
+        "markdown_content", "outline", "citations",
+        "xhs_image_urls", "xhs_copy_text", "xhs_hashtags",
+    )
+
+    def _hydrate_archived_row(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        """阶段 E：已归档记录（大字段置空 + archive_uri）按需回读完整正文；失败降级返回轻列。"""
+        if not record or not record.get("archived_at"):
+            return record
+        if any(record.get(col) for col in self._ARCHIVE_BLOB_COLUMNS):
+            return record
+        uri = record.get("archive_uri")
+        if not uri:
+            return record
+        try:
+            from services.archive import get_archive_service
+
+            svc = get_archive_service()
+            if svc is None:
+                return record
+            full = svc.read_history(record.get("id"))
+            if full:
+                merged = dict(record)
+                merged.update(full)
+                return merged
+        except Exception as exc:
+            logger.warning("归档回读失败 %s: %s", record.get("id"), exc)
+        return record
+
+    def _hydrate_archived_rows(self, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        return [self._hydrate_archived_row(r) for r in rows]
+
     def get_history(self, history_id: str, user_id: str = None) -> Optional[Dict[str, Any]]:
-        """获取单条历史记录（按请求用户做归属过滤）"""
+        """获取单条历史记录（按请求用户做归属过滤；已归档记录自动回读大字段）"""
         from services.auth.context import can_see_owner
 
         with self.get_connection() as conn:
@@ -767,7 +799,7 @@ class DatabaseService:
                     return None
                 if not can_see_owner(record.get("user_id")):
                     return None
-                return record
+                return self._hydrate_archived_row(record)
         return None
     
     def list_history(self, limit: int = 20, offset: int = 0, user_id: str = None) -> List[Dict[str, Any]]:
@@ -829,6 +861,15 @@ class DatabaseService:
             return False
         if not can_see_owner(record.get("user_id")):
             return False
+        # 阶段 E：先删归档对象再删行
+        try:
+            from services.archive import get_archive_service
+
+            archive_svc = get_archive_service()
+            if archive_svc is not None and record.get("archive_uri"):
+                archive_svc.delete_history_archive(history_id)
+        except Exception as exc:
+            logger.debug("清理归档对象失败（继续删行）: %s", exc)
         with self.get_connection() as conn:
             cursor = conn.execute(
                 'DELETE FROM history_records WHERE id = ?',
@@ -871,6 +912,7 @@ class DatabaseService:
                        hr.created_at, hr.content_type, hr.source_id, hr.derived_ids,
                        hr.xhs_style, hr.xhs_image_urls, hr.xhs_copy_text, hr.xhs_hashtags, hr.xhs_publish_url,
                        hr.publish_platforms, hr.user_id,
+                       hr.storage_tier, hr.archived_at,
                        b.id as book_id,
                        b.title as book_title"""
         joins = """FROM history_records hr
@@ -1347,14 +1389,25 @@ class DatabaseService:
         """获取章节及其关联的博客内容"""
         with self.get_connection() as conn:
             cursor = conn.execute('''
-                SELECT bc.*, hr.markdown_content, hr.topic as blog_topic
+                SELECT bc.*, hr.markdown_content, hr.topic as blog_topic,
+                       hr.archived_at, hr.archive_uri
                 FROM book_chapters bc
                 LEFT JOIN history_records hr ON bc.blog_id = hr.id
                 WHERE bc.book_id = ? AND bc.id = ?
             ''', (book_id, chapter_id))
             row = cursor.fetchone()
             if row:
-                return dict(row)
+                chapter = dict(row)
+                if chapter.get("archived_at") and not chapter.get("markdown_content") and chapter.get("blog_id"):
+                    full = self._hydrate_archived_row({
+                        "id": chapter.get("blog_id"),
+                        "archived_at": chapter.get("archived_at"),
+                        "archive_uri": chapter.get("archive_uri"),
+                    })
+                    if full.get("markdown_content") is not None:
+                        chapter["markdown_content"] = full.get("markdown_content")
+                chapter.pop("archive_uri", None)
+                return chapter
         return None
     
     def get_blogs_by_book(self, book_id: str) -> List[Dict[str, Any]]:
@@ -1366,7 +1419,7 @@ class DatabaseService:
                 WHERE bc.book_id = ?
                 ORDER BY bc.chapter_index, bc.section_index
             ''', (book_id,))
-            return [dict(row) for row in cursor.fetchall()]
+            return self._hydrate_archived_rows([dict(row) for row in cursor.fetchall()])
     
     def get_unassigned_blogs(self) -> List[Dict[str, Any]]:
         """获取未分配到任何书籍的博客"""
@@ -1376,7 +1429,7 @@ class DatabaseService:
                 WHERE hr.book_id IS NULL
                 ORDER BY hr.created_at DESC
             ''')
-            return [dict(row) for row in cursor.fetchall()]
+            return self._hydrate_archived_rows([dict(row) for row in cursor.fetchall()])
     
     def get_all_blogs_with_book_info(self, limit: int = 50, offset: int = 0) -> List[Dict[str, Any]]:
         """获取所有博客及其所属书籍信息"""
@@ -1395,7 +1448,7 @@ class DatabaseService:
                 ORDER BY hr.created_at DESC
                 LIMIT ? OFFSET ?
             ''', (limit, offset))
-            return [dict(row) for row in cursor.fetchall()]
+            return self._hydrate_archived_rows([dict(row) for row in cursor.fetchall()])
 
 
     def clear_all_books(self):
