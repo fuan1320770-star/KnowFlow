@@ -92,21 +92,39 @@ def book_reader_chapter(chapter_path):
     return Response('# 加载中...', mimetype='text/markdown')
 
 
+def _outputs_guard(relpath: str):
+    """阶段 H：OUTPUTS_SIGNED_URL=true 时校验 exp/sig；未启用签名直接放行。"""
+    from services.auth.signatures import check_output_request
+
+    if not check_output_request(relpath):
+        return jsonify({'success': False, 'error': '链接已过期或签名无效'}), 403
+    return None
+
+
 @static_bp.route('/outputs/images/<path:filename>')
 @static_bp.route('/static/chapter/outputs/images/<path:filename>')
 def serve_output_image(filename):
+    denied = _outputs_guard(f"images/{filename}")
+    if denied is not None:
+        return denied
     images_folder = os.path.join(_outputs_folder, 'images')
     return send_from_directory(images_folder, filename)
 
 
 @static_bp.route('/outputs/covers/<path:filename>')
 def serve_output_cover(filename):
+    denied = _outputs_guard(f"covers/{filename}")
+    if denied is not None:
+        return denied
     covers_folder = os.path.join(_outputs_folder, 'covers')
     return send_from_directory(covers_folder, filename)
 
 
 @static_bp.route('/outputs/videos/<path:filename>')
 def serve_output_video(filename):
+    denied = _outputs_guard(f"videos/{filename}")
+    if denied is not None:
+        return denied
     videos_folder = os.path.join(_outputs_folder, 'videos')
     return send_from_directory(videos_folder, filename)
 

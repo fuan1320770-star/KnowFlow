@@ -100,12 +100,49 @@ def _enqueue_blog_task(payload: dict, task_id: str = None):
     except Exception as exc:
         logger.error(f"任务入队失败: {exc}")
         return None, (jsonify({'success': False, 'error': f'任务队列不可用: {exc}'}), 503)
+    try:
+        from services.auth.quotas import get_user_quota_service
+        if payload.get("user_id"):
+            get_user_quota_service().record_submit(payload.get("user_id"))
+    except Exception:
+        pass
     return tid, None
 
 
 def _use_redis_queue() -> bool:
     from services.task_dispatcher import is_redis_queue_mode
     return is_redis_queue_mode()
+
+
+def _current_user():
+    """解析当前请求用户（Bearer token > X-User-Id > body/query user_id > default）。"""
+    from services.auth.context import current_user_context
+    return current_user_context()
+
+
+def _quota_rejection(user):
+    """配额/每用户限流检查；不通过时返回 429 响应，通过返回 None。"""
+    from services.auth.quotas import get_user_quota_service
+
+    quota_svc = get_user_quota_service()
+    decision = quota_svc.check_can_submit(user.user_id, is_admin=user.is_admin)
+    if not decision.allowed:
+        resp = jsonify({
+            'success': False,
+            'error': '已超过配额限制',
+            'reason': decision.reason,
+            'limit': decision.limit,
+            'used': decision.used,
+        })
+        resp.status_code = 429
+        resp.headers['Retry-After'] = str(max(1, decision.retry_after or 30))
+        return resp
+    if not quota_svc.acquire_user_token(user.user_id, domain='generate'):
+        resp = jsonify({'success': False, 'error': '请求过于频繁，请稍后再试', 'reason': 'rate_limit'})
+        resp.status_code = 429
+        resp.headers['Retry-After'] = '30'
+        return resp
+    return None
 
 
 def _record_task_to_queue(task_id: str, topic: str, article_type: str,
@@ -119,6 +156,7 @@ def _record_task_to_queue(task_id: str, topic: str, article_type: str,
         from services.task_queue.models import (
             BlogTask, BlogGenerationConfig, QueueStatus,
         )
+        from services.auth.context import current_user_id
         task = BlogTask(
             id=task_id,
             name=f"博客: {topic[:30]}",
@@ -129,6 +167,7 @@ def _record_task_to_queue(task_id: str, topic: str, article_type: str,
                 image_style=image_style or None,
             ),
             status=QueueStatus.RUNNING,
+            user_id=current_user_id(),
         )
         task.started_at = task.created_at
         from utils.async_runtime import run_coroutine_sync
@@ -217,7 +256,8 @@ def upload_document():
             filename=filename,
             file_path=file_path,
             file_size=file_size,
-            file_type=file_type
+            file_type=file_type,
+            user_id=_current_user().user_id,
         )
 
         app = current_app._get_current_object()
@@ -475,6 +515,11 @@ def generate_blog():
                     )
             logger.info(f"✅ 加载文档知识: {len(document_knowledge)} 条")
 
+        user = _current_user()
+        rejected = _quota_rejection(user)
+        if rejected is not None:
+            return rejected
+
         payload = {
             'topic': topic,
             'article_type': article_type,
@@ -491,7 +536,7 @@ def generate_blog():
             'deep_thinking': deep_thinking,
             'background_investigation': background_investigation,
             'interactive': interactive,
-            'user_id': (data.get('user_id') or '').strip() or 'default',
+            'user_id': user.user_id,
         }
 
         if _use_redis_queue():
@@ -550,6 +595,11 @@ def generate_blog_mini():
         if not blog_service:
             return jsonify({'success': False, 'error': '博客生成服务不可用'}), 500
 
+        user = _current_user()
+        rejected = _quota_rejection(user)
+        if rejected is not None:
+            return rejected
+
         payload = {
             'topic': topic,
             'article_type': article_type,
@@ -563,7 +613,7 @@ def generate_blog_mini():
             'generate_cover_video': generate_cover_video,
             'video_aspect_ratio': video_aspect_ratio,
             'custom_config': None,
-            'user_id': (data.get('user_id') or '').strip() or 'default',
+            'user_id': user.user_id,
         }
 
         if _use_redis_queue():
@@ -689,6 +739,28 @@ def polish_selection():
         return jsonify({'success': False, 'error': str(e)}), 500
 
 
+def _check_task_ownership(task_id: str):
+    """任务归属校验：存在且有归属则要求同用户/admin；不存在或无归属信息（本地模式）放行给后续 404 逻辑。"""
+    from services.auth.context import current_user_context
+    from services.db.connection import connection_scope, resolve_db_config
+
+    user = current_user_context()
+    try:
+        db_path = None if resolve_db_config().backend == "mysql" else os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "task_queue.db"
+        )
+        with connection_scope(db_path) as conn:
+            row = conn.execute("SELECT user_id FROM task_queue WHERE id = ?", (task_id,)).fetchone()
+    except Exception:
+        return None
+    if row is None:
+        return None
+    owner = (row["user_id"] or "").strip()
+    if owner and not user.is_admin and owner != user.user_id:
+        return jsonify({'success': False, 'error': '任务不存在'}), 404
+    return None
+
+
 @blog_bp.route('/api/tasks/<task_id>/resume', methods=['POST'])
 def resume_task(task_id):
     """恢复中断的任务（101.113 LangGraph interrupt 方案）"""
@@ -706,6 +778,10 @@ def resume_task(task_id):
         blog_service = get_blog_service()
         if not blog_service:
             return jsonify({'success': False, 'error': '博客生成服务不可用'}), 500
+
+        denied = _check_task_ownership(task_id)
+        if denied is not None:
+            return denied
 
         if _use_redis_queue():
             return _resume_via_worker(task_id, action, outline)

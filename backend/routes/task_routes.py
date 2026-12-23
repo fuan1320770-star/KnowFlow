@@ -91,6 +91,45 @@ def _redis_mode() -> bool:
     return os.getenv('QUEUE_BACKEND', 'local').lower() == 'redis'
 
 
+def _task_owner(task_id: str):
+    """返回 (found, owner_user_id)：found=False 表示查不到任务行（本地模式未入库/测试）；owner 为 None 表示无归属信息。"""
+    try:
+        from services.db.connection import connection_scope, resolve_db_config
+
+        if resolve_db_config().backend == "mysql":
+            db_path = None
+        else:
+            db_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "task_queue.db")
+        with connection_scope(db_path) as conn:
+            row = conn.execute("SELECT user_id FROM task_queue WHERE id = ?", (task_id,)).fetchone()
+        if row is None:
+            return False, None
+        return True, (row["user_id"] or "").strip() or None
+    except Exception:
+        return False, None
+
+
+def _task_access_denied(task_id: str):
+    """任务归属校验：存在且有归属且非本人非 admin → 返回 404 响应；否则 None。"""
+    from services.auth.context import current_user_context
+
+    user = current_user_context()
+    found, owner = _task_owner(task_id)
+    if not owner:
+        # 本地内存模式：任务归属记在 TaskManager.TaskProgress.user_id（mock/旧对象可能不是字符串，忽略）
+        try:
+            progress = get_task_manager().get_task(task_id)
+            candidate = getattr(progress, "user_id", None) if progress is not None else None
+            owner = candidate if isinstance(candidate, str) and candidate.strip() else None
+        except Exception:
+            owner = None
+    if not owner:
+        return None
+    if user.is_admin or owner == user.user_id:
+        return None
+    return jsonify({'success': False, 'error': '任务不存在'}), 404
+
+
 def _format_sse(event: dict) -> str:
     """把统一事件 dict 格式化为 SSE 文本；Redis 事件带 stream_id 时用它做 id。"""
     lines = []
@@ -181,6 +220,9 @@ def stream_task_progress(task_id: str):
     """SSE 进度推送端点（本地队列或 Redis 事件流）"""
     if not _sse_enabled():
         return jsonify({'success': False, 'error': 'SSE 已关闭（SSE_ENABLED=false）'}), 503
+    denied = _task_access_denied(task_id)
+    if denied is not None:
+        return denied
     if _redis_mode():
         return _stream_from_redis(task_id)
 
@@ -250,6 +292,9 @@ def stream_task_progress(task_id: str):
 @task_bp.route('/api/tasks/<task_id>')
 def get_task_status(task_id: str):
     """获取任务状态（本地内存优先；Redis 模式下回 MySQL 权威表）"""
+    denied = _task_access_denied(task_id)
+    if denied is not None:
+        return denied
     task_manager = get_task_manager()
     task = task_manager.get_task(task_id)
 
@@ -294,6 +339,9 @@ def get_task_status(task_id: str):
 @task_bp.route('/api/tasks/<task_id>/cancel', methods=['POST'])
 def cancel_task(task_id: str):
     """取消正在执行的任务"""
+    denied = _task_access_denied(task_id)
+    if denied is not None:
+        return denied
     task_manager = get_task_manager()
 
     if task_manager.cancel_task(task_id):
@@ -342,6 +390,9 @@ def cancel_task(task_id: str):
 @task_bp.route('/api/tasks/<task_id>/tool-calls', methods=['GET'])
 def get_task_tool_calls(task_id: str):
     """列出该任务的所有工具调用（方案 §2.6：断线后可查看进度/已抓查询）。"""
+    denied = _task_access_denied(task_id)
+    if denied is not None:
+        return denied
     from services.blog_generator.tools.invoke import ToolCallStore
 
     try:

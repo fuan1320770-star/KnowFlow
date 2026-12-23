@@ -31,6 +31,26 @@ def _run_async(coro):
     return run_coroutine_sync(coro)
 
 
+def _admin_guard():
+    """队列管理视图要求 admin（USER_OPS_ADMIN_ONLY=true，默认 true）；未启用鉴权模式（X-User-Id 未提供）时放行。"""
+    import os
+
+    if os.getenv('USER_OPS_ADMIN_ONLY', 'true').lower() == 'false':
+        return None
+    try:
+        from services.auth.context import current_user_context, is_admin
+        from flask import g
+        # 仅当请求显式携带身份信息时才要求 admin：兼容本地无鉴权开发/测试
+        has_identity = bool(request.headers.get('X-User-Id') or request.headers.get('Authorization'))
+        if not has_identity:
+            return None
+        if is_admin(current_user_context()):
+            return None
+    except Exception:
+        return None
+    return jsonify({'error': '需要管理员权限'}), 403
+
+
 @queue_bp.route('/tasks', methods=['POST'])
 def submit_task():
     """提交任务入队"""
@@ -56,6 +76,18 @@ def submit_task():
     priority = TaskPriority(priority_val) if priority_val in (0, 5, 10) \
         else TaskPriority.NORMAL
 
+    from services.auth.context import current_user_context
+    from services.auth.quotas import get_user_quota_service
+
+    user = current_user_context()
+    quota = get_user_quota_service()
+    decision = quota.check_can_submit(user.user_id, is_admin=user.is_admin)
+    if not decision.allowed:
+        resp = jsonify({'error': '已超过配额限制', 'reason': decision.reason})
+        resp.status_code = 429
+        resp.headers['Retry-After'] = str(max(1, decision.retry_after or 30))
+        return resp
+
     task = BlogTask(
         name=data.get('name', f"博客: {data['topic'][:30]}"),
         description=data.get('description'),
@@ -63,10 +95,11 @@ def submit_task():
         publish=PublishConfig(**data.get('publish', {})),
         priority=priority,
         tags=data.get('tags', []),
-        user_id=data.get('user_id'),
+        user_id=data.get('user_id') or user.user_id,
     )
 
     task_id = _run_async(_queue_manager.enqueue(task))
+    quota.record_submit(task.user_id)
     return jsonify({
         'task_id': task_id,
         'status': 'queued',
@@ -77,6 +110,9 @@ def submit_task():
 @queue_bp.route('/tasks', methods=['GET'])
 def get_queue_snapshot():
     """获取队列快照（Dashboard 用）"""
+    guard = _admin_guard()
+    if guard is not None:
+        return guard
     if not _queue_manager:
         return jsonify({'error': '队列服务未初始化'}), 503
     snapshot = _run_async(_queue_manager.get_queue_snapshot())
@@ -99,6 +135,15 @@ def cancel_task(task_id):
     """取消任务"""
     if not _queue_manager:
         return jsonify({'error': '队列服务未初始化'}), 503
+    try:
+        from services.auth.context import current_user_context
+        task = _run_async(_queue_manager.get_task(task_id))
+        if task is not None and getattr(task, 'user_id', None):
+            user = current_user_context()
+            if not user.is_admin and task.user_id != user.user_id:
+                return jsonify({'error': '任务不存在'}), 404
+    except Exception:
+        pass
     result = _run_async(_queue_manager.cancel(task_id))
     if result:
         return jsonify({'status': 'cancelled', 'task_id': task_id})

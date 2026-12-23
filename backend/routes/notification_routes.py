@@ -15,8 +15,28 @@ logger = logging.getLogger(__name__)
 notifications_bp = Blueprint('notifications', __name__, url_prefix='/api/notifications')
 
 
+def _ops_guard():
+    """运维接口（outbox 列表/统计/重试/分发）要求 admin（USER_OPS_ADMIN_ONLY=true，默认 true）。
+    非 admin 返回 403 响应，通过返回 None。"""
+    import os
+
+    if os.getenv('USER_OPS_ADMIN_ONLY', 'true').lower() == 'false':
+        return None
+    try:
+        from services.auth.context import current_user_context, is_admin
+        user = current_user_context()
+        if is_admin(user):
+            return None
+    except Exception:
+        pass
+    return jsonify({'success': False, 'error': '需要管理员权限'}), 403
+
+
 @notifications_bp.route('/outbox', methods=['GET'])
 def list_outbox():
+    guard = _ops_guard()
+    if guard is not None:
+        return guard
     from services.notifications import NotificationOutbox
 
     outbox = NotificationOutbox()
@@ -33,6 +53,9 @@ def list_outbox():
 
 @notifications_bp.route('/outbox/stats', methods=['GET'])
 def outbox_stats():
+    guard = _ops_guard()
+    if guard is not None:
+        return guard
     from services.notifications import NotificationOutbox
 
     try:
@@ -43,6 +66,9 @@ def outbox_stats():
 
 @notifications_bp.route('/outbox/<item_id>/retry', methods=['POST'])
 def retry_outbox(item_id):
+    guard = _ops_guard()
+    if guard is not None:
+        return guard
     from services.notifications import NotificationOutbox
 
     outbox = NotificationOutbox()
@@ -55,6 +81,9 @@ def retry_outbox(item_id):
 
 @notifications_bp.route('/outbox/dispatch', methods=['POST'])
 def dispatch_outbox():
+    guard = _ops_guard()
+    if guard is not None:
+        return guard
     from services.notifications import OutboxDispatcher, feishu_sender
 
     try:

@@ -1301,7 +1301,8 @@ class BlogService:
                     target_images_count=article_config.get('images_count'),
                     target_code_blocks_count=article_config.get('code_blocks_count'),
                     target_word_count=article_config.get('target_word_count'),
-                    citations=json.dumps(citations, ensure_ascii=False) if citations else None
+                    citations=json.dumps(citations, ensure_ascii=False) if citations else None,
+                    user_id=user_id or None,
                 )
                 logger.info(f"历史记录已保存: {task_id}")
 
@@ -1791,7 +1792,8 @@ class BlogService:
                     target_images_count=article_config.get('images_count'),
                     target_code_blocks_count=article_config.get('code_blocks_count'),
                     target_word_count=article_config.get('target_word_count'),
-                    citations=json.dumps(citations, ensure_ascii=False) if citations else None
+                    citations=json.dumps(citations, ensure_ascii=False) if citations else None,
+                    user_id=task_info.get('user_id') or None,
                 )
                 logger.info(f"历史记录已保存: {task_id}")
 

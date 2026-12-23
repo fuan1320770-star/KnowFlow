@@ -29,6 +29,7 @@ class TaskProgress:
     created_at: datetime = field(default_factory=datetime.utcnow)
     updated_at: datetime = field(default_factory=datetime.utcnow)
     error: Optional[str] = None
+    user_id: Optional[str] = None
 
 
 class TaskManager:
@@ -72,21 +73,29 @@ class TaskManager:
         except Exception as exc:
             logger.debug(f"SSE 事件发布到 Redis 失败 [{task_id}]: {exc}")
     
-    def create_task(self, task_id: str = None, task_type: str = None) -> str:
+    def create_task(self, task_id: str = None, task_type: str = None, user_id: str = None) -> str:
         """创建新任务
         
         Args:
             task_id: 可选，自定义任务 ID，不传则自动生成
             task_type: 可选，任务类型标识
+            user_id: 可选，任务归属用户（缺失时从请求上下文解析）
         """
         if not task_id:
             from datetime import datetime
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")
             task_id = f"task_{ts}_{uuid.uuid4().hex[:8]}"
+        if user_id is None:
+            try:
+                from services.auth.context import current_user_id
+                user_id = current_user_id()
+            except Exception:
+                user_id = None
         with self.task_lock:
             self.tasks[task_id] = TaskProgress(
                 task_id=task_id,
-                status="pending"
+                status="pending",
+                user_id=user_id,
             )
             self.queues[task_id] = Queue()
         logger.info(f"创建任务: {task_id}" + (f" (类型: {task_type})" if task_type else ""))

@@ -254,7 +254,17 @@ def generate(session_id):
         return err, code
     from services.task_service import get_task_manager
     from services.task_dispatcher import is_redis_queue_mode, submit_task
+    from services.auth.quotas import get_user_quota_service
     import uuid as _uuid
+
+    owner = session.user_id or _get_user_id() or None
+    quota = get_user_quota_service()
+    decision = quota.check_can_submit(owner or '', is_admin=quota.is_admin(owner or ''))
+    if not decision.allowed:
+        resp = jsonify({"error": "已超过配额限制", "reason": decision.reason})
+        resp.status_code = 429
+        resp.headers["Retry-After"] = str(max(1, decision.retry_after or 30))
+        return resp
 
     if is_redis_queue_mode():
         task_id = f"task_{_uuid.uuid4().hex[:12]}"
@@ -263,14 +273,18 @@ def generate(session_id):
                 task_id, "chat",
                 {"session_id": session_id, "topic": session.topic},
                 name=f"对话写作: {session.topic[:30]}",
-                user_id=session.user_id or None,
+                user_id=owner,
                 session_id=session_id,
             )
+            if owner:
+                quota.record_submit(owner)
         except Exception as exc:
             return jsonify({"error": f"任务队列不可用: {exc}"}), 503
     else:
         task_manager = get_task_manager()
-        task_id = task_manager.create_task()
+        task_id = task_manager.create_task(user_id=owner or 'default')
+        if owner:
+            quota.record_submit(owner)
         from services.chat.generate_service import run_chat_generate
         from flask import current_app
         run_chat_generate(

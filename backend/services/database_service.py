@@ -215,6 +215,8 @@ class DatabaseService:
         # 基础设施表（工具调用/通知/记忆/归档）+ 业务表归属/归档列
         with self.get_connection() as conn:
             apply_infra_schema(conn, self._dialect)
+            from services.auth.quotas import USER_SCHEMA_SQL
+            apply_ddl(conn, USER_SCHEMA_SQL, self._dialect)
             ensure_columns(conn, self._dialect, OWNERSHIP_COLUMNS)
             ensure_columns(conn, self._dialect, ARCHIVE_COLUMNS)
     
@@ -336,7 +338,8 @@ class DatabaseService:
         filename: str, 
         file_path: str, 
         file_size: int, 
-        file_type: str
+        file_type: str,
+        user_id: str = "legacy",
     ) -> Dict[str, Any]:
         """
         创建文档记录
@@ -353,14 +356,14 @@ class DatabaseService:
         """
         with self.get_connection() as conn:
             conn.execute('''
-                INSERT INTO documents (id, filename, file_path, file_size, file_type, status)
-                VALUES (?, ?, ?, ?, ?, 'pending')
-            ''', (doc_id, filename, file_path, file_size, file_type))
+                INSERT INTO documents (id, filename, file_path, file_size, file_type, status, user_id)
+                VALUES (?, ?, ?, ?, ?, 'pending', ?)
+            ''', (doc_id, filename, file_path, file_size, file_type, user_id or 'legacy'))
         
         logger.info(f"创建文档记录: {doc_id}, {filename}")
         return self.get_document(doc_id)
     
-    def get_document(self, doc_id: str) -> Optional[Dict[str, Any]]:
+    def get_document(self, doc_id: str, user_id: str = None) -> Optional[Dict[str, Any]]:
         """
         获取文档记录
         
@@ -370,14 +373,20 @@ class DatabaseService:
         Returns:
             文档记录字典，不存在返回 None
         """
+        from services.auth.context import can_see_owner, scope_owner_filter
+
+        suffix, params = scope_owner_filter(user_id)
         with self.get_connection() as conn:
             cursor = conn.execute(
-                'SELECT * FROM documents WHERE id = ?', 
-                (doc_id,)
+                'SELECT * FROM documents WHERE id = ?' + (suffix or ""),
+                (doc_id, *params)
             )
             row = cursor.fetchone()
             if row:
-                return dict(row)
+                record = dict(row)
+                if not can_see_owner(record.get("user_id")):
+                    return None
+                return record
         return None
     
     def update_document_status(
@@ -431,7 +440,7 @@ class DatabaseService:
         
         logger.info(f"保存解析结果: {doc_id}, 长度={len(markdown)}")
     
-    def get_documents_by_ids(self, doc_ids: List[str]) -> List[Dict[str, Any]]:
+    def get_documents_by_ids(self, doc_ids: List[str], user_id: str = None) -> List[Dict[str, Any]]:
         """
         批量获取文档
         
@@ -444,15 +453,18 @@ class DatabaseService:
         if not doc_ids:
             return []
         
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, allow_legacy=True)
         placeholders = ','.join(['?' for _ in doc_ids])
         with self.get_connection() as conn:
             cursor = conn.execute(
-                f"SELECT * FROM documents WHERE id IN ({placeholders}) AND status = 'ready'",
-                doc_ids
+                f"SELECT * FROM documents WHERE id IN ({placeholders}) AND status = 'ready'{suffix or ''}",
+                tuple(doc_ids) + owner_params
             )
             return [dict(row) for row in cursor.fetchall()]
     
-    def delete_document(self, doc_id: str) -> bool:
+    def delete_document(self, doc_id: str, user_id: str = None) -> bool:
         """
         删除文档记录
         
@@ -462,10 +474,13 @@ class DatabaseService:
         Returns:
             是否删除成功
         """
+        from services.auth.context import scope_owner_filter
+
+        suffix, params = scope_owner_filter(user_id, allow_legacy=True)
         with self.get_connection() as conn:
             cursor = conn.execute(
-                'DELETE FROM documents WHERE id = ?',
-                (doc_id,)
+                'DELETE FROM documents WHERE id = ?' + (suffix or ""),
+                (doc_id, *params)
             )
             deleted = cursor.rowcount > 0
         
@@ -476,7 +491,9 @@ class DatabaseService:
     def list_documents(
         self, 
         status: str = None, 
-        limit: int = 50
+        limit: int = 50,
+        user_id: str = None,
+        allow_legacy: bool = True,
     ) -> List[Dict[str, Any]]:
         """
         列出文档
@@ -488,17 +505,22 @@ class DatabaseService:
         Returns:
             文档记录列表
         """
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, allow_legacy=allow_legacy)
+        clauses = ["1=1"]
+        args: List[Any] = []
+        if status:
+            clauses.append("status = ?")
+            args.append(status)
+        sql = (
+            "SELECT * FROM documents WHERE " + " AND ".join(clauses)
+            + (suffix or "") + " ORDER BY created_at DESC LIMIT ?"
+        )
+        args.extend(owner_params)
+        args.append(limit)
         with self.get_connection() as conn:
-            if status:
-                cursor = conn.execute(
-                    'SELECT * FROM documents WHERE status = ? ORDER BY created_at DESC LIMIT ?',
-                    (status, limit)
-                )
-            else:
-                cursor = conn.execute(
-                    'SELECT * FROM documents ORDER BY created_at DESC LIMIT ?',
-                    (limit,)
-                )
+            cursor = conn.execute(sql, tuple(args))
             return [dict(row) for row in cursor.fetchall()]
 
     def list_ready_documents_for_retrieval(self) -> List[Dict[str, Any]]:
@@ -705,27 +727,34 @@ class DatabaseService:
         target_images_count: int = None,
         target_code_blocks_count: int = None,
         target_word_count: int = None,
-        citations: str = None
+        citations: str = None,
+        user_id: str = None,
     ) -> Dict[str, Any]:
-        """保存历史记录"""
+        """保存历史记录（user_id 缺省取请求上下文用户，再退 legacy）"""
+        from services.auth.context import current_user_id, LEGACY_USER_ID
+
+        owner = user_id or current_user_id() or LEGACY_USER_ID
         with self.get_connection() as conn:
             conn.execute('''
                 INSERT INTO history_records 
                 (id, topic, article_type, target_length, markdown_content, outline, 
                  sections_count, code_blocks_count, images_count, review_score, cover_image, cover_video,
-                 target_sections_count, target_images_count, target_code_blocks_count, target_word_count, citations)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 target_sections_count, target_images_count, target_code_blocks_count, target_word_count, citations, user_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 history_id, topic, article_type, target_length, markdown_content, outline,
                 sections_count, code_blocks_count, images_count, review_score, cover_image, cover_video,
-                target_sections_count, target_images_count, target_code_blocks_count, target_word_count, citations
+                target_sections_count, target_images_count, target_code_blocks_count, target_word_count, citations,
+                owner,
             ))
         
         logger.info(f"保存历史记录: {history_id}, 主题: {topic}")
         return self.get_history(history_id)
     
-    def get_history(self, history_id: str) -> Optional[Dict[str, Any]]:
-        """获取单条历史记录"""
+    def get_history(self, history_id: str, user_id: str = None) -> Optional[Dict[str, Any]]:
+        """获取单条历史记录（按请求用户做归属过滤）"""
+        from services.auth.context import can_see_owner
+
         with self.get_connection() as conn:
             cursor = conn.execute(
                 'SELECT * FROM history_records WHERE id = ?',
@@ -733,31 +762,46 @@ class DatabaseService:
             )
             row = cursor.fetchone()
             if row:
-                return dict(row)
+                record = dict(row)
+                if user_id is not None and (record.get("user_id") or "") != user_id:
+                    return None
+                if not can_see_owner(record.get("user_id")):
+                    return None
+                return record
         return None
     
-    def list_history(self, limit: int = 20, offset: int = 0) -> List[Dict[str, Any]]:
-        """列出历史记录（按时间倒序，支持分页，包含归属书籍信息）"""
+    def list_history(self, limit: int = 20, offset: int = 0, user_id: str = None) -> List[Dict[str, Any]]:
+        """列出历史记录（按时间倒序，支持分页，包含归属书籍信息；按请求用户过滤）"""
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, column="hr.user_id", allow_legacy=True)
         with self.get_connection() as conn:
             cursor = conn.execute(
                 '''SELECT hr.id, hr.topic, hr.article_type, hr.target_length, hr.sections_count, 
                    hr.code_blocks_count, hr.images_count, hr.review_score, hr.cover_image, hr.cover_video,
                    hr.target_sections_count, hr.target_images_count, hr.target_code_blocks_count, hr.target_word_count,
-                   hr.created_at,
+                   hr.created_at, hr.user_id,
                    b.id as book_id,
                    b.title as book_title
                    FROM history_records hr
                    LEFT JOIN book_chapters bc ON hr.id = bc.blog_id
                    LEFT JOIN books b ON bc.book_id = b.id
+                   WHERE 1=1''' + (suffix or '') + '''
                    ORDER BY hr.created_at DESC LIMIT ? OFFSET ?''',
-                (limit, offset)
+                tuple(owner_params) + (limit, offset)
             )
             return [dict(row) for row in cursor.fetchall()]
     
-    def count_history(self) -> int:
-        """获取历史记录总数"""
+    def count_history(self, user_id: str = None) -> int:
+        """获取历史记录总数（按请求用户过滤）"""
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, allow_legacy=True)
         with self.get_connection() as conn:
-            cursor = conn.execute('SELECT COUNT(*) FROM history_records')
+            cursor = conn.execute(
+                'SELECT COUNT(*) FROM history_records WHERE 1=1' + (suffix or ''),
+                tuple(owner_params)
+            )
             return cursor.fetchone()[0]
     
     def update_history_video(self, history_id: str, cover_video: str) -> bool:
@@ -774,8 +818,17 @@ class DatabaseService:
             logger.info(f"更新历史记录封面动画: {history_id}")
         return updated
     
-    def delete_history(self, history_id: str) -> bool:
-        """删除历史记录"""
+    def delete_history(self, history_id: str, user_id: str = None) -> bool:
+        """删除历史记录（带归属过滤）"""
+        from services.auth.context import can_see_owner
+
+        record = self.get_history(history_id)
+        if record is None:
+            return False
+        if user_id is not None and (record.get("user_id") or "") != user_id:
+            return False
+        if not can_see_owner(record.get("user_id")):
+            return False
         with self.get_connection() as conn:
             cursor = conn.execute(
                 'DELETE FROM history_records WHERE id = ?',
@@ -793,74 +846,78 @@ class DatabaseService:
         self, 
         content_type: str = None, 
         limit: int = 20, 
-        offset: int = 0
+        offset: int = 0,
+        user_id: str = None,
     ) -> List[Dict[str, Any]]:
         """
-        按类型列出历史记录
+        按类型列出历史记录（按请求用户做归属过滤）
         
         Args:
             content_type: 内容类型 ('blog' | 'xhs' | None表示全部)
-            limit: 返回数量限制
+            limit: 每页数量
             offset: 偏移量
+            user_id: 显式归属用户（可选）
         
         Returns:
             历史记录列表
         """
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, column="hr.user_id", allow_legacy=True)
+        suffix = suffix or ""
+        select_cols = """hr.id, hr.topic, hr.article_type, hr.target_length, hr.sections_count, 
+                       hr.code_blocks_count, hr.images_count, hr.review_score, hr.cover_image, hr.cover_video,
+                       hr.target_sections_count, hr.target_images_count, hr.target_code_blocks_count, hr.target_word_count,
+                       hr.created_at, hr.content_type, hr.source_id, hr.derived_ids,
+                       hr.xhs_style, hr.xhs_image_urls, hr.xhs_copy_text, hr.xhs_hashtags, hr.xhs_publish_url,
+                       hr.publish_platforms, hr.user_id,
+                       b.id as book_id,
+                       b.title as book_title"""
+        joins = """FROM history_records hr
+                       LEFT JOIN book_chapters bc ON hr.id = bc.blog_id
+                       LEFT JOIN books b ON bc.book_id = b.id"""
         with self.get_connection() as conn:
             if content_type and content_type != 'all':
-                cursor = conn.execute(
-                    '''SELECT hr.id, hr.topic, hr.article_type, hr.target_length, hr.sections_count, 
-                       hr.code_blocks_count, hr.images_count, hr.review_score, hr.cover_image, hr.cover_video,
-                       hr.target_sections_count, hr.target_images_count, hr.target_code_blocks_count, hr.target_word_count,
-                       hr.created_at, hr.content_type, hr.source_id, hr.derived_ids,
-                       hr.xhs_style, hr.xhs_image_urls, hr.xhs_copy_text, hr.xhs_hashtags, hr.xhs_publish_url,
-                       hr.publish_platforms,
-                       b.id as book_id,
-                       b.title as book_title
-                       FROM history_records hr
-                       LEFT JOIN book_chapters bc ON hr.id = bc.blog_id
-                       LEFT JOIN books b ON bc.book_id = b.id
-                       WHERE hr.content_type = ? OR (hr.content_type IS NULL AND ? = 'blog')
-                       ORDER BY hr.created_at DESC LIMIT ? OFFSET ?''',
-                    (content_type, content_type, limit, offset)
+                sql = (
+                    f"SELECT {select_cols} {joins} "
+                    "WHERE (hr.content_type = ? OR (hr.content_type IS NULL AND ? = 'blog'))"
+                    f"{suffix} ORDER BY hr.created_at DESC LIMIT ? OFFSET ?"
                 )
+                cursor = conn.execute(sql, (content_type, content_type, *owner_params, limit, offset))
             else:
-                cursor = conn.execute(
-                    '''SELECT hr.id, hr.topic, hr.article_type, hr.target_length, hr.sections_count, 
-                       hr.code_blocks_count, hr.images_count, hr.review_score, hr.cover_image, hr.cover_video,
-                       hr.target_sections_count, hr.target_images_count, hr.target_code_blocks_count, hr.target_word_count,
-                       hr.created_at, hr.content_type, hr.source_id, hr.derived_ids,
-                       hr.xhs_style, hr.xhs_image_urls, hr.xhs_copy_text, hr.xhs_hashtags, hr.xhs_publish_url,
-                       hr.publish_platforms,
-                       b.id as book_id,
-                       b.title as book_title
-                       FROM history_records hr
-                       LEFT JOIN book_chapters bc ON hr.id = bc.blog_id
-                       LEFT JOIN books b ON bc.book_id = b.id
-                       ORDER BY hr.created_at DESC LIMIT ? OFFSET ?''',
-                    (limit, offset)
+                sql = (
+                    f"SELECT {select_cols} {joins} WHERE 1=1{suffix} "
+                    "ORDER BY hr.created_at DESC LIMIT ? OFFSET ?"
                 )
+                cursor = conn.execute(sql, (*owner_params, limit, offset))
             return [dict(row) for row in cursor.fetchall()]
     
-    def count_history_by_type(self, content_type: str = None) -> int:
+    def count_history_by_type(self, content_type: str = None, user_id: str = None) -> int:
         """
-        按类型统计历史记录数量
+        按类型统计历史记录数量（按请求用户做归属过滤）
         
         Args:
             content_type: 内容类型 ('blog' | 'xhs' | None表示全部)
+            user_id: 显式归属用户（可选）
         
         Returns:
             记录数量
         """
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, allow_legacy=True)
+        suffix = suffix or ""
         with self.get_connection() as conn:
             if content_type and content_type != 'all':
                 cursor = conn.execute(
-                    '''SELECT COUNT(*) FROM history_records 
-                       WHERE content_type = ? OR (content_type IS NULL AND ? = 'blog')''',
-                    (content_type, content_type)
+                    "SELECT COUNT(*) FROM history_records "
+                    f"WHERE (content_type = ? OR (content_type IS NULL AND ? = 'blog')){suffix}",
+                    (content_type, content_type, *owner_params)
                 )
             else:
-                cursor = conn.execute('SELECT COUNT(*) FROM history_records')
+                cursor = conn.execute(
+                    f"SELECT COUNT(*) FROM history_records WHERE 1=1{suffix}", owner_params
+                )
             return cursor.fetchone()[0]
     
     def save_xhs_record(
@@ -874,7 +931,8 @@ class DatabaseService:
         hashtags: list = None,
         cover_image: str = None,
         cover_video: str = None,
-        source_id: str = None
+        source_id: str = None,
+        user_id: str = None,
     ) -> Dict[str, Any]:
         """
         保存小红书记录
@@ -895,20 +953,23 @@ class DatabaseService:
             创建的记录
         """
         import json
+        from services.auth.context import current_user_id, LEGACY_USER_ID
+
+        owner = user_id or current_user_id() or LEGACY_USER_ID
         with self.get_connection() as conn:
             conn.execute('''
                 INSERT INTO history_records 
                 (id, topic, content_type, xhs_style, xhs_layout_type, 
                  xhs_image_urls, xhs_copy_text, xhs_hashtags, 
-                 cover_image, cover_video, source_id, images_count)
-                VALUES (?, ?, 'xhs', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 cover_image, cover_video, source_id, images_count, user_id)
+                VALUES (?, ?, 'xhs', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (
                 history_id, topic, style, layout_type,
                 json.dumps(image_urls or [], ensure_ascii=False),
                 copy_text,
                 json.dumps(hashtags or [], ensure_ascii=False),
                 cover_image, cover_video, source_id,
-                len(image_urls or [])
+                len(image_urls or []), owner,
             ))
         
         # 如果有来源记录，更新其 derived_ids
@@ -1032,7 +1093,8 @@ class DatabaseService:
         book_id: str,
         title: str,
         theme: str = 'general',
-        description: str = None
+        description: str = None,
+        user_id: str = None,
     ) -> Dict[str, Any]:
         """
         创建书籍记录
@@ -1046,17 +1108,22 @@ class DatabaseService:
         Returns:
             创建的书籍记录
         """
+        from services.auth.context import current_user_id, LEGACY_USER_ID
+
+        owner = user_id or current_user_id() or LEGACY_USER_ID
         with self.get_connection() as conn:
             conn.execute('''
-                INSERT INTO books (id, title, theme, description)
-                VALUES (?, ?, ?, ?)
-            ''', (book_id, title, theme, description))
+                INSERT INTO books (id, title, theme, description, user_id)
+                VALUES (?, ?, ?, ?, ?)
+            ''', (book_id, title, theme, description, owner))
         
         logger.info(f"创建书籍: {book_id}, {title}")
         return self.get_book(book_id)
     
-    def get_book(self, book_id: str) -> Optional[Dict[str, Any]]:
-        """获取书籍记录"""
+    def get_book(self, book_id: str, user_id: str = None) -> Optional[Dict[str, Any]]:
+        """获取书籍记录（按请求用户做归属过滤）"""
+        from services.auth.context import can_see_owner
+
         with self.get_connection() as conn:
             cursor = conn.execute(
                 'SELECT * FROM books WHERE id = ?',
@@ -1064,21 +1131,30 @@ class DatabaseService:
             )
             row = cursor.fetchone()
             if row:
-                return dict(row)
+                record = dict(row)
+                if user_id is not None and (record.get("user_id") or "") != user_id:
+                    return None
+                if not can_see_owner(record.get("user_id")):
+                    return None
+                return record
         return None
     
-    def list_books(self, status: str = 'active', limit: int = 50) -> List[Dict[str, Any]]:
-        """列出书籍"""
+    def list_books(self, status: str = 'active', limit: int = 50, user_id: str = None) -> List[Dict[str, Any]]:
+        """列出书籍（按请求用户做归属过滤）"""
+        from services.auth.context import scope_owner_filter
+
+        suffix, owner_params = scope_owner_filter(user_id, allow_legacy=True)
+        suffix = suffix or ""
         with self.get_connection() as conn:
             if status:
                 cursor = conn.execute(
-                    'SELECT * FROM books WHERE status = ? ORDER BY updated_at DESC LIMIT ?',
-                    (status, limit)
+                    f'SELECT * FROM books WHERE status = ?{suffix} ORDER BY updated_at DESC LIMIT ?',
+                    (status, *owner_params, limit)
                 )
             else:
                 cursor = conn.execute(
-                    'SELECT * FROM books ORDER BY updated_at DESC LIMIT ?',
-                    (limit,)
+                    f'SELECT * FROM books WHERE 1=1{suffix} ORDER BY updated_at DESC LIMIT ?',
+                    (*owner_params, limit)
                 )
             return [dict(row) for row in cursor.fetchall()]
     
@@ -1144,8 +1220,17 @@ class DatabaseService:
             logger.info(f"更新书籍: {book_id}")
         return updated
     
-    def delete_book(self, book_id: str) -> bool:
-        """删除书籍"""
+    def delete_book(self, book_id: str, user_id: str = None) -> bool:
+        """删除书籍（带归属过滤）"""
+        from services.auth.context import can_see_owner
+
+        record = self.get_book(book_id)
+        if record is None:
+            return False
+        if user_id is not None and (record.get("user_id") or "") != user_id:
+            return False
+        if not can_see_owner(record.get("user_id")):
+            return False
         with self.get_connection() as conn:
             cursor = conn.execute(
                 'DELETE FROM books WHERE id = ?',

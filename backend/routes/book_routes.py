@@ -278,7 +278,7 @@ def list_blogs_with_book_info():
         offset = (page - 1) * page_size
 
         blogs = db_service.get_all_blogs_with_book_info(limit=page_size, offset=offset)
-        total = db_service.count_history()
+        total = db_service.count_history()  # 按请求用户归属过滤（阶段 H）
 
         return jsonify({
             'success': True,

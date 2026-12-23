@@ -90,6 +90,10 @@ class WorkerRuntime:
         self._running: set = set()
         self._lock = threading.Lock()
         self._stopping = False
+        # 公平调度（§2.13）：按用户轮询认领；被让行的消息暂存内存（不 ACK），稍后重投
+        self._running_by_user: Dict[str, int] = {}
+        self._deferred: Dict[str, Any] = {}  # task_id -> QueueMessage
+        self._last_served_user: Optional[str] = None
 
     # ── 生命周期 ──
 
@@ -143,6 +147,10 @@ class WorkerRuntime:
                 )
                 for message in messages:
                     await self._handle_claimed(message, loop)
+                await self._retry_deferred(loop)
+                if not messages and self._deferred and len(self._running) < self.concurrency:
+                    # 队列已空：被让行的任务此时运行是 work-conserving 的（没有其他用户等待）
+                    await self._retry_one_deferred(loop)
             except asyncio.CancelledError:
                 break
             except Exception as exc:
@@ -151,7 +159,7 @@ class WorkerRuntime:
                 logger.error("[Worker %s] 认领循环异常: %s", self.worker_id, exc)
                 await asyncio.sleep(1)
 
-    async def _handle_claimed(self, message, loop) -> None:
+    async def _handle_claimed(self, message, loop, bypass_fairness: bool = False) -> None:
         """处理一条已认领的队列消息（可能来自 XREADGROUP 或 XAUTOCLAIM）。"""
         task_id = message.task_id
         if not task_id:
@@ -179,6 +187,16 @@ class WorkerRuntime:
             # XAUTOCLAIM 接管：仅当租约过期 / 中断租约过期
             claim_from = ("running", "assigned", "interrupted")
             require_expired = True
+
+        # 公平调度（§2.13）：同一用户占用达上限时让行（不 ACK，稍后重投；队列空时会兜底运行）
+        if not require_expired and not bypass_fairness and self._fairness_should_defer(task):
+            self._deferred[task_id] = (message, task.user_id or "")
+            logger.debug(
+                "[Worker %s] 公平调度让行: task=%s user=%s (running_by_user=%s)",
+                self.worker_id, task_id, task.user_id or "-", self._running_by_user,
+            )
+            return
+
         claimed = await self.db.claim_task(
             task_id, self.worker_id, lease_seconds=self.lease_seconds,
             from_statuses=claim_from, require_expired_lease=require_expired,
@@ -194,9 +212,62 @@ class WorkerRuntime:
             self.worker_id, task_id, claimed.attempts, self.max_attempts, message.stream,
         )
         self._running.add(task_id)
+        owner_key = claimed.user_id or ""
+        self._running_by_user[owner_key] = self._running_by_user.get(owner_key, 0) + 1
+        if owner_key:
+            self._last_served_user = owner_key
         fut = asyncio.ensure_future(self._execute(claimed, message))
+
+        def _on_done(_f, tid=task_id, owner=owner_key):
+            self._running.discard(tid)
+            self._tasks.pop(tid, None)
+            remaining = self._running_by_user.get(owner, 0) - 1
+            if remaining <= 0:
+                self._running_by_user.pop(owner, None)
+            else:
+                self._running_by_user[owner] = remaining
+
         self._tasks[task_id] = fut
-        fut.add_done_callback(lambda _f, tid=task_id: (self._running.discard(tid), self._tasks.pop(tid, None)))
+        fut.add_done_callback(_on_done)
+
+    # ── 公平调度（§2.13） ──
+
+    def _per_user_limit(self) -> int:
+        concurrency = max(1, int(self.concurrency))
+        per_user = max(1, int(os.getenv("WORKER_PER_USER_CONCURRENCY", str(max(1, concurrency - 1)))))
+        return min(per_user, concurrency)
+
+    def _fairness_should_defer(self, task: BlogTask) -> bool:
+        """同一用户在本 Worker 上并发达上限时让行（让其他用户的任务先被认领）。"""
+        if os.getenv("WORKER_FAIR_SCHEDULING", "true").lower() == "false":
+            return False
+        owner = task.user_id or ""
+        if not owner:
+            return False
+        return self._running_by_user.get(owner, 0) >= self._per_user_limit()
+
+    async def _retry_deferred(self, loop) -> None:
+        """让行任务有额度时重新尝试（owner 的并发降到上限以下即可继续）。"""
+        if not self._deferred or self._stopping:
+            return
+        if len(self._running) >= self.concurrency:
+            return
+        for task_id, (message, owner) in list(self._deferred.items()):
+            if owner and self._running_by_user.get(owner, 0) >= self._per_user_limit():
+                continue
+            self._deferred.pop(task_id, None)
+            await self._handle_claimed(message, loop)
+            if len(self._running) >= self.concurrency:
+                break
+
+    async def _retry_one_deferred(self, loop) -> None:
+        """队列已空时运行一个被让行的任务（work-conserving）。"""
+        if not self._deferred:
+            return
+        task_id, item = next(iter(self._deferred.items()))
+        self._deferred.pop(task_id, None)
+        message, _owner = item
+        await self._handle_claimed(message, loop, bypass_fairness=True)
 
     async def _try_cancel_queued(self, task_id: str, message) -> bool:
         if not self.queue.is_cancel_requested(task_id):
@@ -539,6 +610,8 @@ def default_executor(task: BlogTask, runtime: "WorkerRuntime") -> None:
     from services.queue_redis import RedisEventStream
 
     token = task_id_context.set(task.id)
+    from services.auth.context import reset_request_user, set_scope_user_id
+    scope_token = set_scope_user_id(task.user_id or (task.payload or {}).get("user_id"))
     try:
         task_manager = get_task_manager()
         task_manager.configure_event_sink(
@@ -561,6 +634,7 @@ def default_executor(task: BlogTask, runtime: "WorkerRuntime") -> None:
         finally:
             queue_bridge.clear_runtime_context()
     finally:
+        reset_request_user(scope_token)
         task_id_context.reset(token)
 
 

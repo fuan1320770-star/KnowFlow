@@ -49,16 +49,29 @@ def xhs_generate():
         }
 
         from services.task_dispatcher import is_redis_queue_mode, submit_task
+        from services.auth.context import current_user_context
+        from services.auth.quotas import get_user_quota_service
+
+        user = current_user_context()
+        quota = get_user_quota_service()
+        decision = quota.check_can_submit(user.user_id, is_admin=user.is_admin)
+        if not decision.allowed:
+            resp = jsonify({'success': False, 'error': '已超过配额限制', 'reason': decision.reason})
+            resp.status_code = 429
+            resp.headers['Retry-After'] = str(max(1, decision.retry_after or 30))
+            return resp
+        payload['user_id'] = user.user_id
+        quota.record_submit(user.user_id)
 
         if is_redis_queue_mode():
             try:
-                submit_task(task_id, "xhs", payload, name=f"小红书: {topic[:30]}", user_id=data.get('user_id'))
+                submit_task(task_id, "xhs", payload, name=f"小红书: {topic[:30]}", user_id=user.user_id)
             except Exception as exc:
                 logger.error(f"小红书任务入队失败: {exc}")
                 return jsonify({'success': False, 'error': f'任务队列不可用: {exc}'}), 503
         else:
             task_manager = get_task_manager()
-            task_manager.create_task(task_id, 'xhs_generate')
+            task_manager.create_task(task_id, 'xhs_generate', user_id=user.user_id)
 
             from services.xhs_service import XHSService
 

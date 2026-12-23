@@ -80,6 +80,13 @@ def create_app(config_class=None):
     # 注册 Blueprints
     register_blueprints(app)
 
+    # 阶段 H：请求级用户身份解析（Bearer token / X-User-Id / user_id）与归属上下文
+    try:
+        from services.auth.context import install_user_context
+        install_user_context(app)
+    except Exception as exc:  # pragma: no cover - 不应阻断启动
+        logger.warning("用户上下文钩子注册失败: %s", exc)
+
     # 健康检查（§2.5：数据库 / Redis 探活；HEALTH_STRICT=true 时任一不可用返回 503）
     @app.route('/health')
     def health_check():

@@ -57,7 +57,8 @@ def run_chat_generate(
             if ctx:
                 ctx.pop()
 
-    thread = Thread(target=_run, daemon=True)
+    from contextvars import copy_context
+    thread = Thread(target=copy_context().run, args=(_run,), daemon=True)
     thread.start()
     return thread
 

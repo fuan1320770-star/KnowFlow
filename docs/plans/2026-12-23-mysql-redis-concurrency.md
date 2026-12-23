@@ -1,6 +1,6 @@
 # vibe-blog 高并发改造方案：MySQL + Redis + 独立 Worker
 
-> 状态：已确认，实施中（阶段 A、B、C、G 已完成）
+> 状态：已确认，实施中（阶段 A、B、C、G、H 已完成）
 > 日期：2026-12-23
 > 目标：在不改变前端接口契约、不重写 Agent/工作流的前提下，把「单进程 + 内存队列 + SQLite」的架构升级为「多进程 API + Redis 任务队列 + MySQL 持久化 + 独立 Worker」，并保留 SQLite/内存模式作为本地开发与测试的默认回退。
 
@@ -104,6 +104,19 @@ flowchart LR
 - **脚本** `scripts/reindex_memory_vectors.py`（`--dry-run`）、`scripts/extract_memory_backfill.py`（默认 dry-run，`--apply` 写库）。
 - **测试**：`tests/test_memory_store.py`（19 项：CRUD/幂等/用户隔离/版本乐观锁并发/淘汰/outbox 重放与 dead/重建/召回缓存）、`tests/test_memory_extract.py`（17 项：解析容错/置信度/去重/合并/淘汰/审计/回滚）、`tests/test_memory_recall.py`（16 项：RRF 融合/仅关键字/原文回读/用户隔离/降级/窗口/缓存）、`tests/test_memory_routes.py`（10 项）。
 - **已知边界**：Chroma 未安装时向量索引自动为 `NullVectorIndex`（召回退化为仅关键字，测试用 `InMemoryVectorIndex` 覆盖语义召回路径）；真实 Chroma + MySQL 端到端验证留给阶段 D compose 冒烟。
+
+#### 阶段 H 实现落点（已完成）
+
+- **身份上下文** `backend/services/auth/context.py`：`UserContext(user_id, display_name, roles, tier, workspace_id, is_admin, authenticated)`；`resolve_user(headers, body, args)` 优先级 Bearer token（`issue_token`/`verify_token`，`<b64>.<hmac_sha256>`）> `X-User-Id` > body/query `user_id` > `USER_DEFAULT_ID`；`USER_AUTH_REQUIRED=true` 时无 token/头抛 `Unauthorized`；`current_user_context()/current_user_id()/is_admin`；`can_access_resource`（legacy 仅 admin）/`can_see_owner`；`scope_owner_filter(explicit_user_id, column, allow_legacy)` 生成 `AND user_id = ?`（默认用户可见 `default`/`legacy`/NULL，迁移期宽容）；contextvar `set_request_user/request_scope_user/bind_request_user`，`install_user_context(app)` 在 `before_request` 绑定 `g.vb_user`（`api/__init__.py` 注册）；`set_scope_user_id` 供 Worker 线程内传播归属。
+- **配额/角色/渠道** `services/auth/quotas.py`：`USER_SCHEMA_SQL`（`user_quotas(user_id PK, max_concurrent, daily_task_limit, daily_token_limit, tier)`、`user_roles(user_id, role)` 唯一索引、`user_channels(user_id, kind, address, verified, enabled)`），`migrations/mysql/002_user_ownership.sql` 即其 MySQL 翻译；`UserQuotaService.check_can_submit`（admin 绕过；`USER_MAX_CONCURRENT_TASKS` 按 `task_queue` 活跃状态（queued/assigned/running/interrupted）DB 权威计数、`USER_DAILY_TASK_LIMIT` 优先 Redis `vb:user:<uid>:daily:<yyyymmdd>`，否则 DB `created_at` 当日计数）→ `QuotaDecision(allowed, reason, retry_after, limit, used)`，超限 HTTP 429 + `Retry-After`；`record_submit` 记 Redis 日计数；`grant_role/roles_for/is_admin`；`register_channel/list_channels`；`acquire_user_token(user_id, domain)`（`RATE_LIMIT_PER_USER` 开启时用 `RedisTokenBucket(f"user:{uid}:{domain}")`，`USER_RATE_LIMIT_PER_MINUTE`/`USER_RATE_LIMIT_BURST`）。
+- **归属过滤** `services/database_service.py`：`create_document/save_history/save_xhs_record/create_book` 写入 `user_id`（显式 > 上下文 > `legacy`）；`get/delete/list` 的 `documents`、`history_records`、`books`、`get_documents_by_ids`、`count_history_by_type` 统一走 `scope_owner_filter`；跨用户访问返回空/404。
+- **任务归属** `routes/task_routes.py`：`_task_access_denied(task_id)` 读 `task_queue.user_id`（本地回退 `TaskManager` 的 `TaskProgress.user_id`，仅接受非空字符串），他人任务 `stream/get_status/cancel/tool-calls` 一律 404；`routes/blog_routes.py::resume_task` 做同样归属校验；`routes/queue_routes.py` 的 `submit_task` 写入 `user_id` 并做配额，`cancel_task` 校验归属；`TaskProgress` 增 `user_id`，`TaskManager.create_task(task_id, task_type, user_id)` 默认取 `current_user_id()`；生成/文档上传/小红书/聊天提交路径均解析用户并写 `user_id`，`generate` 与 `xhs_generate` 提交前做配额检查。
+- **签名输出 URL** `services/auth/signatures.py`：`OUTPUTS_SIGNED_URL=true` 时 `signed_output_url(path, user_id?)` 生成 `/outputs/<path>?exp=&sig=&u=`（HMAC-SHA256 `path|exp|user_id`，`OUTPUTS_SIGN_SECRET` 回退 `SECRET_KEY`，TTL `OUTPUTS_URL_TTL_SECONDS`）；`check_output_request(relpath)` 由 `routes/static_routes.py` 的 `_outputs_guard` 在 `serve_output_image/cover/video` 调用，缺失/过期/签名不符 403；默认 false 保持旧行为。
+- **运维接口与校验**：`routes/notification_routes.py` 的 outbox 列表/统计/重试/分发仅 admin（`USER_OPS_ADMIN_ONLY=false` 可关）；`routes/queue_routes.py::get_queue_snapshot` 在请求显式携带身份头时要求 admin；`services/chat/generate_service.py`、`services/xhs_service.py` 在线程内用 `copy_context().run` 透传用户上下文。
+- **公平调度** `services/task_queue/worker_runtime.py`：`_running_by_user` 计数 + `_deferred` 让行；`_per_user_limit()` = `min(WORKER_PER_USER_CONCURRENCY 或 max(1, concurrency-1), concurrency)`；同一用户在本 Worker 在飞数达上限且有其他用户排队时让行（不 ACK，稍后重试）；`WORKER_FAIR_SCHEDULING=false` 关闭；队列空时 work-conserving 兜底运行被让行任务。
+- **脚本** `scripts/backfill_user_legacy.py`：默认 dry-run 统计 `documents/knowledge_chunks/document_images/history_records/books/execution_history/scheduled_tasks/writing_sessions` 中 `user_id IS NULL OR ''` 的行，`--apply` 回填 `legacy`（`--owner` 可改目标，`--include-task-queue` 同时处理 `task_queue.db` 的 `tasks`）。
+- **测试**：`tests/test_user_isolation.py`（14 项：token/头解析、admin、`can_see_owner`、历史/文档/书籍跨用户隔离与 404、旧数据 legacy 可见、任务归属 404、运维守卫）、`tests/test_user_quota.py`（10 项：并发/日配额 429、admin 绕过、Redis 日计数、用户令牌桶接线、角色/渠道、签名 URL 往返与路由 403/200/403、公平调度无饿死）；回归子集 410 passed / 13 skipped。
+- **已知边界**：飞书 `_user_sessions` 进程内缓存 + Redis 兼容视图保留（多进程共享已由既有 Redis hash 视图覆盖，未再引入 `chat_user_sessions` 表）；`notification_outbox.user_id` 已有列但分发器按行归属过滤未强制；`USER_AUTH_REQUIRED=false`（默认）时 `X-User-Id` 仍可自报，真实登录/SSO 不在本期。
 
 > 为什么不用 SQLAlchemy/Alembic 全量迁移：现有代码 1300+ 行裸 SQL、39 处 `get_db_service()` 调用点，全量 ORM 化的回归风险远大于收益。适配层方案可逐表灰度（先 task_queue，后业务表）。
 
