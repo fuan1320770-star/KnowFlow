@@ -122,7 +122,27 @@ class DatabaseService:
                     error_message TEXT,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    parsed_at TIMESTAMP
+                    parsed_at TIMESTAMP,
+                    storage_uri TEXT,
+                    storage_backend TEXT DEFAULT 'local',
+                    category TEXT DEFAULT '',
+                    version INTEGER DEFAULT 1,
+                    ai_overview TEXT,
+                    overview_generated_at TIMESTAMP
+                );
+
+                CREATE TABLE IF NOT EXISTS document_versions (
+                    id TEXT PRIMARY KEY,
+                    document_id TEXT NOT NULL,
+                    version INTEGER NOT NULL,
+                    filename TEXT,
+                    markdown_content TEXT,
+                    summary TEXT,
+                    storage_uri TEXT,
+                    file_size INTEGER DEFAULT 0,
+                    created_by TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE CASCADE
                 );
                 
                 -- 知识分块表：存储文档的分块内容（二期新增）
@@ -407,6 +427,12 @@ class DatabaseService:
                 'allowed_role_ids': "TEXT DEFAULT '[]'",
                 'allowed_group_ids': "TEXT DEFAULT '[]'",
                 'deleted_at': 'TIMESTAMP',
+                'storage_uri': 'TEXT',
+                'storage_backend': "TEXT DEFAULT 'local'",
+                'category': "TEXT DEFAULT ''",
+                'version': 'INTEGER DEFAULT 1',
+                'ai_overview': 'TEXT',
+                'overview_generated_at': 'TIMESTAMP',
             }
             for col_name, col_type in document_new_columns.items():
                 if self._migrate_add_column(conn, "documents", col_name, col_type):
@@ -446,6 +472,9 @@ class DatabaseService:
         allowed_role_ids: Optional[List[str]] = None,
         allowed_group_ids: Optional[List[str]] = None,
         user_id: str = None,
+        storage_uri: str = None,
+        storage_backend: str = None,
+        category: str = '',
     ) -> Dict[str, Any]:
         """
         创建文档记录
@@ -462,18 +491,24 @@ class DatabaseService:
         """
         effective_user_id = user_id or (owner_id if owner_id and owner_id != 'anonymous' else 'legacy')
         effective_owner_id = owner_id if (owner_id and owner_id != 'anonymous') else (user_id or 'anonymous')
+        effective_backend = storage_backend or (
+            'oss' if storage_uri and storage_uri.startswith('oss://') else (
+                'local' if storage_uri and storage_uri.startswith('file://') else 'legacy'
+            )
+        )
         with self.get_connection() as conn:
             conn.execute('''
                 INSERT INTO documents
                 (id, filename, file_path, file_size, file_type, status, source, source_id, checksum,
-                 tenant_id, owner_id, visibility, allowed_user_ids, allowed_role_ids, allowed_group_ids, user_id)
-                VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 tenant_id, owner_id, visibility, allowed_user_ids, allowed_role_ids, allowed_group_ids, user_id,
+                 storage_uri, storage_backend, category)
+                VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ''', (doc_id, filename, file_path, file_size, file_type, source, source_id, checksum,
                   tenant_id, effective_owner_id, visibility, json.dumps(allowed_user_ids or [], ensure_ascii=False),
                   json.dumps(allowed_role_ids or [], ensure_ascii=False),
                   json.dumps(allowed_group_ids or [], ensure_ascii=False),
-                  effective_user_id))
-        
+                  effective_user_id, storage_uri, effective_backend, category or ''))
+
         logger.info(f"创建文档记录: {doc_id}, {filename}")
         return self.get_document(doc_id, bypass_owner_check=True)
     
@@ -671,20 +706,26 @@ class DatabaseService:
             ''')
             return [dict(row) for row in cursor.fetchall()]
     
-    def update_document_summary(self, doc_id: str, summary: str):
+    def update_document_summary(self, doc_id: str, summary: str, ai_overview: str = None, overview_generated_at: bool = False):
         """
-        更新文档摘要（二期新增）
-        
+        更新文档摘要（二期新增），可选同步写入 AI 概览。
+
         Args:
             doc_id: 文档 ID
             summary: 文档摘要
+            ai_overview: AI 概览（可选，结构化文本/JSON）
+            overview_generated_at: 是否刷新概览生成时间
         """
         with self.get_connection() as conn:
-            conn.execute('''
-                UPDATE documents 
-                SET summary = ?, updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-            ''', (summary, doc_id))
+            fields = ['summary = ?', 'updated_at = CURRENT_TIMESTAMP']
+            args: List[Any] = [summary]
+            if ai_overview is not None:
+                fields.append('ai_overview = ?')
+                args.append(ai_overview)
+            if overview_generated_at:
+                fields.append('overview_generated_at = CURRENT_TIMESTAMP')
+            args.append(doc_id)
+            conn.execute(f"UPDATE documents SET {', '.join(fields)} WHERE id = ?", args)
         logger.info(f"更新文档摘要: {doc_id}")
 
     def update_document_embedding(
@@ -808,11 +849,154 @@ class DatabaseService:
 
     def soft_delete_document(self, doc_id: str) -> bool:
         with self.get_connection() as conn:
+            row = conn.execute('SELECT storage_uri FROM documents WHERE id = ?', (doc_id,)).fetchone()
             cursor = conn.execute(
                 "UPDATE documents SET status = 'deleted', deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                 (doc_id,),
             )
-            return cursor.rowcount > 0
+        storage_uri = row['storage_uri'] if row else None
+        if storage_uri:
+            try:
+                from services.kb_object_storage import delete_object_best_effort
+                delete_object_best_effort(storage_uri)
+            except Exception:
+                pass
+        return cursor.rowcount > 0
+
+    def list_documents_for_listing(self) -> List[Dict[str, Any]]:
+        """返回全部未删除文档（含 pending/parsing/error），供知识库目录展示。"""
+        with self.get_connection() as conn:
+            cursor = conn.execute(
+                '''SELECT id, filename, file_path, file_size, file_type, status, summary, source, source_id, checksum,
+                          tenant_id, owner_id, visibility, allowed_user_ids, allowed_role_ids, allowed_group_ids,
+                          user_id, storage_uri, storage_backend, category, version, ai_overview, overview_generated_at,
+                          error_message, mineru_folder, markdown_length, created_at, updated_at, parsed_at
+                   FROM documents
+                   WHERE deleted_at IS NULL
+                   ORDER BY created_at DESC'''
+            )
+            return [dict(row) for row in cursor.fetchall()]
+
+    def is_document_accessible(self, document: Dict[str, Any], tenant_id: str, user_id: str, role_ids: List[str], group_ids: Optional[List[str]] = None) -> bool:
+        """单文档 ACL 判定（与 list_accessible_documents 同一口径）。"""
+        if not document:
+            return False
+        if document.get('tenant_id') not in (tenant_id, None, ''):
+            return False
+        admin_bypass = (
+            os.getenv('KB_ADMIN_BYPASS_ACL', 'false').strip().lower() == 'true'
+            and 'admin' in (role_ids or [])
+        )
+        if admin_bypass:
+            return True
+        visibility = document.get('visibility') or 'tenant'
+        if visibility in ('tenant', 'public'):
+            return True
+        owner_id = document.get('owner_id') or document.get('user_id')
+        if visibility == 'private':
+            return owner_id == user_id
+        try:
+            users = set(json.loads(document.get('allowed_user_ids') or '[]'))
+            roles = set(json.loads(document.get('allowed_role_ids') or '[]'))
+            groups = set(json.loads(document.get('allowed_group_ids') or '[]'))
+        except (TypeError, ValueError):
+            users, roles, groups = set(), set(), set()
+        return owner_id == user_id or user_id in users or bool(roles.intersection(role_ids)) or bool(groups.intersection(group_ids or []))
+
+    def list_accessible_documents_for_browse(self, tenant_id: str, user_id: str, role_ids: List[str], group_ids: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+        """知识库目录/详情可见文档：包含所有状态，ACL 与检索口径一致，但不返回 markdown/unified 大字段。"""
+        candidates = self.list_documents_for_listing()
+        return [doc for doc in candidates if self.is_document_accessible(doc, tenant_id, user_id, role_ids, group_ids)]
+
+    def update_document_metadata(self, doc_id: str, *, category: str = None, visibility: str = None,
+                                 allowed_user_ids: List[str] = None, allowed_role_ids: List[str] = None,
+                                 allowed_group_ids: List[str] = None) -> Optional[Dict[str, Any]]:
+        fields: List[str] = []
+        args: List[Any] = []
+        if category is not None:
+            fields.append('category = ?')
+            args.append(category)
+        if visibility is not None:
+            fields.append('visibility = ?')
+            args.append(visibility)
+        for col, value in (('allowed_user_ids', allowed_user_ids), ('allowed_role_ids', allowed_role_ids), ('allowed_group_ids', allowed_group_ids)):
+            if value is not None:
+                fields.append(f'{col} = ?')
+                args.append(json.dumps(value, ensure_ascii=False))
+        if not fields:
+            return self.get_document(doc_id, bypass_owner_check=True)
+        args.append(doc_id)
+        with self.get_connection() as conn:
+            conn.execute(f"UPDATE documents SET {', '.join(fields)}, updated_at = CURRENT_TIMESTAMP WHERE id = ?", args)
+        return self.get_document(doc_id, bypass_owner_check=True)
+
+    def update_document_storage(self, doc_id: str, storage_uri: str, storage_backend: str, file_size: int = None) -> None:
+        with self.get_connection() as conn:
+            if file_size is not None:
+                conn.execute(
+                    'UPDATE documents SET storage_uri = ?, storage_backend = ?, file_size = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+                    (storage_uri, storage_backend, file_size, doc_id),
+                )
+            else:
+                conn.execute(
+                    'UPDATE documents SET storage_uri = ?, storage_backend = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+                    (storage_uri, storage_backend, doc_id),
+                )
+
+    def update_document_content(self, doc_id: str, filename: str, markdown: str, file_size: int) -> None:
+        """在线编辑/改文件名后更新解析正文与元数据。"""
+        with self.get_connection() as conn:
+            conn.execute(
+                '''UPDATE documents SET filename = ?, markdown_content = ?, markdown_length = ?, file_size = ?,
+                          version = COALESCE(version, 1) + 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?''',
+                (filename, markdown, len(markdown), file_size, doc_id),
+            )
+
+    def save_document_version(self, doc_id: str, markdown: str, filename: str = None, summary: str = None,
+                              storage_uri: str = None, created_by: str = None) -> int:
+        """保存当前版本快照，返回版本号。"""
+        current = self.get_document(doc_id, bypass_owner_check=True) or {}
+        version = int(current.get('version') or 1)
+        record_id = f"ver_{doc_id}_{version}_{uuid.uuid4().hex[:6]}"
+        record = {
+            'id': record_id,
+            'document_id': doc_id,
+            'version': version,
+            'filename': filename or current.get('filename'),
+            'markdown_content': markdown,
+            'summary': summary if summary is not None else current.get('summary'),
+            'storage_uri': storage_uri if storage_uri is not None else current.get('storage_uri'),
+            'file_size': current.get('file_size') or 0,
+            'created_by': created_by or current.get('owner_id'),
+        }
+        with self.get_connection() as conn:
+            exists = conn.execute(
+                'SELECT id FROM document_versions WHERE document_id = ? AND version = ?', (doc_id, version)
+            ).fetchone()
+            if not exists:
+                conn.execute(
+                    '''INSERT INTO document_versions (id, document_id, version, filename, markdown_content, summary, storage_uri, file_size, created_by, created_at)
+                       VALUES (:id, :document_id, :version, :filename, :markdown_content, :summary, :storage_uri, :file_size, :created_by, CURRENT_TIMESTAMP)''',
+                    record,
+                )
+        return version
+
+    def list_document_versions(self, doc_id: str) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            cursor = conn.execute(
+                '''SELECT id, document_id, version, filename, summary, storage_uri, file_size, created_by, created_at,
+                          LENGTH(markdown_content) AS markdown_length
+                   FROM document_versions WHERE document_id = ? ORDER BY version DESC''',
+                (doc_id,),
+            )
+            return [dict(row) for row in cursor.fetchall()]
+
+    def get_document_version(self, doc_id: str, version: int) -> Optional[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            row = conn.execute(
+                'SELECT * FROM document_versions WHERE document_id = ? AND version = ?', (doc_id, version)
+            ).fetchone()
+            return dict(row) if row else None
 
     def list_accessible_documents(self, tenant_id: str, user_id: str, role_ids: List[str], group_ids: Optional[List[str]] = None) -> List[Dict[str, Any]]:
         candidates = self.list_ready_documents_for_retrieval()
