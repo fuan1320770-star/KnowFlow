@@ -104,8 +104,8 @@ Compose 默认编排：`mysql`、`redis`、`chroma`、`elasticsearch`、`backend
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/fuan1320770-star/vibe-blog.git
-cd knowflow
+git clone https://github.com/fuan1320770-star/KnowFlow.git
+cd KnowFlow
 
 # 2. 安装 Python 与前端依赖
 python -m venv .venv

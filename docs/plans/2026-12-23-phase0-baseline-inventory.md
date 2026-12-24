@@ -7,7 +7,7 @@
 
 | 项 | 记录 |
 | --- | --- |
-| 仓库 | `https://github.com/fuan1320770-star/vibe-blog.git` |
+| 仓库 | `https://github.com/fuan1320770-star/KnowFlow.git` |
 | 统一主干 | `master`（`fuan/main` 已合入，合并提交 `273b2a4`；上一提交 `7c68a18` 方案定稿） |
 | 合并基线（fuan/main） | `ae56a4a`（Phase D 部署/压测/CI），Phase A–H 合并前置提交 `d23541c` |
 | 现网状态 | 无线上运行实例（方案 §10.3 已拍板），本报告为隔离分支基线 |

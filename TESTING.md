@@ -6,9 +6,9 @@ KnowFlow has a comprehensive automated testing infrastructure covering both fron
 
 ## Test Coverage Status
 
-[![Frontend Tests](https://github.com/fuan1320770-star/vibe-blog/actions/workflows/test-frontend.yml/badge.svg)](https://github.com/fuan1320770-star/vibe-blog/actions/workflows/test-frontend.yml)
-[![Backend Tests](https://github.com/fuan1320770-star/vibe-blog/actions/workflows/test-backend.yml/badge.svg)](https://github.com/fuan1320770-star/vibe-blog/actions/workflows/test-backend.yml)
-[![codecov](https://codecov.io/gh/fuan1320770-star/vibe-blog/branch/main/graph/badge.svg)](https://codecov.io/gh/fuan1320770-star/vibe-blog)
+[![Frontend Tests](https://github.com/fuan1320770-star/KnowFlow/actions/workflows/test-frontend.yml/badge.svg)](https://github.com/fuan1320770-star/KnowFlow/actions/workflows/test-frontend.yml)
+[![Backend Tests](https://github.com/fuan1320770-star/KnowFlow/actions/workflows/test-backend.yml/badge.svg)](https://github.com/fuan1320770-star/KnowFlow/actions/workflows/test-backend.yml)
+[![codecov](https://codecov.io/gh/fuan1320770-star/KnowFlow/branch/main/graph/badge.svg)](https://codecov.io/gh/fuan1320770-star/KnowFlow)
 
 **Current Coverage:**
 - **Frontend:** 98%+ (Target: 60%)
