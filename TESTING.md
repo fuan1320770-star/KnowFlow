@@ -167,6 +167,14 @@ Tests are categorized using pytest markers:
 - Revision logic
 - Mini mode
 
+✅ **Knowledge Base: object storage, browsing, PDF fallback** (see `docs/knowledge-base-object-storage.md`)
+- `tests/test_knowledge_base_storage_browse.py` — object-storage-first ingest, tenant/owner/document keys, ACL browsing across tenants/roles, versions, delete cleans object, connector path ingest
+- `tests/test_pdf_local_fallback.py` — local `pypdf` extraction when `MINERU_TOKEN` is missing, fallback on MinerU failure, reparse recovery, page-bucket overview
+- `frontend/__tests__/integration/components/KnowledgeBase.test.ts`, `frontend/__tests__/unit/EvaluationDashboard.ask.test.ts`
+
+✅ **Workflow Workbench** (see `docs/workflow-workbench.md`)
+- `tests/test_workflow_routes.py`, `tests/test_workflow_phase4.py`, `tests/test_workflow_engine.py`, `workflow-ts/test/*.test.ts`
+
 ### Writing New Tests
 
 ```python

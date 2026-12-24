@@ -12,13 +12,19 @@ An enterprise-oriented knowledge-base platform for multi-format document ingesti
 - Supports local-directory and Feishu connectors with checksum/revision-based incremental sync, retries, asynchronous jobs, and webhook-triggered refresh.
 - Returns citations, source metadata, retrieval traces, latency, permission-filtering information, and `NOT_FOUND` for unsupported questions.
 - Provides RAG Debug, index status, health/readiness checks, audit logs, and JSON/Markdown evaluation reports.
+- Stores raw uploads and connector files in a knowledge-base object store first (local directory by default, Aliyun OSS when configured), then parses them back from object storage; object keys are scoped by tenant / owner / document and carry ACL metadata.
+- Knowledge-base console shows a catalog tree with category counts, per-document detail (AI overview, conclusion sources with similarity, preview / text / chunks / online edit / version history / download / move category / delete), and multi-tenant ACL filtering on every browse and detail endpoint.
+- PDF parsing falls back to local `pypdf` text extraction when `MINERU_TOKEN` is not configured or MinerU fails; failed documents can be re-parsed from object storage via `POST /api/knowledge-base/documents/<id>/reparse`.
+- The knowledge-base Q&A panel now lives on the evaluation page (`/knowledge-base/evaluations`) together with the evaluation report.
 
 ## Architecture
 
 ```text
 Documents / Connectors
         ↓
-Parsing and normalization
+KB object store (tenant/owner/document key + ACL metadata)
+        ↓
+Parsing and normalization (Docling / MinerU / local pypdf fallback)
         ↓
 Structured chunks + document/image embeddings
         ↓
@@ -76,6 +82,19 @@ npm.cmd run dev
 
 The frontend is available at `http://127.0.0.1:5173`.
 
+### Key environment variables
+
+| Variable | Description |
+| --- | --- |
+| `KB_STORAGE_BACKEND` | Knowledge-base object store backend: `auto` (default: OSS when configured, otherwise local directory) / `local` / `oss` |
+| `KB_OBJECT_STORAGE_DIR` | Local object store directory (default `backend/data/kb_objects`) |
+| `KB_OBJECT_STORAGE_PREFIX` / `KB_OSS_PREFIX` | Object key prefix, default `kb` (OSS backend only) |
+| `KB_DEFAULT_VISIBILITY` | Default visibility for logged-in uploads: `private` (default) / `tenant` / `restricted` |
+| `MINERU_TOKEN` / `MINERU_API_BASE` / `PDF_MAX_PAGES` | Optional MinerU PDF parsing; without a token PDFs use local `pypdf` text extraction (scanned PDFs need the token for OCR) |
+| `ENTERPRISE_WORKFLOW_ENGINE` | Enterprise workflow engine: `python` (default) / `temporal` (TS Temporal workflow) |
+
+See [backend/.env.example](backend/.env.example) for the full list.
+
 ### Docker Compose
 
 ```powershell
@@ -90,10 +109,10 @@ The Compose stack includes the backend, frontend, Chroma, PostgreSQL, Redis, and
 .\.venv\Scripts\python.exe backend/demo_data/generate_demo_assets.py
 ```
 
-1. Upload a Markdown, TXT, PDF, Word, or PowerPoint document in the knowledge-base console.
-2. Wait for parsing and indexing to move the document from `pending` to `ready`.
-3. Run a local-directory connector sync and modify a source file to demonstrate checksum-based refresh.
-4. Query with different tenant/user/role/group headers to verify permission filtering.
+1. Upload a Markdown, TXT, PDF, Word, or PowerPoint document in the knowledge-base console. The raw file is first stored in the object store (`GET /api/knowledge-base/storage/status` shows the backend), then parsed back from it and moves from `pending` to `ready`.
+2. Open the document in the catalog tree to see its AI overview, conclusion sources, preview, text/chunks, online editing (new version + re-index), version history, download, move category, and delete.
+3. Run a local-directory connector sync and modify a source file to demonstrate checksum-based refresh (connector files also land in the object store).
+4. Query with different tenant/user/role/group headers to verify permission filtering; the Q&A panel is on the evaluation page (`/knowledge-base/evaluations`).
 5. Inspect citations, source metadata, retrieval traces, and `NOT_FOUND` behavior.
 6. Open RAG Debug and RAG Eval to inspect retrieval stages and failed cases.
 
@@ -139,6 +158,8 @@ GET /api/knowledge-base/indices/status
 
 ## Related documentation
 
+- [Knowledge-base object storage, browsing and PDF parsing (zh)](docs/knowledge-base-object-storage.md)
+- [Workflow workbench (zh)](docs/workflow-workbench.md)
 - [V2 demo playbook](docs/v2-demo-playbook.md)
 - [Evaluation workflow](backend/eval/README.md)
 - [Testing guide](TESTING.md)

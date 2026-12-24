@@ -1,6 +1,32 @@
 # Changelog
 
-All notable changes to the Vibe Blog project will be documented in this file.
+All notable changes to the KnowFlow (formerly Vibe Blog) project will be documented in this file.
+
+---
+
+## 2026-12-24 (KnowFlow: DSH restyle, KB object storage & browsing, PDF parsing fallback)
+
+### Added
+- ✨ **Knowledge-base object-storage-first ingestion** (`backend/services/kb_object_storage.py`, `backend/services/document_ingest_service.py`): uploads and connector files are written to a KB object store first (local directory `backend/data/kb_objects` by default, Aliyun OSS when `OSS_*` is configured and `KB_STORAGE_BACKEND=auto|oss`), then parsed back from object storage. Object keys are `{tenant}/{owner}/{doc_id}/{filename}` (OSS adds `kb/` prefix) and carry ACL metadata (`tenant_id`, `owner_id`, `visibility`, `allowed_*`). New env vars: `KB_STORAGE_BACKEND`, `KB_OBJECT_STORAGE_DIR`, `KB_OBJECT_STORAGE_PREFIX`, `KB_OSS_PREFIX`.
+- ✨ **Document browsing & management APIs** (`backend/routes/knowledge_base_routes.py`): `GET /catalog`, `GET /documents/<id>` (markdown, chunks count, AI overview, conclusion citations, versions, images count), `GET /documents/<id>/text`, `GET /documents/<id>/download`, `PATCH /documents/<id>` (category / visibility / allowed users, roles, groups), `DELETE /documents/<id>` (also removes the stored object), `PUT /documents/<id>/content` (online edit → version snapshot + new object version + re-index), `POST /documents/<id>/overview`, `GET /documents/<id>/versions[/<n>]`, `GET /storage/status`. All browse/detail endpoints apply tenant/user/role/group ACL filtering.
+- ✨ **Database schema** (`backend/services/database_service.py`): `documents` gains `storage_uri`, `storage_backend`, `category`, `version`, `ai_overview`, `overview_generated_at`; new `document_versions` table.
+- ✨ **AI overview & conclusion citations** (`backend/services/kb_overview_service.py`): LLM structured overview with deterministic Markdown fallback (page-range buckets for page-marker PDFs, repeated page headers removed); conclusion citations ranked by embedding similarity once the document is ready.
+- ✨ **Knowledge-base console redesign** (`frontend/src/views/KnowledgeBase.vue`): catalog tree with category counts and upload panel; document detail with preview / text chunks / online edit / version history / download / move category / delete, AI overview card and 「结论出处」 card with similarity scores.
+- ✨ **「向知识库提问」 moved to the evaluation page** (`frontend/src/views/EvaluationDashboard.vue`): identity headers, retrieval options (rewrite, HyDE, multimodal, rerank, LLM answer), answer and scored citations above the evaluation report.
+
+### Fixed
+- 🐛 **PDF upload failing with MinerU 401** when `MINERU_TOKEN` was not configured: `FileParserService` now uses local `pypdf` text extraction when no token is set, and falls back to it when MinerU fails (keeping the MinerU error if both fail). `create_app` now always initializes the file parser. Added `pypdf>=4.0.0` to `backend/requirements.txt`.
+- 🐛 **Re-parse failed documents**: new `POST /api/knowledge-base/documents/<id>/reparse` and a 「重新解析」 button in the document error banner.
+
+### Changed
+- 🔧 **Brand renamed to KnowFlow** (sidebar, page titles, help text; storage keys untouched).
+- 🔧 **Cron management merged into the task center** (`/dashboard`); `/cron` redirects to `/dashboard`.
+- 🔧 **Web UI restyled** to the DeepSeek Harness Web UI design system (DSH tokens, fixed left sidebar, light/dark themes).
+- 🔧 **Upload keeps Unicode filenames** (`_sanitize_filename` replaces `secure_filename`).
+
+### Tests
+- 🧪 Backend: `tests/test_knowledge_base_storage_browse.py` (6), `tests/test_pdf_local_fallback.py` (5); KB API e2e and v1 suites pass.
+- 🧪 Frontend: `__tests__/integration/components/KnowledgeBase.test.ts` (4), `__tests__/unit/EvaluationDashboard.ask.test.ts` (2).
 
 ---
 

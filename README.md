@@ -1,6 +1,6 @@
-# VibeBlog · 博客生成平台 + 企业知识库
+# KnowFlow · 博客生成平台 + 企业知识库
 
-vibe-blog 是一个基于多 Agent 工作流的长文内容生成项目，目标是把资料检索、内容规划、章节写作、代码生成、配图生成、质量审核和导出流程串成一个可运行的系统；同时集成企业知识库与混合检索（Hybrid RAG）平台，为写作提供权限感知的检索与引用能力。
+KnowFlow（原 vibe-blog）是一个基于多 Agent 工作流的长文内容生成项目，目标是把资料检索、内容规划、章节写作、代码生成、配图生成、质量审核和导出流程串成一个可运行的系统；同时集成企业知识库与混合检索（Hybrid RAG）平台，为写作提供权限感知的检索与引用能力。
 
 ## 核心能力
 
@@ -9,6 +9,8 @@ vibe-blog 是一个基于多 Agent 工作流的长文内容生成项目，目标
 - 内容生成：支持长文、代码块、Mermaid 图表和 AI 配图
 - 前后端联动：提供实时进度、Markdown 预览和多格式导出
 - 扩展模块：包含知识库检索、教程评估、图文内容和发布相关能力
+- 任务中心：`/dashboard` 统一管理生成任务与定时任务（原 `/cron` 已重定向到任务中心）
+- 工作流编排台（`/workflows`）：以「检索 → 草稿 → 人工审核」链路的可追踪企业审核流
 
 ## Enterprise Knowledge Base & Hybrid RAG
 
@@ -22,13 +24,19 @@ An enterprise-oriented knowledge-base platform for multi-format document ingesti
 - Supports local-directory and Feishu connectors with checksum/revision-based incremental sync, retries, asynchronous jobs, and webhook-triggered refresh.
 - Returns citations, source metadata, retrieval traces, latency, permission-filtering information, and `NOT_FOUND` for unsupported questions.
 - Provides RAG Debug, index status, health/readiness checks, audit logs, and JSON/Markdown evaluation reports.
+- Stores raw uploads and connector files in a knowledge-base object store first (local directory by default, Aliyun OSS when configured), then parses them back from object storage; object keys are scoped by tenant / owner / document and carry ACL metadata.
+- Knowledge-base console shows a catalog tree with category counts, per-document detail (AI overview, conclusion sources with similarity, preview / text / chunks / online edit / version history / download / move category / delete), and multi-tenant ACL filtering on every browse and detail endpoint.
+- PDF parsing falls back to local `pypdf` text extraction when `MINERU_TOKEN` is not configured or MinerU fails; failed documents can be re-parsed from object storage.
+- The knowledge-base Q&A panel now lives on the evaluation page (`/knowledge-base/evaluations`) together with the evaluation report.
 
 ### Architecture
 
 ```text
 Documents / Connectors
         ↓
-Parsing and normalization
+KB object store (tenant/owner/document key + ACL metadata)
+        ↓
+Parsing and normalization (Docling / MinerU / local pypdf fallback)
         ↓
 Structured chunks + document/image embeddings
         ↓
@@ -156,11 +164,16 @@ npm run dev
 | `ARCHIVE_ENABLED` | 会话归档（热/温/冷）开关，默认关闭 |
 | `USER_AUTH_REQUIRED` / `USER_ADMIN_IDS` | 多用户身份与管理员；默认兼容 `X-User-Id` |
 | `MODELGUARD_ENABLED` | ModelGuard 插件（网关/ToolGate/审计事件）开关，默认关闭 |
+| `KB_STORAGE_BACKEND` / `KB_OBJECT_STORAGE_DIR` | 知识库对象存储后端：`auto`（默认，有 OSS 配置用 OSS，否则本地目录）/ `local` / `oss`；本地目录默认 `backend/data/kb_objects` |
+| `KB_OBJECT_STORAGE_PREFIX` / `KB_OSS_PREFIX` | 对象 key 前缀，默认 `kb`（仅 OSS 后端生效） |
+| `KB_DEFAULT_VISIBILITY` | 已登录用户上传默认可见性：`private`（默认）/ `tenant` / `restricted` |
+| `MINERU_TOKEN` / `MINERU_API_BASE` / `PDF_MAX_PAGES` | MinerU PDF 解析（可选）；未配置时 PDF 走本地 `pypdf` 文本提取，扫描件需配置 Token 启用 OCR |
+| `ENTERPRISE_WORKFLOW_ENGINE` | 企业审核流引擎：`python`（默认）/ `temporal`（TS Temporal Workflow） |
 
 ## 项目结构
 
 ```text
-vibe-blog/
+knowflow/
 ├── backend/
 │   ├── app.py                         # Flask 应用入口
 │   ├── worker.py                      # 独立任务 Worker 入口
@@ -180,6 +193,9 @@ vibe-blog/
 │   │   ├── archive/                   # 会话热/温/冷归档
 │   │   ├── notifications/             # 通知 Outbox
 │   │   ├── publishers/                # 发布平台适配
+│   │   ├── kb_object_storage.py       # 知识库对象存储抽象（本地目录 / OSS，租户/归属人/文档 key + ACL 元数据）
+│   │   ├── document_ingest_service.py # 对象存储优先入库 → 回读解析 → 分块/索引/概览/版本
+│   │   ├── kb_overview_service.py     # AI 概览（LLM 结构化 + Markdown 兜底）与结论出处引用
 │   │   └── …                          # 解析、嵌入、检索、ACL、连接器等
 │   ├── migrations/mysql/              # MySQL 初始化迁移脚本
 │   ├── eval/                          # 检索评估脚本与数据
@@ -217,12 +233,13 @@ npm run test:frontend
 .\.venv\Scripts\python.exe backend/demo_data/generate_demo_assets.py
 ```
 
-1. Upload a Markdown, TXT, PDF, Word, or PowerPoint document in the knowledge-base console.
-2. Wait for parsing and indexing to move the document from `pending` to `ready`.
-3. Run a local-directory connector sync and modify a source file to demonstrate checksum-based refresh.
-4. Query with different tenant/user/role/group headers to verify permission filtering.
-5. Inspect citations, source metadata, retrieval traces, and `NOT_FOUND` behavior.
-6. Open RAG Debug and RAG Eval to inspect retrieval stages and failed cases.
+1. Upload a Markdown, TXT, PDF, Word, or PowerPoint document in the knowledge-base console. The raw file is first stored in the knowledge-base object store (`GET /api/knowledge-base/storage/status` shows the backend), then parsed back from it; the document moves from `pending` to `ready`.
+2. Open a document in the catalog tree to see its AI overview, conclusion sources (with similarity), preview, text/chunks, online editing (creates a new version and re-indexes), version history, download, move category, and delete.
+3. If a document fails to parse (for example a PDF without `MINERU_TOKEN` in an older run), click 「重新解析」 in the error banner or call `POST /api/knowledge-base/documents/<id>/reparse`.
+4. Run a local-directory connector sync and modify a source file to demonstrate checksum-based refresh (connector files also land in the object store).
+5. Query with different tenant/user/role/group headers to verify permission filtering; the Q&A panel is on the evaluation page (`/knowledge-base/evaluations`).
+6. Inspect citations, source metadata, retrieval traces, and `NOT_FOUND` behavior.
+7. Open RAG Debug (`/knowledge-base/debug`) and RAG Eval (`/knowledge-base/evaluations`) to inspect retrieval stages and failed cases.
 
 ## Reproducible evaluation
 
@@ -267,6 +284,8 @@ GET /api/knowledge-base/indices/status
 ## 相关文档
 
 - [高并发部署指南（MySQL + Redis + Worker）](./docs/high-concurrency-deploy.md)
+- [知识库对象存储、文档浏览与 PDF 解析说明](./docs/knowledge-base-object-storage.md)
+- [工作流编排台说明](./docs/workflow-workbench.md)
 - [TypeScript + Temporal 博客生成迁移方案](./docs/plans/2026-12-23-durable-workflow-stagehand-plan.md)
 - [MySQL/Redis 高并发改造方案](./docs/plans/2026-12-23-mysql-redis-concurrency.md)
 - [V2 demo playbook](docs/v2-demo-playbook.md)
