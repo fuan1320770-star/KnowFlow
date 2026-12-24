@@ -122,4 +122,33 @@ describe('usePublish (phase 4 explicit confirmation + reconcile)', () => {
     const detail = await pub.getPublishJob('pub_3')
     expect(detail?.job?.status).toBe('manual_review')
   })
+
+  it('sends the session token on account status and bind requests (isolated per user)', async () => {
+    const calls: { url: string; init?: RequestInit }[] = []
+    globalThis.fetch = vi.fn(async (url: any, init?: any) => {
+      calls.push({ url: String(url), init })
+      if (String(url).startsWith('/api/publish/accounts?')) {
+        return jsonResponse({ success: true, account: { platform: 'juejin', platform_name: '掘金', bound: true, account_id: 'default', updated_at: '' } })
+      }
+      if (String(url) === '/api/publish/accounts/bind') {
+        return jsonResponse({ success: true, account: { platform: 'juejin', platform_name: '掘金', bound: true, account_id: 'default', updated_at: '' } })
+      }
+      return jsonResponse({ success: false }, 404)
+    }) as any
+
+    const pub = usePublish()
+    pub.publishPlatform.value = 'juejin'
+    await pub.refreshPublishAccountStatus()
+    expect(pub.publishAccountStatus.value?.bound).toBe(true)
+    const statusCall = calls.find((c) => c.url.startsWith('/api/publish/accounts?'))!
+    const statusHeaders = statusCall.init?.headers as Record<string, string>
+    expect(statusHeaders.Authorization).toBe('Bearer tok-1')
+    expect(statusHeaders['X-Workspace-Id']).toBe('ws_1')
+
+    await pub.bindPublishAccount(() => {})
+    const bindCall = calls.find((c) => c.url === '/api/publish/accounts/bind')!
+    const bindHeaders = bindCall.init?.headers as Record<string, string>
+    expect(bindHeaders.Authorization).toBe('Bearer tok-1')
+    expect(bindHeaders['Content-Type']).toBe('application/json')
+  })
 })

@@ -3,6 +3,7 @@
  * 隔离环境使用独立 TEMPORAL_NAMESPACE（开发/测试/灰度分开）。
  */
 import { NativeConnection, Worker } from "@temporalio/worker";
+import { fileURLToPath } from "node:url";
 import * as activities from "./activities.js";
 
 export interface WorkerConfig {
@@ -25,7 +26,7 @@ export async function runWorker(cfg: WorkerConfig = workerConfigFromEnv()): Prom
     connection,
     namespace: cfg.namespace,
     taskQueue: cfg.taskQueue,
-    workflowsPath: require.resolve("./workflows/index.js"),
+    workflowsPath: fileURLToPath(new URL("./workflows/index.js", import.meta.url)),
     activities,
     maxConcurrentActivityTaskExecutions: Number(process.env.WORKFLOW_TS_ACTIVITY_CONCURRENCY || 8),
     maxConcurrentWorkflowTaskExecutions: Number(process.env.WORKFLOW_TS_WORKFLOW_CONCURRENCY || 16),

@@ -198,7 +198,7 @@ export function usePublish() {
    */
   const refreshPublishAccountStatus = async () => {
     try {
-      const response = await fetch(`/api/publish/accounts?platform=${encodeURIComponent(publishPlatform.value)}`)
+      const response = await fetch(`/api/publish/accounts?platform=${encodeURIComponent(publishPlatform.value)}`, { headers: _publishHeaders() })
       const data = await response.json()
       publishAccountStatus.value = data.success ? data.account : null
     } catch (e) {
@@ -221,7 +221,7 @@ export function usePublish() {
     try {
       const response = await fetch('/api/publish/accounts/bind', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: _publishHeaders(true),
         body: JSON.stringify({
           platform: publishPlatform.value,
           timeout_seconds: 180

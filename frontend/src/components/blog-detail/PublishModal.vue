@@ -381,6 +381,61 @@ defineEmits<{
   cursor: not-allowed;
 }
 
+.publish-confirm-card {
+  margin-top: 16px;
+  padding: 14px;
+  background: rgba(99, 102, 241, 0.08);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  border-radius: 10px;
+}
+
+.publish-confirm-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.publish-confirm-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.7;
+  margin-bottom: 12px;
+}
+
+.publish-confirm-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.publish-confirm-btn {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.publish-confirm-btn.primary {
+  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  border: none;
+  color: #fff;
+}
+
+.publish-confirm-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.publish-confirm-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
 .download-spinner {
   width: 14px;
   height: 14px;
