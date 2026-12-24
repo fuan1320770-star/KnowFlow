@@ -1,11 +1,11 @@
-"""Async enterprise workflow execution.
+"""Async enterprise workflow execution（python 引擎回落路径）。
 
-Celery is used when REDIS_URL and celery are configured. A daemon thread keeps
-local development usable without changing the workflow API contract.
+按模板步骤构建图：intake（占位）→ retrieve → 生成步骤（answer / draft / analyze，提示词来自模板）
+→ quality_check（仅方案提案 / 文档审查模板）→ human_review。
+Celery 在 REDIS_URL 与 celery 可用时使用；本地开发用守护线程。
 """
 from __future__ import annotations
 
-import json
 import logging
 import os
 import threading
@@ -16,6 +16,8 @@ from langgraph.graph import END, START, StateGraph
 from services import enterprise_workflow
 
 logger = logging.getLogger(__name__)
+
+GENERATION_STEPS = ("answer", "draft", "analyze")
 
 
 def _ensure_worker_services() -> None:
@@ -41,93 +43,96 @@ def _ensure_worker_services() -> None:
 
 class WorkflowState(TypedDict, total=False):
     run_id: str
+    template_id: str
     topic: str
     department: str
     retrieved: list[dict[str, Any]]
     draft: str
+    quality_check: dict[str, Any] | None
     review: dict[str, Any]
     error: str
 
 
 def _load_authorized_knowledge(state: WorkflowState) -> list[dict[str, Any]]:
     """Load only documents authorized by the run's department and explicit IDs."""
-    from services.database_service import get_db_service
-    from services.knowledge_service import get_knowledge_service
+    from services.enterprise_runtime import _load_authorized_knowledge as load_knowledge
 
     run = enterprise_workflow.workflow_store.get_run(
         state["run_id"], {"id": "system", "roles": ["admin"], "department": state.get("department", "")}
     )
     if not run:
         return []
-    requested_ids = set(run["input"].get("document_ids") or [])
-    db = get_db_service()
-    documents = db.get_documents_by_ids(list(requested_ids)) if requested_ids else db.list_ready_documents_for_retrieval()
-    department = state.get("department", "")
-    documents = [
-        document for document in documents
-        if not department or not document.get("department") or document.get("department") == department
-    ]
-    document_ids = [document.get("id") for document in documents]
-    chunks = db.get_chunks_by_documents(document_ids) if document_ids else []
-    images = []
-    for document_id in document_ids:
-        images.extend(db.get_images_by_document(document_id))
-    knowledge = get_knowledge_service().get_merged_knowledge_v2(
-        documents, chunks, images, [], max_items=12
-    )
-    query_terms = set((state.get("topic") or "").lower().split())
-    ranked = sorted(
-        (item.to_dict() for item in knowledge),
-        key=lambda item: len(query_terms.intersection(set(item.get("content", "").lower().split()))),
-        reverse=True,
-    )
-    return ranked[:8]
+    return load_knowledge(run, state.get("topic", ""), state.get("department", ""))
+
+
+def intake_node(state: WorkflowState) -> dict[str, Any]:
+    return {}
 
 
 def retrieve_node(state: WorkflowState) -> dict[str, Any]:
     return {"retrieved": _load_authorized_knowledge(state)}
 
 
-def draft_node(state: WorkflowState) -> dict[str, Any]:
-    from services import get_llm_service
+def generate_node(state: WorkflowState) -> dict[str, Any]:
+    """按模板提示词生成内容（answer / draft / analyze 共用，提示词与回退结构由模板决定）。"""
+    from services import enterprise_runtime, llm_service as llm_module
 
+    template = enterprise_workflow.get_template(state.get("template_id") or "")
     evidence = state.get("retrieved", [])
     context = "\n\n".join(
         f"[{item.get('document_id')}:{item.get('chunk_id')}] {item.get('title')}\n{item.get('content')}"
         for item in evidence
     )
-    prompt = (
-        "你是企业知识助手。只能根据给定资料回答，不能补造资料。\n"
-        f"用户请求：{state.get('topic', '')}\n\n资料：\n{context or '暂无授权资料'}\n\n"
-        "输出简洁的结构化草稿，并在关键结论后保留 [document_id:chunk_id] 引用。"
-    )
+    prompt = enterprise_runtime.build_generation_prompt(template, state.get("topic", ""), context)
     response = None
     try:
-        llm = get_llm_service()
+        llm = llm_module.get_llm_service()
         response = llm.chat([{"role": "user", "content": prompt}], caller="enterprise_workflow") if llm else None
     except Exception:
-        logger.exception("企业工作流草稿生成失败，使用可追溯回退内容")
+        logger.exception("企业工作流内容生成失败，使用可追溯回退内容")
     if not response:
-        response = "\n\n".join(
-            f"### {item.get('title', '知识片段')}\n{item.get('content', '')}\n来源：[{item.get('document_id')}:{item.get('chunk_id')}]"
-            for item in evidence
-        ) or "当前用户权限范围内没有可验证资料，无法生成答案。"
+        response = enterprise_runtime.fallback_draft(evidence, template)
     return {"draft": response}
+
+
+def quality_node(state: WorkflowState) -> dict[str, Any]:
+    from services import enterprise_runtime
+
+    template = enterprise_workflow.get_template(state.get("template_id") or "")
+    return {"quality_check": enterprise_runtime.evaluate_quality(template, state.get("draft", ""), state.get("retrieved", []))}
 
 
 def review_node(state: WorkflowState) -> dict[str, Any]:
     return {"review": {"required": True, "reason": "enterprise_human_review"}}
 
 
-def build_workflow():
+NODE_BUILDERS = {
+    "intake": intake_node,
+    "retrieve": retrieve_node,
+    "answer": generate_node,
+    "draft": generate_node,
+    "analyze": generate_node,
+    "quality_check": quality_node,
+    "human_review": review_node,
+}
+
+
+def build_workflow(template_id: str = "solution_proposal"):
+    """按模板步骤构建 LangGraph 图；未知模板回落到「retrieve → draft → human_review」。"""
+    template = enterprise_workflow.get_template(template_id)
+    steps = list(template["steps"]) if template else ["intake", "retrieve", "draft", "human_review"]
     graph = StateGraph(WorkflowState)
-    graph.add_node("retrieve", retrieve_node)
-    graph.add_node("draft", draft_node)
-    graph.add_node("human_review", review_node)
-    graph.add_edge(START, "retrieve")
-    graph.add_edge("retrieve", "draft")
-    graph.add_edge("draft", "human_review")
-    graph.add_edge("human_review", END)
+    previous = START
+    added: set[str] = set()
+    for step in steps:
+        builder = NODE_BUILDERS.get(step)
+        if builder is None or step in added:
+            continue
+        graph.add_node(step, builder)
+        graph.add_edge(previous, step)
+        previous = step
+        added.add(step)
+    graph.add_edge(previous, END)
     return graph.compile()
 
 
@@ -152,21 +157,33 @@ def execute_workflow(run_id: str) -> dict[str, Any]:
     run = enterprise_workflow.workflow_store.get_run(run_id, {"id": "system", "roles": ["admin"]})
     if not run:
         raise KeyError("workflow run not found")
+    template_id = run.get("template_id") or "solution_proposal"
+    template = enterprise_workflow.get_template(template_id) or {}
+    generation_step = template.get("generation_step") or "draft"
     enterprise_workflow.workflow_store.update_execution(
         run_id, status="running", current_step="retrieve", progress=15
     )
     try:
-        result = build_workflow().invoke({
+        result = build_workflow(template_id).invoke({
             "run_id": run_id,
+            "template_id": template_id,
             "topic": run["input"].get("topic", ""),
             "department": run["input"].get("department", ""),
         })
-        steps = run["steps"]
+        steps = [dict(step) for step in run["steps"]]
         for step in steps:
-            step["status"] = "completed" if step["name"] in {"intake", "retrieve", "draft", "analyze", "quality_check"} else "pending"
+            step["status"] = "pending" if step["name"] == "human_review" else "completed"
+        input_update: dict[str, Any] = {
+            **run["input"],
+            "draft": result.get("draft", ""),
+            "citations": result.get("retrieved", []),
+            "generation_step": generation_step,
+        }
+        if result.get("quality_check") is not None:
+            input_update["quality_check"] = result["quality_check"]
         changes = {
             "status": "pending_review", "current_step": "human_review", "progress": 80,
-            "steps": steps, "input": {**run["input"], "draft": result.get("draft", ""), "citations": result.get("retrieved", [])},
+            "steps": steps, "input": input_update,
         }
         updated = enterprise_workflow.workflow_store.update_execution(run_id, **changes)
         _notify_review(updated)
@@ -188,7 +205,6 @@ except ImportError:  # pragma: no cover
 _celery_app = None
 if Celery and os.getenv("REDIS_URL"):
     _celery_app = Celery("enterprise_workflows", broker=os.getenv("REDIS_URL"), backend=os.getenv("REDIS_URL"))
-
 
 if _celery_app:
     @_celery_app.task(name="enterprise_workflow.execute")

@@ -13,6 +13,7 @@ import { invokeTool, citationsToText, ToolCallRecord, TaskIdentity } from "./age
 import type {
   Outline, OutlineSection, Citation, ProgressEvent, BlogResultPayload, SectionDraft, RagRetrieveResult,
   ResearchResult, ReviewResult, EnterpriseEvidence, EnterpriseRetrieveResult, EnterpriseDraftResult,
+  EnterpriseQualityCheckResult,
   PublishAccountResolution, PublishExecuteResult, PublishReconcileResult,
 } from "./contracts.js";
 import {
@@ -400,7 +401,7 @@ export interface EnterpriseRetrieveInput extends EnterpriseActivityBase {
 
 export async function enterpriseRetrieveActivity(input: EnterpriseRetrieveInput): Promise<EnterpriseRetrieveResult> {
   const cfg = adapterConfigFromEnv();
-  const resp = await callPython<{ results?: EnterpriseEvidence[]; degraded?: boolean }>(
+  const resp = await callPython<EnterpriseRetrieveResult>(
     "POST",
     "/internal/workflow/enterprise/retrieve",
     {
@@ -408,13 +409,21 @@ export async function enterpriseRetrieveActivity(input: EnterpriseRetrieveInput)
       tenant_id: input.tenant_id,
       workspace_id: input.workspace_id,
       user_id: input.user_id,
+      template_id: input.template_id,
       topic: input.topic,
       department: input.department,
     },
     cfg,
     `${input.run_id}:retrieve`,
   );
-  return { results: resp?.results || [], degraded: Boolean(resp?.degraded) };
+  return {
+    results: resp?.results || [],
+    degraded: Boolean(resp?.degraded),
+    generation_step: resp?.generation_step,
+    quality_check_enabled: resp?.quality_check_enabled,
+    required_sections: resp?.required_sections || [],
+    template_id: resp?.template_id,
+  };
 }
 
 export interface EnterpriseDraftInput extends EnterpriseActivityBase {
@@ -440,6 +449,7 @@ export async function enterpriseDraftActivity(input: EnterpriseDraftInput): Prom
       tenant_id: input.tenant_id,
       workspace_id: input.workspace_id,
       user_id: input.user_id,
+      template_id: input.template_id,
       topic: input.topic,
       evidence: evidenceText,
       round: input.revision_round,
@@ -449,7 +459,53 @@ export async function enterpriseDraftActivity(input: EnterpriseDraftInput): Prom
     cfg,
     `${input.run_id}:draft:${input.revision_round}`,
   );
-  return { draft: String(resp?.draft || ""), source: resp?.source, citations: resp?.citations || [], degraded: Boolean(resp?.degraded) };
+  return {
+    draft: String(resp?.draft || ""),
+    source: resp?.source,
+    citations: resp?.citations || [],
+    degraded: Boolean(resp?.degraded),
+    generation_step: resp?.generation_step,
+    template_id: resp?.template_id,
+  };
+}
+
+export interface EnterpriseQualityCheckInput extends EnterpriseActivityBase {
+  workflow_id: string;
+  template_id: string;
+  draft: string;
+  citations: EnterpriseEvidence[];
+  round: number;
+  revision_round: number;
+}
+
+export async function enterpriseQualityCheckActivity(input: EnterpriseQualityCheckInput): Promise<EnterpriseQualityCheckResult> {
+  const cfg = adapterConfigFromEnv();
+  const resp = await callPython<EnterpriseQualityCheckResult>(
+    "POST",
+    "/internal/workflow/enterprise/quality-check",
+    {
+      run_id: input.run_id,
+      tenant_id: input.tenant_id,
+      workspace_id: input.workspace_id,
+      user_id: input.user_id,
+      template_id: input.template_id,
+      draft: input.draft || "",
+      citations: input.citations || [],
+      round: input.round,
+      revision_round: input.revision_round,
+    },
+    cfg,
+    `${input.run_id}:quality:${input.round}`,
+  );
+  return {
+    template_id: resp?.template_id,
+    status: String(resp?.status || "skipped"),
+    skipped: Boolean(resp?.skipped),
+    checks: resp?.checks || [],
+    issues: resp?.issues || [],
+    issue_count: Number(resp?.issue_count || 0),
+    checked_at: resp?.checked_at,
+  };
 }
 
 export interface EnterpriseAwaitingInput extends EnterpriseActivityBase {

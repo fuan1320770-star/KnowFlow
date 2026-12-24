@@ -93,30 +93,44 @@ describe("phase 4 tools (enterprise review + publish)", () => {
     expect(tool?.policy.requiredPermission).toBe("publish:write");
     expect(getTool("publish_confirm")?.policy.requiredPermission).toBe("publish:confirm");
     expect(getTool("enterprise_draft")?.policy.requiredPermission).toBe("generate:write");
+    expect(getTool("enterprise_quality_check")?.policy.requiredPermission).toBe("generate:write");
     expect(getTool("publish_account_resolve")?.policy.sideEffect).toBe(false);
   });
 
-  it("dispatches enterprise_retrieve and enterprise_draft to internal python endpoints", async () => {
+  it("dispatches enterprise_retrieve, enterprise_draft (with template_id) and enterprise_quality_check to internal python endpoints", async () => {
     const fetchMock = vi.fn(async (url: string) => {
-      if (url.endsWith("/enterprise/retrieve")) return new Response(JSON.stringify({ results: [{ document_id: "d1", chunk_id: "c1", title: "T", content: "x" }] }), { status: 200 });
-      return new Response(JSON.stringify({ draft: "draft [d1:c1]", source: "fallback" }), { status: 200 });
+      if (url.endsWith("/enterprise/retrieve")) return new Response(JSON.stringify({ results: [{ document_id: "d1", chunk_id: "c1", title: "T", content: "x" }], generation_step: "analyze", quality_check_enabled: true }), { status: 200 });
+      if (url.endsWith("/enterprise/quality-check")) return new Response(JSON.stringify({ status: "needs_revision", checks: [{ name: "required_sections", passed: false, detail: "缺少必需章节：风险" }], issues: ["required_sections：缺少必需章节：风险"], issue_count: 1 }), { status: 200 });
+      return new Response(JSON.stringify({ draft: "draft [d1:c1]", source: "fallback", generation_step: "analyze", template_id: "document_review" }), { status: 200 });
     });
     vi.stubGlobal("fetch", fetchMock);
-    const { result } = await invokeTool<{ results: unknown[] }>(
+    const { result } = await invokeTool<{ results: unknown[]; generation_step?: string }>(
       "enterprise_retrieve",
-      { run_id: "wf_1", topic: "t" },
+      { run_id: "wf_1", topic: "t", template_id: "document_review" },
       { identity: identity(["kb:read"]), logicalStepId: "retrieve", idempotencyKey: "wf_1:retrieve", cfg },
     );
     expect(result.results).toHaveLength(1);
-    const drafted = await invokeTool<{ draft: string }>(
+    expect(result.generation_step).toBe("analyze");
+    const drafted = await invokeTool<{ draft: string; generation_step?: string }>(
       "enterprise_draft",
-      { run_id: "wf_1", topic: "t", evidence: "e" },
-      { identity: identity(["generate:write"]), logicalStepId: "draft", idempotencyKey: "wf_1:draft:0", cfg },
+      { run_id: "wf_1", template_id: "document_review", topic: "t", evidence: "e" },
+      { identity: identity(["generate:write"]), logicalStepId: "analyze", idempotencyKey: "wf_1:draft:0", cfg },
     );
     expect(drafted.result.draft).toContain("[d1:c1]");
-    const urls = (fetchMock.mock.calls as unknown as [string][]).map((c) => c[0]);
+    expect(drafted.result.generation_step).toBe("analyze");
+    const checked = await invokeTool<{ status: string; issues: string[] }>(
+      "enterprise_quality_check",
+      { run_id: "wf_1", draft: "draft [d1:c1]", round: 1 },
+      { identity: identity(["generate:write"]), logicalStepId: "quality_check", idempotencyKey: "wf_1:quality:1", cfg },
+    );
+    expect(checked.result.status).toBe("needs_revision");
+    expect(checked.result.issues[0]).toContain("required_sections");
+    const urls = (fetchMock.mock.calls as unknown as [string, { body?: string }][]).map((c) => c[0]);
     expect(urls[0]).toBe("http://python.local/internal/workflow/enterprise/retrieve");
     expect(urls[1]).toBe("http://python.local/internal/workflow/enterprise/draft");
+    expect(urls[2]).toBe("http://python.local/internal/workflow/enterprise/quality-check");
+    const draftBody = JSON.parse(String(fetchMock.mock.calls[1][1]?.body || "{}"));
+    expect(draftBody.template_id).toBe("document_review");
     vi.unstubAllGlobals();
   });
 

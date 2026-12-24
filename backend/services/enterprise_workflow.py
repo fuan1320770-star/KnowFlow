@@ -17,25 +17,67 @@ TEMPLATES = [
     {
         "id": "knowledge_qa",
         "name": "Knowledge Q&A",
-        "description": "Retrieve governed enterprise knowledge and produce a cited answer.",
+        "display_name": "知识问答",
+        "description": "基于授权资料直接回答业务问题，输出结论与可追溯的依据。",
         "steps": ["intake", "retrieve", "answer", "human_review"],
+        "generation_step": "answer",
         "review_required": True,
+        "required_sections": ["结论", "依据"],
+        "prompt": (
+            "你是企业知识助手，负责回答员工或客户提出的业务问题。\n"
+            "只能依据下方提供的授权资料作答，不得编造资料中没有的信息；资料不足时明确说明「授权资料不足以回答」。\n\n"
+            "回答要求：\n"
+            "1. 先用 1-3 句话给出直接结论；\n"
+            "2. 再分条列出依据，每条依据后标注来源 [document_id:chunk_id]；\n"
+            "3. 如资料之间存在冲突，指出冲突并说明采信哪一条。\n\n"
+            "输出 Markdown，包含以下二级标题：\n"
+            "## 结论\n## 依据\n"
+        ),
     },
     {
         "id": "solution_proposal",
         "name": "Solution Proposal",
-        "description": "Turn a customer request into a reviewed solution proposal.",
+        "display_name": "方案提案",
+        "description": "把客户或业务请求整理成一份待审核的方案提案，包含背景、方案、实施计划与风险。",
         "steps": ["intake", "retrieve", "draft", "quality_check", "human_review"],
+        "generation_step": "draft",
         "review_required": True,
+        "required_sections": ["背景", "方案", "实施", "风险"],
+        "prompt": (
+            "你是企业解决方案顾问。请把客户或业务请求整理成一份可供人工审核的方案提案。\n"
+            "只能引用下方授权资料中的事实，引用处保留 [document_id:chunk_id]；资料不足的部分用「待确认」标注，不要编造。\n\n"
+            "输出 Markdown，必须包含以下二级标题：\n"
+            "## 背景与需求\n## 方案设计\n## 实施计划\n## 风险与应对\n## 参考依据\n"
+        ),
     },
     {
         "id": "document_review",
         "name": "Document Review",
-        "description": "Analyze a document, record findings, and route it for approval.",
-        "steps": ["intake", "analyze", "quality_check", "human_review"],
+        "display_name": "文档审查",
+        "description": "对审查对象做合规与质量审查，记录发现的问题、风险与修改建议。",
+        "steps": ["intake", "retrieve", "analyze", "quality_check", "human_review"],
+        "generation_step": "analyze",
         "review_required": True,
+        "required_sections": ["审查范围", "关键发现", "风险", "修改建议"],
+        "prompt": (
+            "你是企业文档审查员。请对审查对象进行合规与质量审查，记录发现并给出修改建议。\n"
+            "审查结论必须可追溯：每一条发现都要标注严重级别（高/中/低）与来源 [document_id:chunk_id]；"
+            "不得编造资料中没有的问题。\n\n"
+            "输出 Markdown，必须包含以下二级标题：\n"
+            "## 审查范围\n## 关键发现\n## 风险\n## 修改建议\n"
+        ),
     },
 ]
+
+
+def get_template(template_id: str) -> dict[str, Any] | None:
+    return next((item for item in TEMPLATES if item["id"] == template_id), None)
+
+
+def list_template_summaries() -> list[dict[str, Any]]:
+    """对外暴露的模板信息（不含完整提示词正文）。"""
+    keys = ("id", "name", "display_name", "description", "steps", "review_required", "generation_step")
+    return [{key: deepcopy(item[key]) for key in keys if key in item} for item in TEMPLATES]
 
 
 class EnterpriseWorkflowStore:
@@ -46,7 +88,7 @@ class EnterpriseWorkflowStore:
         self._lock = RLock()
 
     def list_templates(self) -> list[dict[str, Any]]:
-        return deepcopy(TEMPLATES)
+        return list_template_summaries()
 
     def create_run(
         self,
@@ -59,7 +101,7 @@ class EnterpriseWorkflowStore:
         workspace_id: str = "",
         engine: str = "python",
     ) -> dict[str, Any]:
-        template = next((item for item in TEMPLATES if item["id"] == template_id), None)
+        template = get_template(template_id)
         if not template:
             raise ValueError("unknown workflow template")
         now = _now()
@@ -133,12 +175,22 @@ class EnterpriseWorkflowStore:
                 run["current_step"] = "human_review"
                 run["progress"] = 80
             else:
+                # 返工：按模板的生成步骤重新进入生成阶段（answer / draft / analyze）
+                generation_step = (get_template(run.get("template_id") or "") or {}).get("generation_step") or "draft"
                 run["status"] = "running"
-                run["current_step"] = "draft"
+                run["current_step"] = generation_step
                 run["progress"] = 60
+                run["input"] = {**(run.get("input") or {})}
+                quality = run["input"].pop("quality_check", None)
+                if isinstance(quality, dict) and quality.get("issues"):
+                    run["input"]["quality_issues"] = [str(item) for item in quality["issues"]]
                 for step in run["steps"]:
-                    if step["name"] == "draft":
+                    if step["name"] == generation_step:
                         step["status"] = "running"
+                    elif step["name"] == "human_review":
+                        step["status"] = "pending"
+                    elif step["name"] not in ("intake", "retrieve"):
+                        step["status"] = "pending"
             return deepcopy(run)
 
     def cancel(self, run_id: str, actor: str) -> dict[str, Any]:
@@ -316,7 +368,7 @@ class SqlWorkflowStore(EnterpriseWorkflowStore):
 
     def create_run(self, template_id: str, name: str, input_data: dict[str, Any], created_by: str,
                    *, tenant_id: str = "default", workspace_id: str = "", engine: str = "python") -> dict[str, Any]:
-        template = next((item for item in TEMPLATES if item["id"] == template_id), None)
+        template = get_template(template_id)
         if not template:
             raise ValueError("unknown workflow template")
         now = _now()
@@ -428,12 +480,20 @@ class SqlWorkflowStore(EnterpriseWorkflowStore):
             run["current_step"] = "human_review"
             run["progress"] = 80
         else:
+            generation_step = (get_template(run.get("template_id") or "") or {}).get("generation_step") or "draft"
             run["status"] = "running"
-            run["current_step"] = "draft"
+            run["current_step"] = generation_step
             run["progress"] = 60
+            input_data = {**(run.get("input") or {})}
+            quality = input_data.pop("quality_check", None)
+            if isinstance(quality, dict) and quality.get("issues"):
+                input_data["quality_issues"] = [str(item) for item in quality["issues"]]
+            run["input"] = input_data
             for step in run["steps"]:
-                if step["name"] == "draft":
+                if step["name"] == generation_step:
                     step["status"] = "running"
+                elif step["name"] == "human_review":
+                    step["status"] = "pending"
         return deepcopy(self._update(run))
 
     def cancel(self, run_id: str, actor: str) -> dict[str, Any]:

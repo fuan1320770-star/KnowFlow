@@ -4,6 +4,23 @@ All notable changes to the KnowFlow (formerly Vibe Blog) project will be documen
 
 ---
 
+## 2026-12-24 (Workflow templates drive execution)
+
+### Changed
+- 🔧 **Workflow workbench templates now drive execution** (`backend/services/enterprise_workflow.py`, `enterprise_runtime.py`, `enterprise_workflow_executor.py`, `workflow-ts/src/workflows/enterprise-review.ts`, `frontend/src/views/WorkflowWorkbench.vue`):
+  - each template has its own prompt, generation step, required sections and display name: `knowledge_qa` (answer → 结论/依据), `solution_proposal` (draft → 背景/方案/实施/风险), `document_review` (analyze → 审查范围/关键发现/风险/修改建议);
+  - `solution_proposal` and `document_review` run a deterministic `quality_check` step (required sections, citation markers, minimum length) written to `input.quality_check`; `knowledge_qa` skips it;
+  - the python engine builds the LangGraph workflow from the template's step list;
+  - TS Temporal workflow schedules the template's generation step and optional quality check (`enterpriseQualityCheckActivity`, internal `POST /internal/workflow/enterprise/quality-check`, tool `enterprise_quality_check`);
+  - revise returns to the template's generation step, clears the stale quality check and feeds the reviewer comment plus previous quality issues into the next generation prompt;
+  - the workbench shows localized template names, the template's description and step chain, quality check results and a collapsible generated-content panel; revise asks for a comment.
+
+### Tests
+- 🧪 Backend: `tests/test_workflow_templates.py` (8); workflow routes / phase 4 suites pass.
+- 🧪 TS: template plan + `enterprise_quality_check` dispatch tests (43 total); Frontend: `__tests__/unit/WorkflowWorkbench.templates.test.ts` (3).
+
+---
+
 ## 2026-12-24 (KnowFlow: DSH restyle, KB object storage & browsing, PDF parsing fallback)
 
 ### Added

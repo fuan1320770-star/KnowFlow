@@ -4,6 +4,8 @@ import {
   buildStepsForReview,
   canRevise,
   nonReviewSteps,
+  resolveTemplatePlan,
+  ENTERPRISE_TEMPLATE_PLANS,
   type EnterpriseSignalState,
 } from "../src/workflows/enterprise-rules.js";
 import {
@@ -33,6 +35,20 @@ describe("enterprise review rules", () => {
     const steps = buildStepsForReview(["intake", "retrieve", "draft", "human_review"], 1);
     expect(steps.filter((s) => s.status === "completed").map((s) => s.name)).toEqual(["intake", "retrieve", "draft"]);
     expect(steps[steps.length - 1]).toEqual({ name: "human_review", status: "pending" });
+  });
+
+  it("resolves per-template plans (generation step + quality check) and falls back for unknown templates", () => {
+    expect(resolveTemplatePlan("knowledge_qa")).toMatchObject({ generationStep: "answer", qualityCheck: false, steps: ["intake", "retrieve", "answer", "human_review"] });
+    expect(resolveTemplatePlan("solution_proposal")).toMatchObject({ generationStep: "draft", qualityCheck: true });
+    expect(resolveTemplatePlan("document_review")).toMatchObject({ generationStep: "analyze", qualityCheck: true, steps: ["intake", "retrieve", "analyze", "quality_check", "human_review"] });
+    // 未知模板回落默认方案模板，保证旧数据可继续执行
+    expect(resolveTemplatePlan("legacy_custom")).toMatchObject({ generationStep: "draft", qualityCheck: true });
+    // 服务端（retrieve 返回）的提示优先于本地计划
+    expect(resolveTemplatePlan("knowledge_qa", { generationStep: "draft", qualityCheck: true }).qualityCheck).toBe(true);
+    // 修订轮次步骤构建不依赖硬编码 draft：问答模板的生成步骤是 answer
+    const answerSteps = buildStepsForReview(ENTERPRISE_TEMPLATE_PLANS.knowledge_qa.steps, 1, "answer");
+    expect(answerSteps.find((s) => s.name === "answer")?.status).toBe("completed");
+    expect(answerSteps[answerSteps.length - 1]).toEqual({ name: "human_review", status: "pending" });
   });
 });
 

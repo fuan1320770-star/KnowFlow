@@ -684,9 +684,21 @@ export async function getReviewDetail(reviewId: string): Promise<{ success: bool
 export interface WorkflowTemplate {
   id: string
   name: string
+  display_name?: string
   description: string
   steps: string[]
+  generation_step?: string
   review_required: boolean
+}
+
+export interface WorkflowQualityCheck {
+  template_id?: string
+  status: 'passed' | 'needs_revision' | 'skipped' | string
+  skipped?: boolean
+  checks?: Array<{ name: string; passed: boolean; detail: string }>
+  issues?: string[]
+  issue_count?: number
+  checked_at?: string
 }
 
 export interface WorkflowRun {
@@ -700,7 +712,7 @@ export interface WorkflowRun {
   created_at: string
   updated_at: string
   steps: Array<{ name: string; status: string }>
-  input: Record<string, unknown>
+  input: Record<string, unknown> & { draft?: string; quality_check?: WorkflowQualityCheck | null }
   approval?: { action: string; comment?: string; actor?: string; at?: string } | null
 }
 

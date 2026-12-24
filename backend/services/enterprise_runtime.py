@@ -1,7 +1,10 @@
 """企业审核流运行时（阶段 4）：TS Temporal Workflow 的内部回调实现（不依赖 LangGraph）。
 
 - `retrieve_for_run`：按运行所属部门 + 显式文档 ID 加载授权知识（受权限约束）；
-- `draft_for_run`：仅依据授权资料生成带 [document_id:chunk_id] 引用的结构化草稿（按修订轮次幂等，LLM 不可用可追溯回退）；
+- `draft_for_run`：按模板提示词（`TEMPLATES[template_id]["prompt"]`）仅依据授权资料生成带
+  [document_id:chunk_id] 引用的结构化内容（按修订轮次幂等，LLM 不可用按模板必需章节做可追溯回退）；
+- `quality_check_for_run`：对包含 `quality_check` 步骤的模板（方案提案 / 文档审查）执行确定性质量检查
+  （必需章节、引用标记、最小长度），结果写入 `input.quality_check` 供人工审核查看；
 - `record_awaiting`：写回等待人工审核状态（pending_review / pending_approval_round）并尽力飞书通知；
 - `apply_decision`：approve/revise/reject（同 request_id 幂等、旧轮次拒绝；修订超限转失败）；
 - `begin_revision` / `fail_run` / `cancel_run`：修订、失败与取消（终态幂等）。
@@ -12,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -22,6 +26,13 @@ logger = logging.getLogger(__name__)
 ENGINE_PYTHON = "python"
 ENGINE_TEMPORAL = "temporal"
 TERMINAL_STATUSES = ("completed", "rejected", "cancelled", "failed")
+
+DEFAULT_GENERATION_PROMPT = (
+    "你是企业知识助手。只能根据给定资料回答，不能补造资料。\n"
+    "输出简洁的结构化草稿，并在关键结论后保留 [document_id:chunk_id] 引用。\n"
+)
+CITATION_MARKER_RE = re.compile(r"\[[^\[\]\s]+:[^\[\]\s]+\]")
+QUALITY_MIN_CHARS = 60
 
 
 def _now() -> str:
@@ -74,12 +85,26 @@ def max_revision_rounds() -> int:
         return 3
 
 
+def _template_for_run(run: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    return enterprise_workflow.get_template(str(run.get("template_id") or ""))
+
+
 def _template_steps(run: Dict[str, Any]) -> List[str]:
-    template_id = run.get("template_id")
-    for item in enterprise_workflow.TEMPLATES:
-        if item["id"] == template_id:
-            return list(item["steps"])
+    template = _template_for_run(run)
+    if template:
+        return list(template["steps"])
     return [step.get("name", "") for step in (run.get("steps") or []) if step.get("name")] or ["intake", "human_review"]
+
+
+def _generation_step(run: Dict[str, Any]) -> str:
+    template = _template_for_run(run)
+    return str((template or {}).get("generation_step") or "draft")
+
+
+def _set_step_status(steps: List[Dict[str, Any]], name: str, status: str) -> None:
+    for step in steps:
+        if step.get("name") == name:
+            step["status"] = status
 
 
 def _steps_for_review(steps: List[str]) -> List[Dict[str, str]]:
@@ -157,47 +182,113 @@ def retrieve_for_run(run_id: str, *, tenant_id: str = "", topic: str = "", depar
         )
     except Exception:
         logger.debug("更新企业审核流运行步骤失败 run=%s", run_id, exc_info=True)
-    out: Dict[str, Any] = {"results": results, "degraded": degraded}
+    template = _template_for_run(run) or {}
+    out: Dict[str, Any] = {
+        "results": results, "degraded": degraded,
+        "template_id": str(run.get("template_id") or ""),
+        "generation_step": _generation_step(run),
+        "quality_check_enabled": "quality_check" in list(template.get("steps") or []),
+        "required_sections": [str(name) for name in (template.get("required_sections") or [])],
+    }
     if error:
         out["error"] = error
     return out
 
 
-# ── 草稿 ──
+# ── 生成（按模板提示词）/ 回退 / 质量检查 ──
 
 
-def _fallback_draft(citations: List[Dict[str, Any]]) -> str:
-    parts = []
-    for item in citations or []:
-        parts.append(
-            f"### {item.get('title', '知识片段')}\n{item.get('content', '')}\n"
-            f"来源：[{item.get('document_id', '')}:{item.get('chunk_id', '')}]"
-        )
-    return "\n\n".join(parts) or "当前用户权限范围内没有可验证资料，无法生成答案。"
-
-
-def _generate_draft(run: Dict[str, Any], topic: str, evidence_text: str, citations: List[Dict[str, Any]], feedback: str = "") -> Dict[str, Any]:
-    prompt = (
-        "你是企业知识助手。只能根据给定资料回答，不能补造资料。\n"
-        f"用户请求：{topic}\n\n资料：\n{evidence_text or '暂无授权资料'}\n\n"
-        + (f"审核修改意见：{feedback}\n\n" if feedback else "")
-        + "输出简洁的结构化草稿，并在关键结论后保留 [document_id:chunk_id] 引用。"
+def build_generation_prompt(
+    template: Optional[Dict[str, Any]],
+    topic: str,
+    evidence_text: str,
+    feedback: str = "",
+    quality_issues: Optional[List[str]] = None,
+) -> str:
+    """按模板提示词拼装生成请求；不同模板使用各自的角色、输出结构与必需章节。"""
+    header = str((template or {}).get("prompt") or DEFAULT_GENERATION_PROMPT).strip()
+    parts = [header, f"业务请求：{topic}", f"授权资料：\n{evidence_text or '暂无授权资料'}"]
+    if feedback:
+        parts.append(f"审核修改意见（请逐条回应并修改）：{feedback}")
+    if quality_issues:
+        parts.append("上一轮质量检查发现的问题（必须一并修正）：\n- " + "\n- ".join(quality_issues))
+    parts.append(
+        "再次提醒：只依据授权资料，不得补造资料；引用保留 [document_id:chunk_id] 形式；"
+        "只输出最终 Markdown 内容。"
     )
+    return "\n\n".join(parts)
+
+
+def fallback_draft(citations: List[Dict[str, Any]], template: Optional[Dict[str, Any]] = None) -> str:
+    """模型不可用时的可追溯回退：按模板必需章节输出授权资料原文摘录。"""
+    if not citations:
+        return "当前用户权限范围内没有可验证资料，无法生成答案。"
+    blocks = "\n\n".join(
+        f"### {item.get('title', '知识片段')}\n{item.get('content', '')}\n"
+        f"来源：[{item.get('document_id', '')}:{item.get('chunk_id', '')}]"
+        for item in citations
+    )
+    sections = [str(name) for name in ((template or {}).get("required_sections") or [])]
+    if not sections:
+        return blocks
+    parts = []
+    for index, name in enumerate(sections):
+        if index == len(sections) - 1:
+            parts.append(f"## {name}\n以下为授权资料原文摘录，引用已标注。（模型不可用，结论需人工审核补充）\n\n{blocks}")
+        else:
+            parts.append(f"## {name}\n（模型不可用，暂无自动生成内容，请人工审核时补充）")
+    return "\n\n".join(parts)
+
+
+def _fallback_draft(citations: List[Dict[str, Any]], template: Optional[Dict[str, Any]] = None) -> str:
+    return fallback_draft(citations, template)
+
+
+def _prior_quality_issues(run: Dict[str, Any]) -> List[str]:
+    input_data = run.get("input") or {}
+    quality = input_data.get("quality_check") or {}
+    if isinstance(quality, dict) and quality.get("status") == "needs_revision":
+        return [str(item) for item in (quality.get("issues") or [])]
+    return [str(item) for item in (input_data.get("quality_issues") or [])]
+
+
+def _clear_quality_state(input_data: Dict[str, Any]) -> None:
+    """返工重生成时清除上一轮质量检查结论，但保留问题清单供下一轮提示词修正。"""
+    quality = input_data.pop("quality_check", None)
+    if isinstance(quality, dict) and quality.get("issues"):
+        input_data["quality_issues"] = [str(item) for item in quality["issues"]]
+
+
+def _generate_draft(
+    run: Dict[str, Any],
+    topic: str,
+    evidence_text: str,
+    citations: List[Dict[str, Any]],
+    feedback: str = "",
+) -> Dict[str, Any]:
+    template = _template_for_run(run)
+    prompt = build_generation_prompt(template, topic, evidence_text, feedback=feedback, quality_issues=_prior_quality_issues(run))
     response = None
     source = "fallback"
     try:
-        from services import get_llm_service
+        from services import llm_service as llm_module
 
-        llm = get_llm_service()
+        llm = llm_module.get_llm_service()
         if llm is not None:
             response = llm.chat([{"role": "user", "content": prompt}], caller="enterprise_workflow")
             if response:
                 source = "llm"
     except Exception:
-        logger.exception("企业审核流草稿生成失败，使用可追溯回退内容")
+        logger.exception("企业审核流内容生成失败，使用可追溯回退内容")
     if not response:
-        response = _fallback_draft(citations)
-    return {"draft": response, "source": source, "degraded": source != "llm"}
+        response = fallback_draft(citations, template)
+    return {
+        "draft": response,
+        "source": source,
+        "degraded": source != "llm",
+        "template_id": str(run.get("template_id") or ""),
+        "generation_step": _generation_step(run),
+    }
 
 
 def draft_for_run(
@@ -220,7 +311,11 @@ def draft_for_run(
     cache_key = str(int(round_no or 0))
     if cache_key in drafts and isinstance(drafts[cache_key], dict) and drafts[cache_key].get("draft"):
         cached = drafts[cache_key]
-        return {"draft": cached.get("draft"), "source": cached.get("source", "cache"), "citations": cached.get("citations") or [], "degraded": False, "cached": True}
+        return {
+            "draft": cached.get("draft"), "source": cached.get("source", "cache"),
+            "citations": cached.get("citations") or [], "degraded": False, "cached": True,
+            "generation_step": _generation_step(run),
+        }
     topic = topic or str(input_data.get("topic") or run.get("name") or "")
     cite_list = citations if citations else list(input_data.get("citations") or [])
     if not evidence:
@@ -233,13 +328,109 @@ def draft_for_run(
     input_data["drafts"] = drafts
     input_data["draft"] = result["draft"]
     input_data["citations"] = cite_list
+    # 新一轮草稿覆盖了上一轮质量检查结论与问题清单
+    input_data.pop("quality_check", None)
+    input_data.pop("quality_issues", None)
+    steps = list(run.get("steps") or [])
+    generation_step = _generation_step(run)
+    _set_step_status(steps, "intake", "completed")
+    _set_step_status(steps, "retrieve", "completed")
+    _set_step_status(steps, generation_step, "completed")
     _store().update_execution(
         run_id,
-        current_step="draft",
+        current_step=generation_step,
         progress=max(int(run.get("progress") or 0), 60),
+        steps=steps,
         input=input_data,
     )
-    return {"draft": result["draft"], "source": result["source"], "citations": cite_list, "degraded": result["degraded"]}
+    return {
+        "draft": result["draft"], "source": result["source"], "citations": cite_list,
+        "degraded": result["degraded"], "template_id": result["template_id"],
+        "generation_step": generation_step,
+    }
+
+
+def evaluate_quality(template: Optional[Dict[str, Any]], draft: str, citations: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """确定性质量检查：必需章节、引用标记、最小长度。无 `quality_check` 步骤的模板返回 skipped。"""
+    template = template or {}
+    template_id = str(template.get("id") or "")
+    steps = list(template.get("steps") or [])
+    if "quality_check" not in steps:
+        return {"template_id": template_id, "status": "skipped", "skipped": True, "checks": [], "issues": []}
+    text = str(draft or "")
+    required = [str(name) for name in (template.get("required_sections") or [])]
+    headings = "\n".join(line for line in text.splitlines() if line.lstrip().startswith("#"))
+    missing = [name for name in required if name.lower() not in headings.lower()]
+    marker_count = len(CITATION_MARKER_RE.findall(text))
+    checks = [
+        {
+            "name": "required_sections",
+            "passed": not missing,
+            "detail": ("缺少必需章节：" + "、".join(missing)) if missing else "必需章节齐全（" + "、".join(required) + "）",
+        },
+        {
+            "name": "citations",
+            "passed": bool(marker_count) if citations else True,
+            "detail": (
+                (f"引用标记 {marker_count} 处" if marker_count else "草稿未标注任何 [document_id:chunk_id] 引用")
+                if citations else "没有授权资料可引用"
+            ),
+        },
+        {
+            "name": "length",
+            "passed": len(text.strip()) >= QUALITY_MIN_CHARS,
+            "detail": f"正文 {len(text.strip())} 字符（至少 {QUALITY_MIN_CHARS}）",
+        },
+    ]
+    issues = [f"{check['name']}：{check['detail']}" for check in checks if not check["passed"]]
+    return {
+        "template_id": template_id,
+        "status": "passed" if not issues else "needs_revision",
+        "skipped": False,
+        "checks": checks,
+        "issues": issues,
+        "issue_count": len(issues),
+        "checked_at": _now(),
+    }
+
+
+def quality_check_for_run(
+    run_id: str,
+    *,
+    tenant_id: str = "",
+    draft: str = "",
+    citations: Optional[List[Dict[str, Any]]] = None,
+    round_no: int = 0,
+    revision_round: int = 0,
+) -> Dict[str, Any]:
+    run = _load_run(run_id)
+    if not run:
+        return _error("run_not_found", "workflow run not found", 404)
+    if not _tenant_ok(run, tenant_id):
+        return _error("tenant_denied", "run tenant mismatch", 403)
+    if run.get("status") in TERMINAL_STATUSES:
+        return {"ok": True, "ignored": True, "status": run.get("status")}
+    template = _template_for_run(run)
+    input_data = dict(run.get("input") or {})
+    cite_list = citations if citations else list(input_data.get("citations") or [])
+    text = draft or str(input_data.get("draft") or "")
+    result = evaluate_quality(template, text, cite_list)
+    if result.get("skipped"):
+        return result
+    input_data["quality_check"] = result
+    steps = list(run.get("steps") or [])
+    _set_step_status(steps, "intake", "completed")
+    _set_step_status(steps, "retrieve", "completed")
+    _set_step_status(steps, _generation_step(run), "completed")
+    _set_step_status(steps, "quality_check", "completed")
+    _store().update_execution(
+        run_id,
+        current_step="quality_check",
+        progress=max(int(run.get("progress") or 0), 70),
+        steps=steps,
+        input=input_data,
+    )
+    return {**result, "ok": True, "round": int(round_no or 0), "revision_round": int(revision_round or 0)}
 
 
 # ── 等待审核 / 通知 ──
@@ -381,8 +572,9 @@ def apply_decision(
                        input={**(run.get("input") or {}), "error": "revision limit reached"})
         updated = _store().update_execution(run_id, **changes)
         return {"status": "revision_exhausted", "run": updated}
+    generation_step = _generation_step(run)
     for step in steps:
-        if step.get("name") == "draft":
+        if step.get("name") == generation_step:
             step["status"] = "running"
         elif step.get("name") == "human_review":
             step["status"] = "pending"
@@ -390,7 +582,13 @@ def apply_decision(
             step["status"] = "completed"
         else:
             step["status"] = "pending"
-    changes.update(status="running", current_step="draft", progress=60, steps=steps, revision_round=revision_round + 1)
+    revision_input = {**(run.get("input") or {})}
+    _clear_quality_state(revision_input)
+    changes.update(
+        status="running", current_step=generation_step, progress=60, steps=steps,
+        revision_round=revision_round + 1,
+        input=revision_input,
+    )
     updated = _store().update_execution(run_id, **changes)
     return {"status": "revising", "revision_round": revision_round + 1, "run": updated}
 
@@ -404,8 +602,9 @@ def begin_revision(run_id: str, *, tenant_id: str = "", revision_round: int = 0,
     if run.get("status") in TERMINAL_STATUSES:
         return {"ok": True, "ignored": True, "status": run.get("status")}
     steps = list(run.get("steps") or [])
+    generation_step = _generation_step(run)
     for step in steps:
-        if step.get("name") == "draft":
+        if step.get("name") == generation_step:
             step["status"] = "running"
         elif step.get("name") == "intake":
             step["status"] = "completed"
@@ -416,11 +615,12 @@ def begin_revision(run_id: str, *, tenant_id: str = "", revision_round: int = 0,
     updated = _store().update_execution(
         run_id,
         status="running",
-        current_step="draft",
+        current_step=generation_step,
         progress=60,
         revision_round=int(revision_round or run.get("revision_round") or 0),
         steps=steps,
         events=events,
+        input=(lambda data: (_clear_quality_state(data), data)[1])({**(run.get("input") or {})}),
     )
     return {"ok": True, "run": updated}
 

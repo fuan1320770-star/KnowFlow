@@ -20,6 +20,31 @@ export interface EnterpriseSignalState {
 
 export const ENTERPRISE_ACTIONS: ReadonlyArray<string> = ["approve", "revise", "reject"];
 
+/** 企业审核流模板计划（与 Python `services/enterprise_workflow.py` 的 TEMPLATES 对应）。 */
+export interface EnterpriseTemplatePlan {
+  id: string;
+  steps: string[];
+  generationStep: string;
+  qualityCheck: boolean;
+}
+
+export const ENTERPRISE_TEMPLATE_PLANS: Record<string, EnterpriseTemplatePlan> = {
+  knowledge_qa: { id: "knowledge_qa", steps: ["intake", "retrieve", "answer", "human_review"], generationStep: "answer", qualityCheck: false },
+  solution_proposal: { id: "solution_proposal", steps: ["intake", "retrieve", "draft", "quality_check", "human_review"], generationStep: "draft", qualityCheck: true },
+  document_review: { id: "document_review", steps: ["intake", "retrieve", "analyze", "quality_check", "human_review"], generationStep: "analyze", qualityCheck: true },
+};
+
+export const DEFAULT_ENTERPRISE_TEMPLATE = "solution_proposal";
+
+/** 按模板 ID 解析步骤计划；未知模板回落到默认模板，保证旧数据可继续执行。 */
+export function resolveTemplatePlan(templateId: string, hints?: { steps?: string[]; generationStep?: string; qualityCheck?: boolean }): EnterpriseTemplatePlan {
+  const base = ENTERPRISE_TEMPLATE_PLANS[templateId] || ENTERPRISE_TEMPLATE_PLANS[DEFAULT_ENTERPRISE_TEMPLATE];
+  const steps = hints?.steps && hints.steps.length ? hints.steps : base.steps;
+  const generationStep = hints?.generationStep || base.generationStep || steps.find((s) => s !== "intake" && s !== "retrieve" && s !== "quality_check" && s !== "human_review") || "draft";
+  const qualityCheck = hints?.qualityCheck !== undefined ? hints.qualityCheck : steps.includes("quality_check");
+  return { id: templateId || base.id, steps, generationStep, qualityCheck };
+}
+
 /** 处理审批 Signal：返回是否被接受（去重/旧轮次返回 false）。 */
 export function acceptEnterpriseSignal(state: EnterpriseSignalState, signal: {
   round: number;
@@ -44,15 +69,15 @@ export function acceptEnterpriseSignal(state: EnterpriseSignalState, signal: {
   return true;
 }
 
-/** 非人工审核步骤（与旧执行器一致：intake/retrieve/draft/analyze/quality_check 完成后等待人工审核）。 */
+/** 非人工审核步骤（intake/retrieve/answer/draft/analyze/quality_check 完成后等待人工审核）。 */
 export function nonReviewSteps(steps: string[]): string[] {
   return steps.filter((s) => s !== "human_review");
 }
 
-export function buildStepsForReview(steps: string[], revisionRound: number): Array<{ name: string; status: string }> {
+export function buildStepsForReview(steps: string[], revisionRound: number, generationStep = "draft"): Array<{ name: string; status: string }> {
   return steps.map((name) => {
     if (name === "human_review") return { name, status: "pending" };
-    if (name === "draft" && revisionRound > 0) return { name, status: "completed" };
+    if (name === generationStep && revisionRound > 0) return { name, status: "completed" };
     return { name, status: "completed" };
   });
 }

@@ -141,18 +141,35 @@ export const TOOLS: Record<string, ToolDefinition> = {
   enterprise_draft: {
     name: "enterprise_draft",
     version: "v1",
-    description: "企业审核流草稿：仅依据授权资料生成带 [document_id:chunk_id] 引用的结构化草稿（可追溯回退）",
+    description: "企业审核流内容生成：按模板提示词（知识问答/方案提案/文档审查）仅依据授权资料生成带 [document_id:chunk_id] 引用的结构化内容（可追溯回退）",
     argsSchema: {
       type: "object",
       properties: {
         run_id: { type: "string", minLength: 1, maxLength: 128 },
+        template_id: { type: "string", maxLength: 64 },
         topic: { type: "string", maxLength: 512 },
         evidence: { type: "string", maxLength: 200_000 },
       },
       required: ["run_id", "topic"],
     },
-    returns: "{ draft, source, citations, degraded }",
+    returns: "{ draft, source, citations, degraded, generation_step, template_id }",
     policy: { timeoutMs: 150_000, maxAttempts: 2, backoffBaseMs: 800, idempotent: true, sideEffect: false, requiredPermission: "generate:write" },
+  },
+  enterprise_quality_check: {
+    name: "enterprise_quality_check",
+    version: "v1",
+    description: "企业审核流质量检查（确定性规则）：必需章节、引用标记、最小长度；仅对含 quality_check 步骤的模板生效",
+    argsSchema: {
+      type: "object",
+      properties: {
+        run_id: { type: "string", minLength: 1, maxLength: 128 },
+        draft: { type: "string", maxLength: 200_000 },
+        round: { type: "number" },
+      },
+      required: ["run_id"],
+    },
+    returns: "{ template_id, status, skipped, checks: [{ name, passed, detail }], issues, issue_count }",
+    policy: { timeoutMs: 30_000, maxAttempts: 2, backoffBaseMs: 300, idempotent: true, sideEffect: false, requiredPermission: "generate:write" },
   },
   // ── 阶段 4：浏览器发布（账号隔离 / 显式确认 / 远端回执对账）──
   publish_account_resolve: {

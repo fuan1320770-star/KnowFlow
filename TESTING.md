@@ -173,7 +173,7 @@ Tests are categorized using pytest markers:
 - `frontend/__tests__/integration/components/KnowledgeBase.test.ts`, `frontend/__tests__/unit/EvaluationDashboard.ask.test.ts`
 
 ✅ **Workflow Workbench** (see `docs/workflow-workbench.md`)
-- `tests/test_workflow_routes.py`, `tests/test_workflow_phase4.py`, `tests/test_workflow_engine.py`, `workflow-ts/test/*.test.ts`
+- `tests/test_workflow_routes.py`, `tests/test_workflow_templates.py` (per-template prompts, generation steps, quality check, revise), `tests/test_workflow_phase4.py`, `tests/test_workflow_engine.py`, `workflow-ts/test/*.test.ts`, `frontend/__tests__/unit/WorkflowWorkbench.templates.test.ts`
 
 ### Writing New Tests
 

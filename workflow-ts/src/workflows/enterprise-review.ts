@@ -1,16 +1,29 @@
 /**
  * 企业审核流 Workflow（方案 §7 阶段 4 / §8.3 阶段 4）：替代 Python LangGraph
- * `enterprise_workflow_executor`（retrieve → draft → human_review，审批/修订/驳回/取消/修订轮次）。
+ * `enterprise_workflow_executor`（retrieve → 生成（按模板提示词）→ 可选 quality_check → human_review，
+ * 审批/修订/驳回/取消/修订轮次）。
  *
- * - Workflow 只做确定性调度；检索/草稿/状态写回与通知都在 Activity 内完成；
+ * - 模板决定步骤：knowledge_qa = retrieve → answer → human_review；
+ *   solution_proposal = retrieve → draft → quality_check → human_review；
+ *   document_review = retrieve → analyze → quality_check → human_review；
+ * - 提示词由 Python 按模板配置生成（draft Activity 携带 template_id）；质量检查是确定性规则，
+ *   结果写回运行实例的 input.quality_check，供人工审核查看；
+ * - Workflow 只做确定性调度；检索/生成/状态写回与通知都在 Activity 内完成；
  * - 审批 Signal 按 (round, request_id) 去重，旧轮次忽略（与博客主链路同一审批契约）；
- * - 修订（revise）产生新轮次重新生成草稿并再次等待审批，超过 max_rounds 转失败；
+ * - 修订（revise）产生新轮次重新生成并（若模板有 quality_check）重新检查，再次等待审批，超过 max_rounds 转失败；
  * - 取消：cancel Signal 或 Temporal 取消（等待审批期间直接回写 cancelled 终态）。
  */
 import { ApplicationFailure, condition, defineQuery, defineSignal, proxyActivities, setHandler } from "@temporalio/workflow";
 import type { ActivityOptions } from "@temporalio/workflow";
 import type { EnterpriseApprovalSignal, EnterpriseReviewInput } from "../contracts.js";
-import { acceptEnterpriseSignal, canRevise, ENTERPRISE_ACTIONS, type EnterpriseSignalState } from "./enterprise-rules.js";
+import {
+  acceptEnterpriseSignal,
+  canRevise,
+  resolveTemplatePlan,
+  ENTERPRISE_ACTIONS,
+  type EnterpriseSignalState,
+  type EnterpriseTemplatePlan,
+} from "./enterprise-rules.js";
 
 // 只在类型上引用 Activity 模块（workflow bundle 不会加载其实现）
 import type * as Activities from "../activities.js";
@@ -27,6 +40,7 @@ export const enterpriseStateQuery = defineQuery<{
 const {
   enterpriseRetrieveActivity,
   enterpriseDraftActivity,
+  enterpriseQualityCheckActivity,
   enterpriseRecordAwaitingActivity,
   enterpriseApplyDecisionActivity,
   enterpriseBeginRevisionActivity,
@@ -80,6 +94,8 @@ export async function enterpriseReviewWorkflow(input: EnterpriseReviewInput): Pr
   const draftStep = String(input.input?.draft || "");
   const timeoutSeconds = Math.max(1, Number(input.approval_timeout_seconds || 1800));
   const maxRounds = Math.max(1, Number(input.max_rounds || 3));
+  let plan: EnterpriseTemplatePlan = resolveTemplatePlan(String(input.template_id || ""));
+  const generationStep = () => plan.generationStep || "draft";
 
   try {
     // 1. 检索授权知识（按运行所属部门 + 显式文档 ID，服务端核验）
@@ -94,9 +110,14 @@ export async function enterpriseReviewWorkflow(input: EnterpriseReviewInput): Pr
       topic,
       department,
     });
+    plan = resolveTemplatePlan(String(input.template_id || ""), {
+      steps: plan.steps,
+      generationStep: retrieved.generation_step || plan.generationStep,
+      qualityCheck: retrieved.quality_check_enabled !== undefined ? Boolean(retrieved.quality_check_enabled) : plan.qualityCheck,
+    });
 
-    // 2. 草稿（首轮）+ 等待人工审核
-    state.stage = "draft";
+    // 2. 生成（按模板提示词，draft/answer/analyze 同一 Activity；首轮 + 每次修订轮次）
+    state.stage = generationStep();
     let draft = await enterpriseDraftActivity({
       run_id: input.run_id,
       workflow_id: input.workflow_id,
@@ -111,8 +132,27 @@ export async function enterpriseReviewWorkflow(input: EnterpriseReviewInput): Pr
     let draftText = String(draft.draft || draftStep || "");
 
     for (;;) {
-      state.round += 1;
-      const round = state.round;
+      const round = state.round + 1;
+
+      // 3. 可选质量检查（仅 quality_check 步骤的模板：方案提案 / 文档审查）
+      if (plan.qualityCheck) {
+        state.stage = "quality_check";
+        await enterpriseQualityCheckActivity({
+          run_id: input.run_id,
+          workflow_id: input.workflow_id,
+          tenant_id: input.tenant_id,
+          workspace_id: input.workspace_id,
+          user_id: input.user_id,
+          template_id: input.template_id,
+          draft: draftText,
+          citations: retrieved.results || [],
+          round,
+          revision_round: state.revisionRound,
+        });
+      }
+
+      // 4. 等待人工审核
+      state.round = round;
       state.awaitingRound = round;
       state.pendingDecision = null;
       state.stage = "human_review";
@@ -181,7 +221,7 @@ export async function enterpriseReviewWorkflow(input: EnterpriseReviewInput): Pr
         state.stage = "failed";
         return { status: "failed", run_id: input.run_id, error: "revision_exhausted" };
       }
-      // approve/revise 且状态为继续修订：新轮次重新生成草稿
+      // approve/revise 且状态为继续修订：新轮次重新生成（并重新质量检查）
       if (!canRevise(state.revisionRound, maxRounds)) {
         state.stage = "failed";
         await enterpriseFailActivity({
@@ -197,7 +237,7 @@ export async function enterpriseReviewWorkflow(input: EnterpriseReviewInput): Pr
         return { status: "failed", run_id: input.run_id, error: "revision_limit" };
       }
       state.revisionRound += 1;
-      state.stage = "draft";
+      state.stage = generationStep();
       await enterpriseBeginRevisionActivity({
         run_id: input.run_id,
         tenant_id: input.tenant_id,

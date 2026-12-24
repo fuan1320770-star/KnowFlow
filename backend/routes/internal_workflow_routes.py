@@ -343,6 +343,29 @@ def enterprise_draft():
     return jsonify(result), _error_status(result)
 
 
+@internal_workflow_bp.post("/enterprise/quality-check")
+def enterprise_quality_check():
+    denied = _verify_or_401()
+    if denied is not None:
+        return denied
+    from services import enterprise_runtime
+
+    data = _json_body()
+    run_id = str(data.get("run_id") or "")
+    if not run_id:
+        return jsonify({"success": False, "error": "run_id is required"}), 400
+    citations = data.get("citations") if isinstance(data.get("citations"), list) else None
+    result = enterprise_runtime.quality_check_for_run(
+        run_id,
+        tenant_id=str(data.get("tenant_id") or ""),
+        draft=str(data.get("draft") or ""),
+        citations=citations,
+        round_no=int(data.get("round") or 0),
+        revision_round=int(data.get("revision_round") or 0),
+    )
+    return jsonify(result), _error_status(result)
+
+
 @internal_workflow_bp.post("/enterprise/awaiting")
 def enterprise_awaiting():
     denied = _verify_or_401()

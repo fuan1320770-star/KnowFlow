@@ -191,6 +191,10 @@ export interface EnterpriseEvidence {
 export interface EnterpriseRetrieveResult {
   results: EnterpriseEvidence[];
   degraded?: boolean;
+  generation_step?: string;
+  quality_check_enabled?: boolean;
+  required_sections?: string[];
+  template_id?: string;
 }
 
 export interface EnterpriseDraftResult {
@@ -198,6 +202,24 @@ export interface EnterpriseDraftResult {
   source?: string;
   citations?: EnterpriseEvidence[];
   degraded?: boolean;
+  generation_step?: string;
+  template_id?: string;
+}
+
+export interface EnterpriseQualityCheckCheck {
+  name: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface EnterpriseQualityCheckResult {
+  template_id?: string;
+  status: string;
+  skipped?: boolean;
+  checks?: EnterpriseQualityCheckCheck[];
+  issues?: string[];
+  issue_count?: number;
+  checked_at?: string;
 }
 
 // ── 阶段 4：Stagehand 浏览器发布（账号隔离 / 发布确认 / 远端回执对账）──

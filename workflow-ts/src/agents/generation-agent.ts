@@ -197,8 +197,20 @@ async function executeToolCall<T>(
     return resp as unknown as T;
   }
   if (name === "enterprise_draft") {
-    const payload = { ...base, run_id: String(args.run_id ?? ""), topic: String(args.topic ?? ""), evidence: String(args.evidence ?? ""), round: Number(args.round ?? 0) };
+    const payload = {
+      ...base,
+      run_id: String(args.run_id ?? ""),
+      template_id: String(args.template_id ?? ""),
+      topic: String(args.topic ?? ""),
+      evidence: String(args.evidence ?? ""),
+      round: Number(args.round ?? 0),
+    };
     const resp = await callPython<Record<string, unknown>>("POST", "/internal/workflow/enterprise/draft", payload, effectiveCfg, idempotencyKey);
+    return resp as unknown as T;
+  }
+  if (name === "enterprise_quality_check") {
+    const payload = { ...base, run_id: String(args.run_id ?? ""), draft: String(args.draft ?? ""), round: Number(args.round ?? 0) };
+    const resp = await callPython<Record<string, unknown>>("POST", "/internal/workflow/enterprise/quality-check", payload, effectiveCfg, idempotencyKey);
     return resp as unknown as T;
   }
   if (name === "publish_account_resolve") {
