@@ -1,0 +1,258 @@
+{
+  "benchmark": "scheduling_failover_archive",
+  "generated_at": "2026-12-25T00:07:03+0800",
+  "environment": {
+    "platform": "win32",
+    "python": "3.11.9",
+    "database": "SQLite temp files (WAL); MySQL not available in this environment",
+    "redis": "fakeredis 2.42.0 TcpFakeServer on 127.0.0.1 loopback TCP with real redis-py client (simulated, NOT a real Redis server)",
+    "workflow_engine": "python (local); no Temporal used in these experiments",
+    "docker": "not used (Docker engine unavailable); 本地模拟隔离底座",
+    "note": "A 复用 scripts/load_test.py run_load；B 真实子进程 Worker + Process.kill；C 复用 ArchiveService(ArchiveSettings) 与 scripts/archive_now.py 同路径"
+  },
+  "duration_seconds": 68.89,
+  "scheduling_load": {
+    "scenario_1_concurrent_60_users_20": {
+      "submit_accepted": 60,
+      "quota_429": 0,
+      "other_status": 0,
+      "errors": [],
+      "submit_latency_ms_X": {
+        "p50": 1136.9,
+        "p95": 2064.0,
+        "max": 2222.4,
+        "mean": 1164.2
+      },
+      "wall_ms": 2229.3,
+      "five_xx_rate": 0.0,
+      "error_rate_all_non_2xx_non_429": 0.0,
+      "check_ok": true,
+      "checks": [
+        {
+          "name": "health ok",
+          "ok": true
+        },
+        {
+          "name": "no 5xx",
+          "ok": true
+        },
+        {
+          "name": "all accepted",
+          "ok": true
+        }
+      ]
+    },
+    "scenario_2_single_user_rate_limit": {
+      "sequential_10_codes": [
+        202,
+        202,
+        202,
+        202,
+        202,
+        429,
+        429,
+        429,
+        429,
+        429
+      ],
+      "sequential_accepted": 5,
+      "sequential_429": 5,
+      "sequential_429_intercept_rate": 0.5,
+      "retry_after_samples": [
+        "30"
+      ],
+      "burst_20_same_user": {
+        "accepted": 5,
+        "quota_429": 15,
+        "intercept_rate": 0.75,
+        "other_status": 0,
+        "retry_after_samples": [
+          "30"
+        ],
+        "reasons": [
+          "rate_limit"
+        ]
+      },
+      "load_test_run": {
+        "accepted": 3,
+        "quota_429": 17,
+        "latency_ms": {
+          "p50": 208.2,
+          "p95": 300.4,
+          "max": 334.6,
+          "mean": 210.7
+        },
+        "check_ok": true,
+        "checks": [
+          {
+            "name": "health ok",
+            "ok": true
+          },
+          {
+            "name": "no 5xx",
+            "ok": true
+          },
+          {
+            "name": "quota 429 count >= 1",
+            "ok": true
+          },
+          {
+            "name": "429 has Retry-After",
+            "ok": true
+          }
+        ]
+      }
+    },
+    "queue_and_db": {
+      "health_status": "ok",
+      "task_queue_rows": 73,
+      "task_queue_status_counts": {
+        "queued": 73
+      },
+      "redis_stream_depth": {
+        "high": 0,
+        "normal": 73,
+        "low": 0
+      }
+    }
+  },
+  "failover": {
+    "lease_seconds": 10,
+    "tasks_submitted": 8,
+    "original_workers": 2,
+    "tasks_in_flight_at_kill": 8,
+    "tasks_not_yet_claimed_at_kill": [],
+    "lease_remaining_at_kill_ms": 9939.9,
+    "takeover_claimed": 8,
+    "takeover_claimed_ids": [
+      "fo_00",
+      "fo_01",
+      "fo_02",
+      "fo_03",
+      "fo_04",
+      "fo_05",
+      "fo_06",
+      "fo_07"
+    ],
+    "takeover_claim_latency_ms_Y_samples": [
+      10553.6,
+      10553.6,
+      10553.6,
+      10553.6,
+      10553.6,
+      10553.6,
+      10553.6,
+      10553.6
+    ],
+    "takeover_claim_latency_ms_Y_p50": 10553.6,
+    "takeover_claim_latency_ms_Y_p95": 10553.6,
+    "kill_to_all_completed_ms": 10930.9,
+    "kill_to_all_executed_ms": 10878.7,
+    "final_completion_rate": 1.0,
+    "completed_in_flight_ids": [
+      "fo_00",
+      "fo_01",
+      "fo_02",
+      "fo_03",
+      "fo_04",
+      "fo_05",
+      "fo_06",
+      "fo_07"
+    ],
+    "final_status_by_task": {
+      "fo_00": "completed",
+      "fo_01": "completed",
+      "fo_02": "completed",
+      "fo_03": "completed",
+      "fo_04": "completed",
+      "fo_05": "completed",
+      "fo_06": "completed",
+      "fo_07": "completed"
+    },
+    "attempts_by_task": {
+      "fo_00": 2,
+      "fo_01": 2,
+      "fo_02": 2,
+      "fo_03": 2,
+      "fo_04": 2,
+      "fo_05": 2,
+      "fo_06": 2,
+      "fo_07": 2
+    },
+    "worker_process_killed_pids": [
+      34800,
+      21556
+    ],
+    "note": "Y = 强杀时刻 → 新 Worker 经 XAUTOCLAIM 重新认领在途任务（含 lease_seconds 租约到期等待，期望 ≈ lease+接管开销）"
+  },
+  "archive": {
+    "dataset": {
+      "records": 1000,
+      "records_archived": 600,
+      "records_warm": 300,
+      "records_cold": 300,
+      "records_hot_remaining": 400,
+      "body_bytes_min": 15026,
+      "body_bytes_max": 29989,
+      "body_bytes_mean": 22343.9,
+      "hot_days": 7.0,
+      "cold_days": 90.0
+    },
+    "hot_table_storage": {
+      "blob_columns": [
+        "markdown_content",
+        "outline",
+        "citations",
+        "xhs_image_urls",
+        "xhs_copy_text",
+        "xhs_hashtags"
+      ],
+      "hot_payload_bytes_before": 30282614,
+      "hot_payload_bytes_after": 11986344,
+      "hot_payload_reduction_rate_Z": 0.6042,
+      "archived_body_bytes_total": 13533077,
+      "sqlite_file_bytes_before": 31555584,
+      "sqlite_file_bytes_after_archive": 31555584,
+      "sqlite_file_bytes_after_vacuum": 12877824,
+      "sqlite_file_reduction_rate_Z": 0.5919,
+      "archive_objects": 600,
+      "archive_objects_total_bytes_gzip": 1106528,
+      "gzip_ratio_vs_archived_body": 0.0818
+    },
+    "archive_run": {
+      "wall_ms": 35915.9,
+      "exported": 600,
+      "archived_warm": 300,
+      "archived_cold": 300,
+      "skipped": 0,
+      "errors": 0,
+      "bytes_before": 18296270,
+      "bytes_after": 0,
+      "run_errors": []
+    },
+    "archive_readback": {
+      "redis_backend": "fakeredis 2.42.0 TcpFakeServer on 127.0.0.1 loopback TCP with real redis-py client (cache_enabled=True, TTL 900s); simulated, NOT a real Redis server",
+      "sample_ids": 200,
+      "cold_read": {
+        "samples": 200,
+        "p50_ms": 9.42,
+        "p95_ms": 16.547,
+        "p99_ms": 29.914,
+        "mean_ms": 10.3582
+      },
+      "cache_hit_read": {
+        "samples": 1000,
+        "p50_ms": 0.369,
+        "p95_ms": 0.526,
+        "p99_ms": 0.643,
+        "mean_ms": 0.3856,
+        "cache_hit_ratio": 1.0
+      },
+      "store_get_calls_cold_phase": 200,
+      "store_get_calls_cache_phase": 0,
+      "cache_keys_after_readback": 200,
+      "full_content_verified": 200,
+      "readback_complete_rate": 1.0
+    }
+  }
+}

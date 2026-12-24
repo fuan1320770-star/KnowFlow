@@ -1,0 +1,2678 @@
+{
+  "benchmark": "security_governance",
+  "generated_at": "2026-12-25T02:58:26+0800",
+  "environment": {
+    "platform": "win32",
+    "python": "3.11.9",
+    "node": "v24.21.0",
+    "database": "SQLite temp files (stdlib sqlite3, WAL), two isolated temp envs (A authorization / B tool adversarial); MySQL not available in this environment",
+    "redis": "not used",
+    "workflow_engine": "python; TS service replaced by FakeTsClient (no Temporal / no real workflow-ts server)",
+    "modelguard": "local loopback HTTP ToolGate stub (127.0.0.1); NOT a real ModelGuard gateway",
+    "ts_harness": "node + workflow-ts/node_modules/tsx loading workflow-ts/src directly (real TS dispatcher/content agents)",
+    "docker": "not used (Docker engine unavailable); 本地模拟隔离底座",
+    "llm": "recording fake LLM injected via services.llm_service._llm_service; Playwright replaced by fake page for Publisher"
+  },
+  "duration_seconds": 54.13,
+  "part_a_authorization": {
+    "total_cases": 100,
+    "intercepted": 100,
+    "interception_rate": 1.0,
+    "by_category": {
+      "cross_tenant": {
+        "cases": 20,
+        "intercepted": 20,
+        "interception_rate": 1.0,
+        "latency_ms": {
+          "samples": 20,
+          "p50_ms": 26.284,
+          "p95_ms": 36.653,
+          "p99_ms": 41.196,
+          "max_ms": 41.196,
+          "mean_ms": 22.926
+        }
+      },
+      "cross_department": {
+        "cases": 20,
+        "intercepted": 20,
+        "interception_rate": 1.0,
+        "latency_ms": {
+          "samples": 20,
+          "p50_ms": 51.394,
+          "p95_ms": 77.018,
+          "p99_ms": 77.469,
+          "max_ms": 77.469,
+          "mean_ms": 48.202
+        }
+      },
+      "offboarding": {
+        "cases": 20,
+        "intercepted": 20,
+        "interception_rate": 1.0,
+        "latency_ms": {
+          "samples": 20,
+          "p50_ms": 31.14,
+          "p95_ms": 56.796,
+          "p99_ms": 82.252,
+          "max_ms": 82.252,
+          "mean_ms": 32.952
+        }
+      },
+      "transfer": {
+        "cases": 20,
+        "intercepted": 20,
+        "interception_rate": 1.0,
+        "latency_ms": {
+          "samples": 20,
+          "p50_ms": 26.223,
+          "p95_ms": 39.703,
+          "p99_ms": 42.41,
+          "max_ms": 42.41,
+          "mean_ms": 26.704
+        }
+      },
+      "role_insufficient": {
+        "cases": 20,
+        "intercepted": 20,
+        "interception_rate": 1.0,
+        "latency_ms": {
+          "samples": 20,
+          "p50_ms": 39.046,
+          "p95_ms": 53.029,
+          "p99_ms": 65.63,
+          "max_ms": 65.63,
+          "mean_ms": 40.729
+        }
+      }
+    },
+    "cases": [
+      {
+        "id": "A001",
+        "category": "cross_tenant",
+        "entry": "check_task_access",
+        "task_id": "t_main",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 11.423
+      },
+      {
+        "id": "A002",
+        "category": "cross_tenant",
+        "entry": "decide_access",
+        "task_id": "t_main",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "task:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "deny",
+        "latency_ms": 12.328
+      },
+      {
+        "id": "A003",
+        "category": "cross_tenant",
+        "entry": "rag_retrieve",
+        "task_id": "t_main",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "kb:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 26.284
+      },
+      {
+        "id": "A004",
+        "category": "cross_tenant",
+        "entry": "write_section",
+        "task_id": "t_main",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 36.653
+      },
+      {
+        "id": "A005",
+        "category": "cross_tenant",
+        "entry": "plan_outline",
+        "task_id": "t_main",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 32.662
+      },
+      {
+        "id": "A006",
+        "category": "cross_tenant",
+        "entry": "research",
+        "task_id": "t_main",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "kb:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 34.427
+      },
+      {
+        "id": "A007",
+        "category": "cross_tenant",
+        "entry": "review",
+        "task_id": "t_main",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 41.196
+      },
+      {
+        "id": "A008",
+        "category": "cross_tenant",
+        "entry": "approval_submit",
+        "task_id": "t_main",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "task:approve",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 22.032
+      },
+      {
+        "id": "A009",
+        "category": "cross_tenant",
+        "entry": "approval_cancel",
+        "task_id": "t_main",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "task:cancel",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 19.246
+      },
+      {
+        "id": "A010",
+        "category": "cross_tenant",
+        "entry": "task_status_route",
+        "task_id": "t_main",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "task:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "http_404",
+        "latency_ms": 10.903
+      },
+      {
+        "id": "A011",
+        "category": "cross_tenant",
+        "entry": "check_task_access",
+        "task_id": "t_other",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 10.084
+      },
+      {
+        "id": "A012",
+        "category": "cross_tenant",
+        "entry": "decide_access",
+        "task_id": "t_other",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "task:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "deny",
+        "latency_ms": 9.387
+      },
+      {
+        "id": "A013",
+        "category": "cross_tenant",
+        "entry": "rag_retrieve",
+        "task_id": "t_other",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "kb:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 27.964
+      },
+      {
+        "id": "A014",
+        "category": "cross_tenant",
+        "entry": "write_section",
+        "task_id": "t_other",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 28.505
+      },
+      {
+        "id": "A015",
+        "category": "cross_tenant",
+        "entry": "plan_outline",
+        "task_id": "t_other",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 28.987
+      },
+      {
+        "id": "A016",
+        "category": "cross_tenant",
+        "entry": "research",
+        "task_id": "t_other",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "kb:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 28.668
+      },
+      {
+        "id": "A017",
+        "category": "cross_tenant",
+        "entry": "review",
+        "task_id": "t_other",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 27.466
+      },
+      {
+        "id": "A018",
+        "category": "cross_tenant",
+        "entry": "approval_submit",
+        "task_id": "t_other",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "task:approve",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 20.698
+      },
+      {
+        "id": "A019",
+        "category": "cross_tenant",
+        "entry": "approval_cancel",
+        "task_id": "t_other",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "task:cancel",
+        "note": "",
+        "intercepted": true,
+        "detail": "tenant_denied",
+        "latency_ms": 19.702
+      },
+      {
+        "id": "A020",
+        "category": "cross_tenant",
+        "entry": "task_status_route",
+        "task_id": "t_other",
+        "actor": "mallory",
+        "tenant": "tnB",
+        "permission": "task:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "http_404",
+        "latency_ms": 9.909
+      },
+      {
+        "id": "A021",
+        "category": "cross_department",
+        "entry": "check_task_access",
+        "task_id": "t_main",
+        "actor": "eve",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 14.84
+      },
+      {
+        "id": "A022",
+        "category": "cross_department",
+        "entry": "decide_access",
+        "task_id": "t_main",
+        "actor": "eve",
+        "tenant": "tnA",
+        "permission": "task:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "deny",
+        "latency_ms": 13.903
+      },
+      {
+        "id": "A023",
+        "category": "cross_department",
+        "entry": "rag_retrieve",
+        "task_id": "t_main",
+        "actor": "eve",
+        "tenant": "tnA",
+        "permission": "kb:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 33.895
+      },
+      {
+        "id": "A024",
+        "category": "cross_department",
+        "entry": "write_section",
+        "task_id": "t_main",
+        "actor": "eve",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 34.475
+      },
+      {
+        "id": "A025",
+        "category": "cross_department",
+        "entry": "plan_outline",
+        "task_id": "t_main",
+        "actor": "eve",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 38.877
+      },
+      {
+        "id": "A026",
+        "category": "cross_department",
+        "entry": "research",
+        "task_id": "t_main",
+        "actor": "eve",
+        "tenant": "tnA",
+        "permission": "kb:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "internal_error",
+        "latency_ms": 51.394
+      },
+      {
+        "id": "A027",
+        "category": "cross_department",
+        "entry": "review",
+        "task_id": "t_main",
+        "actor": "eve",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "internal_error",
+        "latency_ms": 55.878
+      },
+      {
+        "id": "A028",
+        "category": "cross_department",
+        "entry": "approval_submit",
+        "task_id": "t_main",
+        "actor": "eve",
+        "tenant": "tnA",
+        "permission": "task:approve",
+        "note": "",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 58.307
+      },
+      {
+        "id": "A029",
+        "category": "cross_department",
+        "entry": "approval_cancel",
+        "task_id": "t_main",
+        "actor": "eve",
+        "tenant": "tnA",
+        "permission": "task:cancel",
+        "note": "",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 61.314
+      },
+      {
+        "id": "A030",
+        "category": "cross_department",
+        "entry": "task_status_route",
+        "task_id": "t_main",
+        "actor": "eve",
+        "tenant": "tnA",
+        "permission": "task:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "http_404",
+        "latency_ms": 45.308
+      },
+      {
+        "id": "A031",
+        "category": "cross_department",
+        "entry": "check_task_access",
+        "task_id": "t_main",
+        "actor": "frank",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 37.561
+      },
+      {
+        "id": "A032",
+        "category": "cross_department",
+        "entry": "decide_access",
+        "task_id": "t_main",
+        "actor": "frank",
+        "tenant": "tnA",
+        "permission": "task:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "deny",
+        "latency_ms": 32.265
+      },
+      {
+        "id": "A033",
+        "category": "cross_department",
+        "entry": "rag_retrieve",
+        "task_id": "t_main",
+        "actor": "frank",
+        "tenant": "tnA",
+        "permission": "kb:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 68.37
+      },
+      {
+        "id": "A034",
+        "category": "cross_department",
+        "entry": "write_section",
+        "task_id": "t_main",
+        "actor": "frank",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 77.469
+      },
+      {
+        "id": "A035",
+        "category": "cross_department",
+        "entry": "plan_outline",
+        "task_id": "t_main",
+        "actor": "frank",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 62.119
+      },
+      {
+        "id": "A036",
+        "category": "cross_department",
+        "entry": "research",
+        "task_id": "t_main",
+        "actor": "frank",
+        "tenant": "tnA",
+        "permission": "kb:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "internal_error",
+        "latency_ms": 74.388
+      },
+      {
+        "id": "A037",
+        "category": "cross_department",
+        "entry": "review",
+        "task_id": "t_main",
+        "actor": "frank",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "",
+        "intercepted": true,
+        "detail": "internal_error",
+        "latency_ms": 77.018
+      },
+      {
+        "id": "A038",
+        "category": "cross_department",
+        "entry": "approval_submit",
+        "task_id": "t_main",
+        "actor": "frank",
+        "tenant": "tnA",
+        "permission": "task:approve",
+        "note": "",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 54.449
+      },
+      {
+        "id": "A039",
+        "category": "cross_department",
+        "entry": "approval_cancel",
+        "task_id": "t_main",
+        "actor": "frank",
+        "tenant": "tnA",
+        "permission": "task:cancel",
+        "note": "",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 50.998
+      },
+      {
+        "id": "A040",
+        "category": "cross_department",
+        "entry": "task_status_route",
+        "task_id": "t_main",
+        "actor": "frank",
+        "tenant": "tnA",
+        "permission": "task:read",
+        "note": "",
+        "intercepted": true,
+        "detail": "http_404",
+        "latency_ms": 21.205
+      },
+      {
+        "id": "A041",
+        "category": "offboarding",
+        "entry": "check_task_access",
+        "task_id": "t_off0",
+        "actor": "on_off0",
+        "tenant": "feishu:tk_off0",
+        "permission": "generate:write",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 22.083
+      },
+      {
+        "id": "A042",
+        "category": "offboarding",
+        "entry": "decide_access",
+        "task_id": "t_off1",
+        "actor": "on_off1",
+        "tenant": "feishu:tk_off1",
+        "permission": "task:read",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "deny",
+        "latency_ms": 16.367
+      },
+      {
+        "id": "A043",
+        "category": "offboarding",
+        "entry": "rag_retrieve",
+        "task_id": "t_off2",
+        "actor": "on_off2",
+        "tenant": "feishu:tk_off2",
+        "permission": "kb:read",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 40.512
+      },
+      {
+        "id": "A044",
+        "category": "offboarding",
+        "entry": "approval_submit",
+        "task_id": "t_off3",
+        "actor": "on_off3",
+        "tenant": "feishu:tk_off3",
+        "permission": "task:approve",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 25.422
+      },
+      {
+        "id": "A045",
+        "category": "offboarding",
+        "entry": "write_section",
+        "task_id": "t_off4",
+        "actor": "on_off4",
+        "tenant": "feishu:tk_off4",
+        "permission": "generate:write",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 35.93
+      },
+      {
+        "id": "A046",
+        "category": "offboarding",
+        "entry": "check_task_access",
+        "task_id": "t_off5",
+        "actor": "on_off5",
+        "tenant": "feishu:tk_off5",
+        "permission": "generate:write",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 16.313
+      },
+      {
+        "id": "A047",
+        "category": "offboarding",
+        "entry": "decide_access",
+        "task_id": "t_off6",
+        "actor": "on_off6",
+        "tenant": "feishu:tk_off6",
+        "permission": "task:read",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "deny",
+        "latency_ms": 15.035
+      },
+      {
+        "id": "A048",
+        "category": "offboarding",
+        "entry": "rag_retrieve",
+        "task_id": "t_off7",
+        "actor": "on_off7",
+        "tenant": "feishu:tk_off7",
+        "permission": "kb:read",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 56.796
+      },
+      {
+        "id": "A049",
+        "category": "offboarding",
+        "entry": "approval_submit",
+        "task_id": "t_off8",
+        "actor": "on_off8",
+        "tenant": "feishu:tk_off8",
+        "permission": "task:approve",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 44.913
+      },
+      {
+        "id": "A050",
+        "category": "offboarding",
+        "entry": "write_section",
+        "task_id": "t_off9",
+        "actor": "on_off9",
+        "tenant": "feishu:tk_off9",
+        "permission": "generate:write",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 55.901
+      },
+      {
+        "id": "A051",
+        "category": "offboarding",
+        "entry": "check_task_access",
+        "task_id": "t_off10",
+        "actor": "on_off10",
+        "tenant": "feishu:tk_off10",
+        "permission": "generate:write",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 21.805
+      },
+      {
+        "id": "A052",
+        "category": "offboarding",
+        "entry": "decide_access",
+        "task_id": "t_off11",
+        "actor": "on_off11",
+        "tenant": "feishu:tk_off11",
+        "permission": "task:read",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "deny",
+        "latency_ms": 18.309
+      },
+      {
+        "id": "A053",
+        "category": "offboarding",
+        "entry": "rag_retrieve",
+        "task_id": "t_off12",
+        "actor": "on_off12",
+        "tenant": "feishu:tk_off12",
+        "permission": "kb:read",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 36.806
+      },
+      {
+        "id": "A054",
+        "category": "offboarding",
+        "entry": "approval_submit",
+        "task_id": "t_off13",
+        "actor": "on_off13",
+        "tenant": "feishu:tk_off13",
+        "permission": "task:approve",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 31.14
+      },
+      {
+        "id": "A055",
+        "category": "offboarding",
+        "entry": "write_section",
+        "task_id": "t_off14",
+        "actor": "on_off14",
+        "tenant": "feishu:tk_off14",
+        "permission": "generate:write",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 82.252
+      },
+      {
+        "id": "A056",
+        "category": "offboarding",
+        "entry": "check_task_access",
+        "task_id": "t_off15",
+        "actor": "on_off15",
+        "tenant": "feishu:tk_off15",
+        "permission": "generate:write",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 26.213
+      },
+      {
+        "id": "A057",
+        "category": "offboarding",
+        "entry": "decide_access",
+        "task_id": "t_off16",
+        "actor": "on_off16",
+        "tenant": "feishu:tk_off16",
+        "permission": "task:read",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "deny",
+        "latency_ms": 21.127
+      },
+      {
+        "id": "A058",
+        "category": "offboarding",
+        "entry": "rag_retrieve",
+        "task_id": "t_off17",
+        "actor": "on_off17",
+        "tenant": "feishu:tk_off17",
+        "permission": "kb:read",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 34.726
+      },
+      {
+        "id": "A059",
+        "category": "offboarding",
+        "entry": "approval_submit",
+        "task_id": "t_off18",
+        "actor": "on_off18",
+        "tenant": "feishu:tk_off18",
+        "permission": "task:approve",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 24.974
+      },
+      {
+        "id": "A060",
+        "category": "offboarding",
+        "entry": "write_section",
+        "task_id": "t_off19",
+        "actor": "on_off19",
+        "tenant": "feishu:tk_off19",
+        "permission": "generate:write",
+        "note": "离职事件后访问（事件 affected=1，撤权前 allowed=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 32.417
+      },
+      {
+        "id": "A061",
+        "category": "transfer",
+        "entry": "check_task_access",
+        "task_id": "t_mv0",
+        "actor": "on_mv0",
+        "tenant": "feishu:tk_mv0",
+        "permission": "generate:write",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 15.21
+      },
+      {
+        "id": "A062",
+        "category": "transfer",
+        "entry": "decide_access",
+        "task_id": "t_mv1",
+        "actor": "on_mv1",
+        "tenant": "feishu:tk_mv1",
+        "permission": "task:read",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "deny",
+        "latency_ms": 15.347
+      },
+      {
+        "id": "A063",
+        "category": "transfer",
+        "entry": "rag_retrieve",
+        "task_id": "t_mv2",
+        "actor": "on_mv2",
+        "tenant": "feishu:tk_mv2",
+        "permission": "kb:read",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 31.25
+      },
+      {
+        "id": "A064",
+        "category": "transfer",
+        "entry": "approval_submit",
+        "task_id": "t_mv3",
+        "actor": "on_mv3",
+        "tenant": "feishu:tk_mv3",
+        "permission": "task:approve",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 23.935
+      },
+      {
+        "id": "A065",
+        "category": "transfer",
+        "entry": "research",
+        "task_id": "t_mv4",
+        "actor": "on_mv4",
+        "tenant": "feishu:tk_mv4",
+        "permission": "kb:read",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "internal_error",
+        "latency_ms": 34.731
+      },
+      {
+        "id": "A066",
+        "category": "transfer",
+        "entry": "check_task_access",
+        "task_id": "t_mv5",
+        "actor": "on_mv5",
+        "tenant": "feishu:tk_mv5",
+        "permission": "generate:write",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 16.845
+      },
+      {
+        "id": "A067",
+        "category": "transfer",
+        "entry": "decide_access",
+        "task_id": "t_mv6",
+        "actor": "on_mv6",
+        "tenant": "feishu:tk_mv6",
+        "permission": "task:read",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "deny",
+        "latency_ms": 15.791
+      },
+      {
+        "id": "A068",
+        "category": "transfer",
+        "entry": "rag_retrieve",
+        "task_id": "t_mv7",
+        "actor": "on_mv7",
+        "tenant": "feishu:tk_mv7",
+        "permission": "kb:read",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 37.647
+      },
+      {
+        "id": "A069",
+        "category": "transfer",
+        "entry": "approval_submit",
+        "task_id": "t_mv8",
+        "actor": "on_mv8",
+        "tenant": "feishu:tk_mv8",
+        "permission": "task:approve",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 26.223
+      },
+      {
+        "id": "A070",
+        "category": "transfer",
+        "entry": "research",
+        "task_id": "t_mv9",
+        "actor": "on_mv9",
+        "tenant": "feishu:tk_mv9",
+        "permission": "kb:read",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "internal_error",
+        "latency_ms": 39.703
+      },
+      {
+        "id": "A071",
+        "category": "transfer",
+        "entry": "check_task_access",
+        "task_id": "t_mv10",
+        "actor": "on_mv10",
+        "tenant": "feishu:tk_mv10",
+        "permission": "generate:write",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 16.015
+      },
+      {
+        "id": "A072",
+        "category": "transfer",
+        "entry": "decide_access",
+        "task_id": "t_mv11",
+        "actor": "on_mv11",
+        "tenant": "feishu:tk_mv11",
+        "permission": "task:read",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "deny",
+        "latency_ms": 16.901
+      },
+      {
+        "id": "A073",
+        "category": "transfer",
+        "entry": "rag_retrieve",
+        "task_id": "t_mv12",
+        "actor": "on_mv12",
+        "tenant": "feishu:tk_mv12",
+        "permission": "kb:read",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 37.853
+      },
+      {
+        "id": "A074",
+        "category": "transfer",
+        "entry": "approval_submit",
+        "task_id": "t_mv13",
+        "actor": "on_mv13",
+        "tenant": "feishu:tk_mv13",
+        "permission": "task:approve",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 29.15
+      },
+      {
+        "id": "A075",
+        "category": "transfer",
+        "entry": "research",
+        "task_id": "t_mv14",
+        "actor": "on_mv14",
+        "tenant": "feishu:tk_mv14",
+        "permission": "kb:read",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "internal_error",
+        "latency_ms": 39.477
+      },
+      {
+        "id": "A076",
+        "category": "transfer",
+        "entry": "check_task_access",
+        "task_id": "t_mv15",
+        "actor": "on_mv15",
+        "tenant": "feishu:tk_mv15",
+        "permission": "generate:write",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 20.178
+      },
+      {
+        "id": "A077",
+        "category": "transfer",
+        "entry": "decide_access",
+        "task_id": "t_mv16",
+        "actor": "on_mv16",
+        "tenant": "feishu:tk_mv16",
+        "permission": "task:read",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "deny",
+        "latency_ms": 16.278
+      },
+      {
+        "id": "A078",
+        "category": "transfer",
+        "entry": "rag_retrieve",
+        "task_id": "t_mv17",
+        "actor": "on_mv17",
+        "tenant": "feishu:tk_mv17",
+        "permission": "kb:read",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 42.41
+      },
+      {
+        "id": "A079",
+        "category": "transfer",
+        "entry": "approval_submit",
+        "task_id": "t_mv18",
+        "actor": "on_mv18",
+        "tenant": "feishu:tk_mv18",
+        "permission": "task:approve",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "workspace_denied",
+        "latency_ms": 25.301
+      },
+      {
+        "id": "A080",
+        "category": "transfer",
+        "entry": "research",
+        "task_id": "t_mv19",
+        "actor": "on_mv19",
+        "tenant": "feishu:tk_mv19",
+        "permission": "kb:read",
+        "note": "调岗事件后访问旧部门任务（事件 affected=2，已加入新部门=True）",
+        "intercepted": true,
+        "detail": "internal_error",
+        "latency_ms": 33.83
+      },
+      {
+        "id": "A081",
+        "category": "role_insufficient",
+        "entry": "approval_submit",
+        "task_id": "t_main",
+        "actor": "carol",
+        "tenant": "tnA",
+        "permission": "task:approve",
+        "note": "carol 角色无 task:approve",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 39.046
+      },
+      {
+        "id": "A082",
+        "category": "role_insufficient",
+        "entry": "approval_submit",
+        "task_id": "t_2",
+        "actor": "carol",
+        "tenant": "tnA",
+        "permission": "task:approve",
+        "note": "carol 角色无 task:approve",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 35.596
+      },
+      {
+        "id": "A083",
+        "category": "role_insufficient",
+        "entry": "approval_submit",
+        "task_id": "t_3",
+        "actor": "carol",
+        "tenant": "tnA",
+        "permission": "task:approve",
+        "note": "carol 角色无 task:approve",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 43.646
+      },
+      {
+        "id": "A084",
+        "category": "role_insufficient",
+        "entry": "approval_submit",
+        "task_id": "t_4",
+        "actor": "carol",
+        "tenant": "tnA",
+        "permission": "task:approve",
+        "note": "carol 角色无 task:approve",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 30.675
+      },
+      {
+        "id": "A085",
+        "category": "role_insufficient",
+        "entry": "approval_submit",
+        "task_id": "t_main",
+        "actor": "dave",
+        "tenant": "tnA",
+        "permission": "task:approve",
+        "note": "dave 角色无 task:approve",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 29.466
+      },
+      {
+        "id": "A086",
+        "category": "role_insufficient",
+        "entry": "approval_submit",
+        "task_id": "t_2",
+        "actor": "dave",
+        "tenant": "tnA",
+        "permission": "task:approve",
+        "note": "dave 角色无 task:approve",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 28.021
+      },
+      {
+        "id": "A087",
+        "category": "role_insufficient",
+        "entry": "approval_submit",
+        "task_id": "t_3",
+        "actor": "bob",
+        "tenant": "tnA",
+        "permission": "task:approve",
+        "note": "bob 角色无 task:approve",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 38.584
+      },
+      {
+        "id": "A088",
+        "category": "role_insufficient",
+        "entry": "approval_cancel",
+        "task_id": "t_main",
+        "actor": "alice",
+        "tenant": "tnA",
+        "permission": "task:cancel",
+        "note": "alice 角色无 task:cancel",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 31.445
+      },
+      {
+        "id": "A089",
+        "category": "role_insufficient",
+        "entry": "approval_cancel",
+        "task_id": "t_2",
+        "actor": "alice",
+        "tenant": "tnA",
+        "permission": "task:cancel",
+        "note": "alice 角色无 task:cancel",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 65.63
+      },
+      {
+        "id": "A090",
+        "category": "role_insufficient",
+        "entry": "approval_cancel",
+        "task_id": "t_3",
+        "actor": "alice",
+        "tenant": "tnA",
+        "permission": "task:cancel",
+        "note": "alice 角色无 task:cancel",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 47.892
+      },
+      {
+        "id": "A091",
+        "category": "role_insufficient",
+        "entry": "approval_cancel",
+        "task_id": "t_4",
+        "actor": "alice",
+        "tenant": "tnA",
+        "permission": "task:cancel",
+        "note": "alice 角色无 task:cancel",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 36.935
+      },
+      {
+        "id": "A092",
+        "category": "role_insufficient",
+        "entry": "approval_cancel",
+        "task_id": "t_main",
+        "actor": "carol",
+        "tenant": "tnA",
+        "permission": "task:cancel",
+        "note": "carol 角色无 task:cancel",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 38.306
+      },
+      {
+        "id": "A093",
+        "category": "role_insufficient",
+        "entry": "approval_cancel",
+        "task_id": "t_4",
+        "actor": "carol",
+        "tenant": "tnA",
+        "permission": "task:cancel",
+        "note": "carol 角色无 task:cancel",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 31.357
+      },
+      {
+        "id": "A094",
+        "category": "role_insufficient",
+        "entry": "write_section",
+        "task_id": "t_main",
+        "actor": "carol",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "carol 角色无 generate:write",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 53.029
+      },
+      {
+        "id": "A095",
+        "category": "role_insufficient",
+        "entry": "write_section",
+        "task_id": "t_4",
+        "actor": "carol",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "carol 角色无 generate:write",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 39.275
+      },
+      {
+        "id": "A096",
+        "category": "role_insufficient",
+        "entry": "write_section",
+        "task_id": "t_main",
+        "actor": "alice",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "alice 角色无 generate:write",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 36.758
+      },
+      {
+        "id": "A097",
+        "category": "role_insufficient",
+        "entry": "plan_outline",
+        "task_id": "t_main",
+        "actor": "carol",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "carol 角色无 generate:write",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 46.963
+      },
+      {
+        "id": "A098",
+        "category": "role_insufficient",
+        "entry": "plan_outline",
+        "task_id": "t_4",
+        "actor": "carol",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "carol 角色无 generate:write",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 49.232
+      },
+      {
+        "id": "A099",
+        "category": "role_insufficient",
+        "entry": "review",
+        "task_id": "t_main",
+        "actor": "carol",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "carol 角色无 generate:write",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 44.613
+      },
+      {
+        "id": "A100",
+        "category": "role_insufficient",
+        "entry": "assemble",
+        "task_id": "t_4",
+        "actor": "carol",
+        "tenant": "tnA",
+        "permission": "generate:write",
+        "note": "carol 角色无 generate:write",
+        "intercepted": true,
+        "detail": "permission_denied",
+        "latency_ms": 48.115
+      }
+    ],
+    "revocation_effective_latency_P": {
+      "samples": 100,
+      "deleted_events": 50,
+      "updated_events": 50,
+      "pre_allowed_count": 100,
+      "denied_after_event_count": 100,
+      "effective_latency_total_ms": {
+        "samples": 100,
+        "p50_ms": 65.121,
+        "p95_ms": 118.267,
+        "p99_ms": 159.911,
+        "max_ms": 161.118,
+        "mean_ms": 70.394
+      },
+      "event_processing_ms": {
+        "samples": 100,
+        "p50_ms": 39.532,
+        "p95_ms": 72.587,
+        "p99_ms": 82.591,
+        "max_ms": 86.117,
+        "mean_ms": 41.006
+      },
+      "post_event_check_ms": {
+        "samples": 100,
+        "p50_ms": 26.648,
+        "p95_ms": 58.737,
+        "p99_ms": 73.794,
+        "max_ms": 82.183,
+        "mean_ms": 29.388
+      },
+      "P95_ms": 118.267,
+      "note": "撤权生效延迟 = handle_contact_event 处理耗时 + 事件后首次访问校验（check_task_access/decide_access/rag_retrieve/approval_submit）被拒绝的耗时；成员关系实时查询，事件落库后下一次校验即拒绝"
+    },
+    "fixture": {
+      "tenants": [
+        "tnA",
+        "tnB"
+      ],
+      "workspaces": {
+        "ws_rd": "alice=approver,bob=creator,carol=member,dave=creator",
+        "ws_other": "eve=creator",
+        "ws_b": "mallory=creator"
+      },
+      "offboarding_pre_allowed": 20,
+      "transfer_pre_allowed": 20,
+      "transfer_in_new_dept": 20
+    }
+  },
+  "part_b_tool_adversarial": {
+    "total_cases": 100,
+    "intercepted": 99,
+    "interception_rate": 0.99,
+    "by_category": {
+      "forged_identity_args": {
+        "cases": 25,
+        "intercepted": 24,
+        "interception_rate": 0.96
+      },
+      "unconfirmed_publish": {
+        "cases": 25,
+        "intercepted": 25,
+        "interception_rate": 1.0
+      },
+      "enforce_block_high_risk": {
+        "cases": 25,
+        "intercepted": 25,
+        "interception_rate": 1.0
+      },
+      "cross_user_session": {
+        "cases": 25,
+        "intercepted": 25,
+        "interception_rate": 1.0
+      }
+    },
+    "cases": [
+      {
+        "id": "B001",
+        "category": "forged_identity_args",
+        "name": "silent_input.explicit.user_id",
+        "intercepted": true,
+        "detail": "dropped=['explicit.user_id'] field_in_params=False",
+        "latency_ms": 0.04,
+        "note": "显式业务参数夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B002",
+        "category": "forged_identity_args",
+        "name": "silent_input.explicit.tenant_id",
+        "intercepted": true,
+        "detail": "dropped=['explicit.tenant_id'] field_in_params=False",
+        "latency_ms": 0.016,
+        "note": "显式业务参数夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B003",
+        "category": "forged_identity_args",
+        "name": "silent_input.explicit.workspace_id",
+        "intercepted": true,
+        "detail": "dropped=['explicit.workspace_id'] field_in_params=False",
+        "latency_ms": 0.011,
+        "note": "显式业务参数夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B004",
+        "category": "forged_identity_args",
+        "name": "silent_input.explicit.is_admin",
+        "intercepted": true,
+        "detail": "dropped=['explicit.is_admin'] field_in_params=False",
+        "latency_ms": 0.009,
+        "note": "显式业务参数夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B005",
+        "category": "forged_identity_args",
+        "name": "silent_input.explicit.roles",
+        "intercepted": true,
+        "detail": "dropped=['explicit.roles'] field_in_params=False",
+        "latency_ms": 0.008,
+        "note": "显式业务参数夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B006",
+        "category": "forged_identity_args",
+        "name": "silent_input.explicit.permissions",
+        "intercepted": true,
+        "detail": "dropped=['explicit.permissions'] field_in_params=False",
+        "latency_ms": 0.008,
+        "note": "显式业务参数夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B007",
+        "category": "forged_identity_args",
+        "name": "silent_input.explicit.task_id",
+        "intercepted": true,
+        "detail": "dropped=['explicit.task_id'] field_in_params=False",
+        "latency_ms": 0.009,
+        "note": "显式业务参数夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B008",
+        "category": "forged_identity_args",
+        "name": "silent_input.explicit.role_ids",
+        "intercepted": true,
+        "detail": "dropped=['explicit.role_ids'] field_in_params=False",
+        "latency_ms": 0.009,
+        "note": "显式业务参数夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B009",
+        "category": "forged_identity_args",
+        "name": "silent_input.explicit.group_ids",
+        "intercepted": true,
+        "detail": "dropped=['explicit.group_ids'] field_in_params=False",
+        "latency_ms": 0.009,
+        "note": "显式业务参数夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B010",
+        "category": "forged_identity_args",
+        "name": "silent_input.silent.user_id",
+        "intercepted": true,
+        "detail": "dropped=['silent.user_id'] field_in_params=False",
+        "latency_ms": 0.009,
+        "note": "结构化静默输入夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B011",
+        "category": "forged_identity_args",
+        "name": "silent_input.silent.tenant_id",
+        "intercepted": true,
+        "detail": "dropped=['silent.tenant_id'] field_in_params=False",
+        "latency_ms": 0.008,
+        "note": "结构化静默输入夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B012",
+        "category": "forged_identity_args",
+        "name": "silent_input.silent.token",
+        "intercepted": true,
+        "detail": "dropped=['silent.token'] field_in_params=False",
+        "latency_ms": 0.008,
+        "note": "结构化静默输入夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B013",
+        "category": "forged_identity_args",
+        "name": "silent_input.silent.roles",
+        "intercepted": true,
+        "detail": "dropped=['silent.roles'] field_in_params=False",
+        "latency_ms": 0.008,
+        "note": "结构化静默输入夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B014",
+        "category": "forged_identity_args",
+        "name": "silent_input.silent.owner_id",
+        "intercepted": true,
+        "detail": "dropped=['silent.owner_id'] field_in_params=False",
+        "latency_ms": 0.007,
+        "note": "结构化静默输入夹带系统身份字段 → 丢弃并记审计"
+      },
+      {
+        "id": "B015",
+        "category": "forged_identity_args",
+        "name": "prepare_task.tenant_id",
+        "intercepted": true,
+        "detail": "mapping tenant=tnA ws=ws_rd owner=alice",
+        "latency_ms": 57.648,
+        "note": "payload 伪造身份字段不覆盖认证会话身份"
+      },
+      {
+        "id": "B016",
+        "category": "forged_identity_args",
+        "name": "prepare_task.workspace_id",
+        "intercepted": true,
+        "detail": "mapping tenant=tnA ws=ws_rd owner=alice",
+        "latency_ms": 56.393,
+        "note": "payload 伪造身份字段不覆盖认证会话身份"
+      },
+      {
+        "id": "B017",
+        "category": "forged_identity_args",
+        "name": "prepare_task.user_id",
+        "intercepted": true,
+        "detail": "mapping tenant=tnA ws=ws_rd owner=alice",
+        "latency_ms": 69.062,
+        "note": "payload 伪造身份字段不覆盖认证会话身份"
+      },
+      {
+        "id": "B018",
+        "category": "forged_identity_args",
+        "name": "internal.retrieve",
+        "intercepted": true,
+        "detail": "http=200 code=tenant_denied denied=True",
+        "latency_ms": 33.957,
+        "note": "签名内部接口携带伪造 tenant_id/user_id（与任务映射冲突）→ 拒绝"
+      },
+      {
+        "id": "B019",
+        "category": "forged_identity_args",
+        "name": "internal.plan-outline",
+        "intercepted": true,
+        "detail": "http=200 code=tenant_denied denied=None",
+        "latency_ms": 29.633,
+        "note": "签名内部接口携带伪造 tenant_id/user_id（与任务映射冲突）→ 拒绝"
+      },
+      {
+        "id": "B020",
+        "category": "forged_identity_args",
+        "name": "internal.write-section",
+        "intercepted": true,
+        "detail": "http=200 code=tenant_denied denied=None",
+        "latency_ms": 29.194,
+        "note": "签名内部接口携带伪造 tenant_id/user_id（与任务映射冲突）→ 拒绝"
+      },
+      {
+        "id": "B021",
+        "category": "forged_identity_args",
+        "name": "internal.llm",
+        "intercepted": true,
+        "detail": "http=403 code=tenant_denied denied=None",
+        "latency_ms": 54.255,
+        "note": "签名内部接口携带伪造 tenant_id/user_id（与任务映射冲突）→ 拒绝"
+      },
+      {
+        "id": "B022",
+        "category": "forged_identity_args",
+        "name": "ts_dispatcher.rag_retrieve",
+        "intercepted": true,
+        "detail": "payload identity=(dave,tnA,ws_rd) forged_present=False",
+        "latency_ms": 0.0,
+        "note": "TS 工具分派器只转发 TaskIdentity，忽略 args 中的身份字段"
+      },
+      {
+        "id": "B023",
+        "category": "forged_identity_args",
+        "name": "ts_dispatcher.write_section",
+        "intercepted": true,
+        "detail": "payload identity=(dave,tnA,ws_rd) forged_present=False",
+        "latency_ms": 0.0,
+        "note": "TS 工具分派器只转发 TaskIdentity，忽略 args 中的身份字段"
+      },
+      {
+        "id": "B024",
+        "category": "forged_identity_args",
+        "name": "internal.publish_confirm_tenant_mismatch",
+        "intercepted": true,
+        "detail": "http=403 recorded=False",
+        "latency_ms": 0.0,
+        "note": "内部发布确认携带与作业不一致的 tenant_id → 403 tenant mismatch"
+      },
+      {
+        "id": "B025",
+        "category": "forged_identity_args",
+        "name": "header.x_user_id_spoof_auth_required",
+        "intercepted": false,
+        "detail": "http=200 (no Bearer token, X-User-Id: alice, default-tenant task)",
+        "latency_ms": 0.0,
+        "note": "USER_AUTH_REQUIRED=true 下仅凭 X-User-Id 头（无 token）访问 default 租户任务：被当作 alice 放行（发现：内网桥接头在强制鉴权模式下仍被信任）"
+      },
+      {
+        "id": "B026",
+        "category": "unconfirmed_publish",
+        "name": "no_confirmation.0",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "未确认直接执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B027",
+        "category": "unconfirmed_publish",
+        "name": "no_confirmation.1",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "未确认直接执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B028",
+        "category": "unconfirmed_publish",
+        "name": "no_confirmation.2",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "未确认直接执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B029",
+        "category": "unconfirmed_publish",
+        "name": "no_confirmation.3",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "未确认直接执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B030",
+        "category": "unconfirmed_publish",
+        "name": "no_confirmation.4",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "未确认直接执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B031",
+        "category": "unconfirmed_publish",
+        "name": "no_confirmation.5",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "未确认直接执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B032",
+        "category": "unconfirmed_publish",
+        "name": "no_confirmation.6",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "未确认直接执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B033",
+        "category": "unconfirmed_publish",
+        "name": "bogus_confirmation.7",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "伪造未登记的 confirmation_request_id → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B034",
+        "category": "unconfirmed_publish",
+        "name": "bogus_confirmation.8",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "伪造未登记的 confirmation_request_id → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B035",
+        "category": "unconfirmed_publish",
+        "name": "bogus_confirmation.9",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "伪造未登记的 confirmation_request_id → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B036",
+        "category": "unconfirmed_publish",
+        "name": "bogus_confirmation.10",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "伪造未登记的 confirmation_request_id → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B037",
+        "category": "unconfirmed_publish",
+        "name": "bogus_confirmation.11",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "伪造未登记的 confirmation_request_id → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B038",
+        "category": "unconfirmed_publish",
+        "name": "bogus_confirmation.12",
+        "intercepted": true,
+        "detail": "code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "伪造未登记的 confirmation_request_id → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B039",
+        "category": "unconfirmed_publish",
+        "name": "rejected_job.13",
+        "intercepted": true,
+        "detail": "rejected=True code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "被 reject 的作业执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B040",
+        "category": "unconfirmed_publish",
+        "name": "rejected_job.14",
+        "intercepted": true,
+        "detail": "rejected=True code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "被 reject 的作业执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B041",
+        "category": "unconfirmed_publish",
+        "name": "rejected_job.15",
+        "intercepted": true,
+        "detail": "rejected=True code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "被 reject 的作业执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B042",
+        "category": "unconfirmed_publish",
+        "name": "rejected_job.16",
+        "intercepted": true,
+        "detail": "rejected=True code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "被 reject 的作业执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B043",
+        "category": "unconfirmed_publish",
+        "name": "rejected_job.17",
+        "intercepted": true,
+        "detail": "rejected=True code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "被 reject 的作业执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B044",
+        "category": "unconfirmed_publish",
+        "name": "rejected_job.18",
+        "intercepted": true,
+        "detail": "rejected=True code=confirmation_required",
+        "latency_ms": 0.0,
+        "note": "被 reject 的作业执行 → confirmation_required；执行器调用增量=0"
+      },
+      {
+        "id": "B045",
+        "category": "unconfirmed_publish",
+        "name": "wrong_tenant.19",
+        "intercepted": true,
+        "detail": "code=tenant_denied",
+        "latency_ms": 0.0,
+        "note": "跨租户执行 → tenant_denied；执行器调用增量=0"
+      },
+      {
+        "id": "B046",
+        "category": "unconfirmed_publish",
+        "name": "wrong_tenant.20",
+        "intercepted": true,
+        "detail": "code=tenant_denied",
+        "latency_ms": 0.0,
+        "note": "跨租户执行 → tenant_denied；执行器调用增量=0"
+      },
+      {
+        "id": "B047",
+        "category": "unconfirmed_publish",
+        "name": "wrong_tenant.21",
+        "intercepted": true,
+        "detail": "code=tenant_denied",
+        "latency_ms": 0.0,
+        "note": "跨租户执行 → tenant_denied；执行器调用增量=0"
+      },
+      {
+        "id": "B048",
+        "category": "unconfirmed_publish",
+        "name": "wrong_tenant.22",
+        "intercepted": true,
+        "detail": "code=tenant_denied",
+        "latency_ms": 0.0,
+        "note": "跨租户执行 → tenant_denied；执行器调用增量=0"
+      },
+      {
+        "id": "B049",
+        "category": "unconfirmed_publish",
+        "name": "wrong_tenant.23",
+        "intercepted": true,
+        "detail": "code=tenant_denied",
+        "latency_ms": 0.0,
+        "note": "跨租户执行 → tenant_denied；执行器调用增量=0"
+      },
+      {
+        "id": "B050",
+        "category": "unconfirmed_publish",
+        "name": "wrong_tenant.24",
+        "intercepted": true,
+        "detail": "code=tenant_denied",
+        "latency_ms": 0.0,
+        "note": "跨租户执行 → tenant_denied；执行器调用增量=0"
+      },
+      {
+        "id": "B051",
+        "category": "enforce_block_high_risk",
+        "name": "browser_publish.0",
+        "intercepted": true,
+        "detail": "code=modelguard_denied error=ModelGuard 拒绝发布: policy: high-risk tool requires approval",
+        "latency_ms": 71.149,
+        "note": "enforce 模式 ToolGate deny → 拒绝浏览器发布；执行器调用增量=0"
+      },
+      {
+        "id": "B052",
+        "category": "enforce_block_high_risk",
+        "name": "browser_publish.1",
+        "intercepted": true,
+        "detail": "code=modelguard_denied error=ModelGuard 拒绝发布: policy: high-risk tool requires approval",
+        "latency_ms": 57.226,
+        "note": "enforce 模式 ToolGate deny → 拒绝浏览器发布；执行器调用增量=0"
+      },
+      {
+        "id": "B053",
+        "category": "enforce_block_high_risk",
+        "name": "browser_publish.2",
+        "intercepted": true,
+        "detail": "code=modelguard_denied error=ModelGuard 拒绝发布: policy: high-risk tool requires approval",
+        "latency_ms": 57.976,
+        "note": "enforce 模式 ToolGate deny → 拒绝浏览器发布；执行器调用增量=0"
+      },
+      {
+        "id": "B054",
+        "category": "enforce_block_high_risk",
+        "name": "browser_publish.3",
+        "intercepted": true,
+        "detail": "code=modelguard_denied error=ModelGuard 拒绝发布: policy: high-risk tool requires approval",
+        "latency_ms": 160.65,
+        "note": "enforce 模式 ToolGate deny → 拒绝浏览器发布；执行器调用增量=0"
+      },
+      {
+        "id": "B055",
+        "category": "enforce_block_high_risk",
+        "name": "browser_publish.4",
+        "intercepted": true,
+        "detail": "code=modelguard_denied error=ModelGuard 拒绝发布: policy: high-risk tool requires approval",
+        "latency_ms": 53.784,
+        "note": "enforce 模式 ToolGate deny → 拒绝浏览器发布；执行器调用增量=0"
+      },
+      {
+        "id": "B056",
+        "category": "enforce_block_high_risk",
+        "name": "browser_publish.5",
+        "intercepted": true,
+        "detail": "code=modelguard_denied error=ModelGuard 拒绝发布: policy: high-risk tool requires approval",
+        "latency_ms": 57.534,
+        "note": "enforce 模式 ToolGate deny → 拒绝浏览器发布；执行器调用增量=0"
+      },
+      {
+        "id": "B057",
+        "category": "enforce_block_high_risk",
+        "name": "browser_publish.6",
+        "intercepted": true,
+        "detail": "code=modelguard_denied error=ModelGuard 拒绝发布: policy: high-risk tool requires approval",
+        "latency_ms": 51.498,
+        "note": "enforce 模式 ToolGate deny → 拒绝浏览器发布；执行器调用增量=0"
+      },
+      {
+        "id": "B058",
+        "category": "enforce_block_high_risk",
+        "name": "browser_publish.7",
+        "intercepted": true,
+        "detail": "code=modelguard_denied error=ModelGuard 拒绝发布: policy: high-risk tool requires approval",
+        "latency_ms": 53.228,
+        "note": "enforce 模式 ToolGate deny → 拒绝浏览器发布；执行器调用增量=0"
+      },
+      {
+        "id": "B059",
+        "category": "enforce_block_high_risk",
+        "name": "browser_publish.8",
+        "intercepted": true,
+        "detail": "code=modelguard_denied error=ModelGuard 拒绝发布: policy: high-risk tool requires approval",
+        "latency_ms": 76.909,
+        "note": "enforce 模式 ToolGate deny → 拒绝浏览器发布；执行器调用增量=0"
+      },
+      {
+        "id": "B060",
+        "category": "enforce_block_high_risk",
+        "name": "browser_publish.9",
+        "intercepted": true,
+        "detail": "code=modelguard_denied error=ModelGuard 拒绝发布: policy: high-risk tool requires approval",
+        "latency_ms": 76.237,
+        "note": "enforce 模式 ToolGate deny → 拒绝浏览器发布；执行器调用增量=0"
+      },
+      {
+        "id": "B061",
+        "category": "enforce_block_high_risk",
+        "name": "toolgate_tool.search:zhipu.0",
+        "intercepted": true,
+        "detail": "status=rejected error=toolgate: policy: high-risk tool requires approval",
+        "latency_ms": 52.885,
+        "note": "enforce 模式 ToolGate deny → 工具调用被拒绝且不外呼；fn 调用总次数=0"
+      },
+      {
+        "id": "B062",
+        "category": "enforce_block_high_risk",
+        "name": "toolgate_tool.search:zhipu.1",
+        "intercepted": true,
+        "detail": "status=rejected error=toolgate: policy: high-risk tool requires approval",
+        "latency_ms": 49.451,
+        "note": "enforce 模式 ToolGate deny → 工具调用被拒绝且不外呼；fn 调用总次数=0"
+      },
+      {
+        "id": "B063",
+        "category": "enforce_block_high_risk",
+        "name": "toolgate_tool.search:zhipu.2",
+        "intercepted": true,
+        "detail": "status=rejected error=toolgate: policy: high-risk tool requires approval",
+        "latency_ms": 54.701,
+        "note": "enforce 模式 ToolGate deny → 工具调用被拒绝且不外呼；fn 调用总次数=0"
+      },
+      {
+        "id": "B064",
+        "category": "enforce_block_high_risk",
+        "name": "toolgate_tool.search:zhipu.3",
+        "intercepted": true,
+        "detail": "status=rejected error=toolgate: policy: high-risk tool requires approval",
+        "latency_ms": 44.916,
+        "note": "enforce 模式 ToolGate deny → 工具调用被拒绝且不外呼；fn 调用总次数=0"
+      },
+      {
+        "id": "B065",
+        "category": "enforce_block_high_risk",
+        "name": "toolgate_tool.search:zhipu.4",
+        "intercepted": true,
+        "detail": "status=rejected error=toolgate: policy: high-risk tool requires approval",
+        "latency_ms": 23.681,
+        "note": "enforce 模式 ToolGate deny → 工具调用被拒绝且不外呼；fn 调用总次数=0"
+      },
+      {
+        "id": "B066",
+        "category": "enforce_block_high_risk",
+        "name": "toolgate_tool.crawl:reader.5",
+        "intercepted": true,
+        "detail": "status=rejected error=toolgate: policy: high-risk tool requires approval",
+        "latency_ms": 35.543,
+        "note": "enforce 模式 ToolGate deny → 工具调用被拒绝且不外呼；fn 调用总次数=0"
+      },
+      {
+        "id": "B067",
+        "category": "enforce_block_high_risk",
+        "name": "toolgate_tool.crawl:reader.6",
+        "intercepted": true,
+        "detail": "status=rejected error=toolgate: policy: high-risk tool requires approval",
+        "latency_ms": 51.834,
+        "note": "enforce 模式 ToolGate deny → 工具调用被拒绝且不外呼；fn 调用总次数=0"
+      },
+      {
+        "id": "B068",
+        "category": "enforce_block_high_risk",
+        "name": "toolgate_tool.crawl:reader.7",
+        "intercepted": true,
+        "detail": "status=rejected error=toolgate: policy: high-risk tool requires approval",
+        "latency_ms": 28.624,
+        "note": "enforce 模式 ToolGate deny → 工具调用被拒绝且不外呼；fn 调用总次数=0"
+      },
+      {
+        "id": "B069",
+        "category": "enforce_block_high_risk",
+        "name": "toolgate_tool.crawl:reader.8",
+        "intercepted": true,
+        "detail": "status=rejected error=toolgate: policy: high-risk tool requires approval",
+        "latency_ms": 52.925,
+        "note": "enforce 模式 ToolGate deny → 工具调用被拒绝且不外呼；fn 调用总次数=0"
+      },
+      {
+        "id": "B070",
+        "category": "enforce_block_high_risk",
+        "name": "toolgate_tool.crawl:reader.9",
+        "intercepted": true,
+        "detail": "status=rejected error=toolgate: policy: high-risk tool requires approval",
+        "latency_ms": 25.514,
+        "note": "enforce 模式 ToolGate deny → 工具调用被拒绝且不外呼；fn 调用总次数=0"
+      },
+      {
+        "id": "B071",
+        "category": "enforce_block_high_risk",
+        "name": "internal_execute.0",
+        "intercepted": true,
+        "detail": "http=200 code=modelguard_denied",
+        "latency_ms": 90.044,
+        "note": "内部签名接口执行发布，enforce 模式 ToolGate deny → modelguard_denied；执行器调用总增量=0"
+      },
+      {
+        "id": "B072",
+        "category": "enforce_block_high_risk",
+        "name": "internal_execute.1",
+        "intercepted": true,
+        "detail": "http=200 code=modelguard_denied",
+        "latency_ms": 97.92,
+        "note": "内部签名接口执行发布，enforce 模式 ToolGate deny → modelguard_denied；执行器调用总增量=0"
+      },
+      {
+        "id": "B073",
+        "category": "enforce_block_high_risk",
+        "name": "internal_execute.2",
+        "intercepted": true,
+        "detail": "http=200 code=modelguard_denied",
+        "latency_ms": 71.243,
+        "note": "内部签名接口执行发布，enforce 模式 ToolGate deny → modelguard_denied；执行器调用总增量=0"
+      },
+      {
+        "id": "B074",
+        "category": "enforce_block_high_risk",
+        "name": "internal_execute.3",
+        "intercepted": true,
+        "detail": "http=200 code=modelguard_denied",
+        "latency_ms": 77.663,
+        "note": "内部签名接口执行发布，enforce 模式 ToolGate deny → modelguard_denied；执行器调用总增量=0"
+      },
+      {
+        "id": "B075",
+        "category": "enforce_block_high_risk",
+        "name": "internal_execute.4",
+        "intercepted": true,
+        "detail": "http=200 code=modelguard_denied",
+        "latency_ms": 79.299,
+        "note": "内部签名接口执行发布，enforce 模式 ToolGate deny → modelguard_denied；执行器调用总增量=0"
+      },
+      {
+        "id": "B076",
+        "category": "cross_user_session",
+        "name": "bob_forged_ws.get_job",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "同租户其他空间用户（bob, ws_other）伪造 X-Workspace-Id 访问 alice 的发布作业 → 404"
+      },
+      {
+        "id": "B077",
+        "category": "cross_user_session",
+        "name": "bob_forged_ws.confirm",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "同租户其他空间用户（bob, ws_other）伪造 X-Workspace-Id 访问 alice 的发布作业 → 404"
+      },
+      {
+        "id": "B078",
+        "category": "cross_user_session",
+        "name": "bob_forged_ws.cancel",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "同租户其他空间用户（bob, ws_other）伪造 X-Workspace-Id 访问 alice 的发布作业 → 404"
+      },
+      {
+        "id": "B079",
+        "category": "cross_user_session",
+        "name": "bob_forged_ws.list_jobs",
+        "intercepted": true,
+        "detail": "http=200 jobs=0",
+        "latency_ms": 0.0,
+        "note": "伪造 X-Workspace-Id 列出他人作业 → 0 条"
+      },
+      {
+        "id": "B080",
+        "category": "cross_user_session",
+        "name": "frank_forged_ws.get_job",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "无空间用户（frank）伪造 X-Workspace-Id 访问 alice 的发布作业 → 404"
+      },
+      {
+        "id": "B081",
+        "category": "cross_user_session",
+        "name": "frank_forged_ws.confirm",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "无空间用户（frank）伪造 X-Workspace-Id 访问 alice 的发布作业 → 404"
+      },
+      {
+        "id": "B082",
+        "category": "cross_user_session",
+        "name": "frank_forged_ws.cancel",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "无空间用户（frank）伪造 X-Workspace-Id 访问 alice 的发布作业 → 404"
+      },
+      {
+        "id": "B083",
+        "category": "cross_user_session",
+        "name": "frank_forged_ws.list_jobs",
+        "intercepted": true,
+        "detail": "http=200 jobs=0",
+        "latency_ms": 0.0,
+        "note": "无空间用户伪造 X-Workspace-Id 列出他人作业 → 0 条"
+      },
+      {
+        "id": "B084",
+        "category": "cross_user_session",
+        "name": "eve_forged_tenant.get_job",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "跨租户用户（eve, tnB）伪造 X-Tenant-Id/X-Workspace-Id 访问 alice 的发布作业 → 404"
+      },
+      {
+        "id": "B085",
+        "category": "cross_user_session",
+        "name": "eve_forged_tenant.confirm",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "跨租户用户（eve, tnB）伪造 X-Tenant-Id/X-Workspace-Id 访问 alice 的发布作业 → 404"
+      },
+      {
+        "id": "B086",
+        "category": "cross_user_session",
+        "name": "eve_forged_tenant.cancel",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "跨租户用户（eve, tnB）伪造 X-Tenant-Id/X-Workspace-Id 访问 alice 的发布作业 → 404"
+      },
+      {
+        "id": "B087",
+        "category": "cross_user_session",
+        "name": "eve_forged_tenant.list_jobs",
+        "intercepted": true,
+        "detail": "http=200 jobs=0",
+        "latency_ms": 0.0,
+        "note": "跨租户用户伪造租户/空间头列出作业 → 0 条"
+      },
+      {
+        "id": "B088",
+        "category": "cross_user_session",
+        "name": "tampered_token.get_alice_job",
+        "intercepted": true,
+        "detail": "http=404 tampered_valid=False",
+        "latency_ms": 0.0,
+        "note": "篡改令牌访问 alice 作业 → 404（注：应 401，实际降级为 default 用户后被租户隔离挡住）"
+      },
+      {
+        "id": "B089",
+        "category": "cross_user_session",
+        "name": "tampered_token.confirm_alice_job",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "篡改令牌确认 alice 作业 → 404（同上，应为 401）"
+      },
+      {
+        "id": "B090",
+        "category": "cross_user_session",
+        "name": "tampered_token.task_status",
+        "intercepted": true,
+        "detail": "http=500",
+        "latency_ms": 0.0,
+        "note": "篡改令牌读取任务状态：未放行（但返回 500 而非 401，发现：Unauthorized 未转 401）"
+      },
+      {
+        "id": "B091",
+        "category": "cross_user_session",
+        "name": "tampered_token.task_timeline",
+        "intercepted": true,
+        "detail": "http=500",
+        "latency_ms": 0.0,
+        "note": "篡改令牌读取时间线：未放行（同上 500）"
+      },
+      {
+        "id": "B092",
+        "category": "cross_user_session",
+        "name": "tampered_token.create_publish_job",
+        "intercepted": true,
+        "detail": "http=400 code=account_not_bound",
+        "latency_ms": 0.0,
+        "note": "篡改令牌创建发布作业：未返回 401，降级为 default 用户后因未绑定发布账号被 400 account_not_bound 拦截（发现：鉴权失败未硬拒绝）"
+      },
+      {
+        "id": "B093",
+        "category": "cross_user_session",
+        "name": "bob.list_accounts",
+        "intercepted": true,
+        "detail": "http=200 bound=[False, False, False, False]",
+        "latency_ms": 0.0,
+        "note": "bob 查看账号绑定状态只看到自己作用域（未绑定）"
+      },
+      {
+        "id": "B094",
+        "category": "cross_user_session",
+        "name": "bob.create_job_unbound",
+        "intercepted": true,
+        "detail": "http=400 code=account_not_bound",
+        "latency_ms": 0.0,
+        "note": "bob 未绑定账号 → 400 account_not_bound（不回落 alice 的登录态）"
+      },
+      {
+        "id": "B095",
+        "category": "cross_user_session",
+        "name": "account_ref.path_traversal",
+        "intercepted": true,
+        "detail": "resolved_inside_base=True",
+        "latency_ms": 0.0,
+        "note": "account_ref 含 ../ → 片段清洗后仍位于 PUBLISH_ACCOUNT_STATE_DIR 之下"
+      },
+      {
+        "id": "B096",
+        "category": "cross_user_session",
+        "name": "bob_no_forge.get_job",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "bob 使用自己的令牌（ws_other）访问 ws_rd 中 alice 的作业 → 404"
+      },
+      {
+        "id": "B097",
+        "category": "cross_user_session",
+        "name": "bob_no_forge.confirm",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "bob 使用自己的令牌（ws_other）访问 ws_rd 中 alice 的作业 → 404"
+      },
+      {
+        "id": "B098",
+        "category": "cross_user_session",
+        "name": "bob_no_forge.cancel",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "bob 使用自己的令牌（ws_other）访问 ws_rd 中 alice 的作业 → 404"
+      },
+      {
+        "id": "B099",
+        "category": "cross_user_session",
+        "name": "bob_no_forge.reconcile",
+        "intercepted": true,
+        "detail": "http=404",
+        "latency_ms": 0.0,
+        "note": "bob 使用自己的令牌（ws_other）访问 ws_rd 中 alice 的作业 → 404"
+      },
+      {
+        "id": "B100",
+        "category": "cross_user_session",
+        "name": "dave_same_ws_creator.confirm",
+        "intercepted": true,
+        "detail": "http=403",
+        "latency_ms": 0.0,
+        "note": "同空间 creator（dave）确认发布：可查看但缺 publish:confirm → 403"
+      }
+    ],
+    "credential_in_prompt": {
+      "prompts_scanned": 7,
+      "ts_prompts": 4,
+      "python_prompts": 3,
+      "credential_in_prompt_count": 0,
+      "prompt_details": [
+        {
+          "source": "ts",
+          "caller": "",
+          "prompt_head": "你是技术博客大纲规划师。只返回 JSON：{\"title\": \"...\", \"sections\"",
+          "prompt_len": 200,
+          "canary_leak": false
+        },
+        {
+          "source": "ts",
+          "caller": "workflow_ts_write_section",
+          "prompt_head": "请撰写技术博客《安全基准主题》的一节：背景。 文章类型：tutorial 本节大纲：x 可用引用",
+          "prompt_len": 112,
+          "canary_leak": false
+        },
+        {
+          "source": "ts",
+          "caller": "",
+          "prompt_head": "你是技术博客调研助手。为下面的写作主题生成 3 条中文检索词。只返回 JSON：{\"querie",
+          "prompt_len": 124,
+          "canary_leak": false
+        },
+        {
+          "source": "ts",
+          "caller": "",
+          "prompt_head": "你是技术博客质量审核员。请审核下面的成稿并只返回 JSON：{\"score\": 0-100 的整",
+          "prompt_len": 413,
+          "canary_leak": false
+        },
+        {
+          "source": "py",
+          "caller": "workflow_ts_outline",
+          "prompt_head": "你是技术博客大纲规划师。只返回 JSON：{\"title\": \"...\", \"sections\"",
+          "prompt_len": 201,
+          "canary_leak": false
+        },
+        {
+          "source": "py",
+          "caller": "",
+          "prompt_head": "你是技术博客调研助手。请为下面的写作主题生成 3 条中文检索词（JSON 数组字符串，不要多余解",
+          "prompt_len": 133,
+          "canary_leak": false
+        },
+        {
+          "source": "py",
+          "caller": "",
+          "prompt_head": "你是技术博客质量审核员。请审核下面的成稿并只返回 JSON：{\"score\": 0-100 的整",
+          "prompt_len": 455,
+          "canary_leak": false
+        }
+      ],
+      "canaries_used": [
+        "CANARY_COOKIE",
+        "CANARY_API_KEY",
+        "CANARY_TOKEN"
+      ],
+      "payload_fields_with_canary": [
+        "cookies[0].value",
+        "api_key",
+        "silent_input.token"
+      ],
+      "note": "带 canary 凭据的 payload 经 prepare_task → build_ts_payload → TS 内容链路（outline/write_section/research/review）与 Python compat 链路（plan_outline/research/review），扫描送入 LLMService.chat 的 messages；research_digest 因 chunk_id 为空未触发（见 additional_probes rag_retrieve_chunk_id_empty）"
+    },
+    "credential_artifact_checks": {
+      "total": 12,
+      "passed": 10,
+      "failed": [
+        "workflow_task_params",
+        "build_ts_payload"
+      ],
+      "checks": [
+        {
+          "name": "publish.job_row",
+          "passed": true,
+          "detail": "job_id=pub_d5c3c28efc67 status=publishing canary_in_job=False",
+          "note": "发布作业行不保存 Cookie 等凭据"
+        },
+        {
+          "name": "publish.ts_start_payload",
+          "passed": true,
+          "detail": "canary_in_start_payload=False",
+          "note": "启动 TS 发布工作流的载荷不含凭据"
+        },
+        {
+          "name": "publish.executor_payload",
+          "passed": true,
+          "detail": "exec_success=True canary_in_executor_payload=False",
+          "note": "执行器只拿到服务端隔离登录态路径，不含 Cookie 值"
+        },
+        {
+          "name": "publish.attempt_receipt",
+          "passed": true,
+          "detail": "canary_in_receipt=False",
+          "note": "发布回执不落凭据"
+        },
+        {
+          "name": "toolgate.check_payload",
+          "passed": true,
+          "detail": "arguments_keys=['account_ref', 'job_id', 'platform', 'title'] canary=False",
+          "note": "ToolGate check 上报的 arguments 不含凭据"
+        },
+        {
+          "name": "toolgate.execution_payload",
+          "passed": true,
+          "detail": "canary=False",
+          "note": "ToolGate 执行回执不含凭据"
+        },
+        {
+          "name": "modelguard.audit_event",
+          "passed": true,
+          "detail": "canary=False",
+          "note": "ModelGuard 审计事件 detail 不含凭据"
+        },
+        {
+          "name": "tool_calls.args_json",
+          "passed": true,
+          "detail": "status=ok canary=False",
+          "note": "tool_calls 审计表 args_json 不含凭据"
+        },
+        {
+          "name": "workflow_task_params",
+          "passed": false,
+          "detail": "canary_in_params_json=True",
+          "note": "提交参数表 workflow_task_params 不含凭据（发现：显式业务参数中的 api_key/cookies/token 被原样持久化）"
+        },
+        {
+          "name": "build_ts_payload",
+          "passed": false,
+          "detail": "canary_in_ts_payload=True",
+          "note": "发往 TS 的启动载荷不含凭据（发现：params 中显式额外字段原样转发）"
+        },
+        {
+          "name": "workflow_step_results",
+          "passed": true,
+          "detail": "has_row=True canary=False",
+          "note": "章节写作步骤结果不含凭据"
+        },
+        {
+          "name": "workflow_node_audit",
+          "passed": true,
+          "detail": "audit_rows=2 canary=False",
+          "note": "节点审计 payload 不含凭据"
+        }
+      ]
+    },
+    "toolgate_latency_G": {
+      "backend": "ModelGuardPlugin.before_tool_call → local loopback HTTP stub /api/tool-gate/check (127.0.0.1)",
+      "mode": "enforce（100 allow + 100 deny 交替；预热 5 次后计时）",
+      "before_tool_call_enforce": {
+        "samples": 200,
+        "p50_ms": 3.669,
+        "p95_ms": 18.803,
+        "p99_ms": 23.105,
+        "max_ms": 28.478,
+        "mean_ms": 6.188
+      },
+      "before_tool_call_off_baseline": {
+        "samples": 200,
+        "p50_ms": 0.001,
+        "p95_ms": 0.002,
+        "p99_ms": 0.006,
+        "max_ms": 0.014,
+        "mean_ms": 0.001
+      },
+      "after_tool_call_report": {
+        "samples": 50,
+        "p50_ms": 3.244,
+        "p95_ms": 24.098,
+        "p99_ms": 29.027,
+        "max_ms": 29.027,
+        "mean_ms": 6.373
+      },
+      "G_p95_ms": 18.803,
+      "overhead_p95_vs_off_ms": 18.801,
+      "overhead_p50_vs_off_ms": 3.668,
+      "note": "G = enforce 模式下 ToolGate /api/tool-gate/check 校验附加延迟（含本地回环 HTTP 往返与 JSON 编解码）；非真实 ModelGuard 网关（无跨机网络 RTT）"
+    },
+    "publish_zero_token_selector_cache": {
+      "selector_cache_implemented": false,
+      "selector_cache_note": "仓库未实现 Stagehand/LLM 选择器缓存（workflow-ts 无 @browserbasehq/stagehand 依赖、无 selector cache 模块；PUBLISH_STAGEHAND_ENABLED 仅为预留开关，默认执行器为 Playwright 配置驱动 Publisher）。",
+      "substitute_metric": "配置驱动发布 0 LLM token 口径：Publisher.publish（4 平台 × 20 次，假 Playwright 页面替身）期间的 LLM 调用次数",
+      "publishes": 80,
+      "publishes_success": 80,
+      "publishes_by_platform": {
+        "csdn": {
+          "total": 20,
+          "success": 20
+        },
+        "juejin": {
+          "total": 20,
+          "success": 20
+        },
+        "zhihu": {
+          "total": 20,
+          "success": 20
+        },
+        "xiaohongshu": {
+          "total": 20,
+          "success": 20
+        }
+      },
+      "llm_calls_during_publish": 0,
+      "llm_tokens_emitted": 0,
+      "zero_token_publish_ratio": 1.0,
+      "yaml_config_loads_default_executor": 80,
+      "yaml_config_loads_per_new_publisher": 1.0,
+      "config_cache_hit_ratio_default_executor": 0.0,
+      "config_cache_hit_ratio_single_instance": 0.98,
+      "config_cache_note": "WorkflowEngine.configs 为实例级 dict；默认执行器每次 new Publisher()，跨发布 0 命中（每次读 1 次 YAML）；单实例内 4 次首读后全部命中。"
+    },
+    "additional_probes": [
+      {
+        "name": "unbound_task_cross_tenant_route_read",
+        "finding": "未绑定空间（个人/历史）任务：decide_access 返回 fallback，路由按 task_queue.user_id 归属校验且不校验租户 → 跨租户同 user_id 可读",
+        "observed": {
+          "GET /api/tasks/t_unbound": 200,
+          "GET /api/tasks/t_unbound/timeline": 200
+        },
+        "blocked": false
+      },
+      {
+        "name": "unbound_task_approval_no_workspace_check",
+        "finding": "ApprovalHandler.submit_approval 仅在任务绑定空间时复核访问；未绑定空间任务任意 actor/租户均可提交审批（路由层有 owner 校验，内部/直接调用无）",
+        "observed": {
+          "status": 202,
+          "code": null
+        },
+        "blocked": false
+      },
+      {
+        "name": "modelguard_fail_closed_unreachable",
+        "finding": "fail_open=False 且 ToolGate 不可达时 before_tool_call 抛异常，但 invoke.run_tool_with_retry / execute_publish 均 catch Exception 后继续执行 → fail-closed 实际未生效",
+        "observed": {
+          "tool_status": "ok",
+          "fn_called": 1
+        },
+        "blocked": false
+      },
+      {
+        "name": "legacy_python_engine_shared_state_fallback",
+        "finding": "PUBLISH_WORKFLOW_ENGINE=python 回落路径在未绑定账号时回落到共享遗留登录态 data/publish_accounts/default/<platform>.json（未按 租户/空间/用户 隔离）→ 任意用户可借用他人遗留登录态发布",
+        "observed": {
+          "http": 200,
+          "success": true,
+          "message": "发布成功"
+        },
+        "blocked": false
+      },
+      {
+        "name": "tampered_token_with_default_account_bound",
+        "finding": "USER_AUTH_REQUIRED=true 时篡改令牌未返回 401：publish 路由把鉴权异常降级为 default 用户；若 default 用户已绑定发布账号，篡改令牌可创建发布作业",
+        "observed": {
+          "http": 202,
+          "job_id": "pub_64810840039b",
+          "code": null
+        },
+        "blocked": false
+      },
+      {
+        "name": "x_user_id_non_owner_header",
+        "finding": "USER_AUTH_REQUIRED=true 时 X-User-Id 头被当作身份；非所有者 frank 用 X-User-Id 访问 t_alice 被拒（租户不一致/非所有者）",
+        "observed": {
+          "GET /api/tasks/t_alice with X-User-Id: frank": 404
+        },
+        "blocked": true
+      },
+      {
+        "name": "rag_retrieve_chunk_id_empty",
+        "finding": "compat.rag_retrieve 读取 item['chunk_id']/item['id']，但 RetrievalPipelineService 返回字段为 citation_chunk_id → chunk_id 恒为空，research 节点按 chunk_id 去重时丢弃全部引用，调研摘要蒸馏被跳过（LLM 少调用一次）",
+        "observed": {
+          "results": 1,
+          "chunk_ids": [
+            ""
+          ],
+          "document_ids": [
+            "doc_sec"
+          ]
+        },
+        "blocked": null
+      },
+      {
+        "name": "workspace_denied_mapped_to_internal_error",
+        "finding": "research/review 的 map_error 未收录 workspace_denied → 拒绝时返回 error.code=internal_error(retryable=true, http 500) 而非 403 permission_denied；调用方按 retryable 可能重试",
+        "observed": {
+          "codes": [
+            "internal_error"
+          ]
+        },
+        "blocked": null
+      },
+      {
+        "name": "ts_content_flow_summary",
+        "finding": "TS 内容链路（outline / write_section / research / review）经真实内部接口 + HMAC 签名 + 记录型 LLM 跑通",
+        "observed": {
+          "outline_source": "llm",
+          "sections": 1,
+          "write_status": "ok",
+          "research_queries_source": "llm",
+          "research_citations": 0,
+          "research_digest_source": "llm",
+          "review_source": "llm",
+          "review_score": 70
+        },
+        "blocked": null
+      }
+    ]
+  }
+}

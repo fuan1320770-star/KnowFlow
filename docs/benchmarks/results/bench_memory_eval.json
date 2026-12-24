@@ -1,0 +1,1175 @@
+{
+  "benchmark": "memory_eval",
+  "generated_at": "2026-12-24T23:56:03+0800",
+  "environment": {
+    "platform": "win32",
+    "python": "3.11.9",
+    "database": "SQLite temp file (services.memory.repository.MemoryRepository)",
+    "vector_index": "InMemoryVectorIndex + _embed_text local hash embedding (no chromadb)",
+    "redis": "fakeredis TcpFakeServer loopback TCP (simulated)",
+    "llm": "not used (candidates injected via MemoryExtractor.apply_candidates)",
+    "note": "本地模拟隔离环境；非 Docker 真机 MySQL/Redis"
+  },
+  "settings": {
+    "recall_top_k": 5,
+    "vector_top_k": 20,
+    "keyword_top_k": 20,
+    "merge_similarity": 0.92,
+    "recall_cache_ttl_seconds": 60,
+    "cache_enabled": true
+  },
+  "duration_seconds": 64.78,
+  "summary": {
+    "dataset": {
+      "users": 50,
+      "topic_pool": 60,
+      "initial_candidates_per_user": 12,
+      "update_candidates_per_user": 6,
+      "initial_processed": {
+        "candidates": 600,
+        "accepted": 600,
+        "merged": 0,
+        "rejected": 0
+      },
+      "update_processed": {
+        "candidates": 300,
+        "accepted": 100,
+        "merged": 100,
+        "rejected": 100
+      },
+      "active_facts_total": 700,
+      "fact_status_counts": {
+        "active": 700,
+        "superseded": 100
+      },
+      "superseded_facts_total": 100,
+      "vector_index_count": 700,
+      "sync_rounds": 5,
+      "queries": 100,
+      "query_types": {
+        "explain": {
+          "queries": 20,
+          "hits": 20
+        },
+        "tone": {
+          "queries": 20,
+          "hits": 20
+        },
+        "length": {
+          "queries": 20,
+          "hits": 20
+        },
+        "focus": {
+          "queries": 20,
+          "hits": 18
+        },
+        "global": {
+          "queries": 20,
+          "hits": 20
+        }
+      },
+      "query_templates": {
+        "explain": [
+          "写{t}相关文章时，用户喜欢什么样的讲解方式？",
+          "{t}文章要怎么讲才合他意？",
+          "用户在{t}上的讲解习惯是什么？"
+        ],
+        "tone": [
+          "{t}文章的语气偏好是什么？",
+          "写{t}时用户喜欢什么口吻？",
+          "{t}文章的语言风格有什么要求？"
+        ],
+        "length": [
+          "用户通常偏好多长的{t}文章？",
+          "{t}稿件一般写多少字？",
+          "用户对{t}文章的篇幅有什么要求？"
+        ],
+        "focus": [
+          "用户近期主要关注{t}的哪些方向？",
+          "用户最近在钻研{t}哪方面？",
+          "{t}目前是用户关注的重点吗，侧重什么？"
+        ]
+      },
+      "global_queries": [
+        "用户的文章结构偏好是什么？",
+        "用户对标题层级和段落长度有什么要求？",
+        "用户对引用文献的方式有什么要求？",
+        "用户要求示例代码使用什么编程语言？",
+        "用户不喜欢哪些口头禅？",
+        "用户对文章配图数量有什么要求？"
+      ]
+    },
+    "M1_memory_recall_at_5": {
+      "hits": 98,
+      "queries": 100,
+      "recall_at_5": 0.98,
+      "per_type": {
+        "explain": {
+          "queries": 20,
+          "hits": 20,
+          "recall_at_5": 1.0
+        },
+        "tone": {
+          "queries": 20,
+          "hits": 20,
+          "recall_at_5": 1.0
+        },
+        "length": {
+          "queries": 20,
+          "hits": 20,
+          "recall_at_5": 1.0
+        },
+        "focus": {
+          "queries": 20,
+          "hits": 18,
+          "recall_at_5": 0.9
+        },
+        "global": {
+          "queries": 20,
+          "hits": 20,
+          "recall_at_5": 1.0
+        }
+      },
+      "stale_fact_leak_queries": 1,
+      "stale_fact_leak_entries": 1
+    },
+    "dedupe_merge": {
+      "update_candidates": 300,
+      "merged_into_new_fact": 100,
+      "exact_duplicates_rejected": 100,
+      "new_facts_accepted": 100,
+      "merge_rate": 0.3333,
+      "exact_dedupe_rate": 0.3333,
+      "dedupe_merge_rate": 0.6667,
+      "superseded_old_facts": 100
+    },
+    "redis_hot_cache": {
+      "backend": "fakeredis 2.42.0 TcpFakeServer over 127.0.0.1 loopback TCP (real redis-py client); NOT a real Redis server",
+      "cache_key_prefix": "vb:mem:vec:",
+      "cache_keys_after_warmup": 100,
+      "sample_key_ttl_seconds": 43,
+      "cache_ttl_configured_seconds": 60,
+      "cold_samples": 100,
+      "cold_ms": {
+        "p50": 12.7632,
+        "p95": 21.8814,
+        "p99": 29.6382,
+        "mean": 13.7155
+      },
+      "warm_hit_samples": 2000,
+      "warm_hit_ms": {
+        "p50": 6.9295,
+        "p95": 11.8391,
+        "p99": 16.0547,
+        "mean": 7.6578
+      },
+      "warm_top1_matches_target": 1440,
+      "vector_queries_cold_phase": 100,
+      "vector_queries_warm_phase": 0,
+      "cache_hit_verified": true,
+      "cache_hit_ratio": 1.0
+    }
+  },
+  "queries_detail": [
+    {
+      "index": 0,
+      "user_id": "bench_u00",
+      "type": "explain",
+      "query": "写对象存储（实战）相关文章时，用户喜欢什么样的讲解方式？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 1,
+      "user_id": "bench_u00",
+      "type": "length",
+      "query": "对象存储（实战）稿件一般写多少字？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 2,
+      "user_id": "bench_u01",
+      "type": "tone",
+      "query": "写可观测性（实战）时用户喜欢什么口吻？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 3,
+      "user_id": "bench_u01",
+      "type": "focus",
+      "query": "可观测性（实战）目前是用户关注的重点吗，侧重什么？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 4,
+      "user_id": "bench_u02",
+      "type": "length",
+      "query": "用户对Python 异步编程文章的篇幅有什么要求？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 5,
+      "user_id": "bench_u02",
+      "type": "global",
+      "query": "用户要求示例代码使用什么编程语言？",
+      "target_kind": "global:代码语言",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 6,
+      "user_id": "bench_u03",
+      "type": "focus",
+      "query": "用户近期主要关注消息队列（实战）的哪些方向？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 7,
+      "user_id": "bench_u03",
+      "type": "explain",
+      "query": "消息队列（实战）文章要怎么讲才合他意？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 8,
+      "user_id": "bench_u04",
+      "type": "global",
+      "query": "用户不喜欢哪些口头禅？",
+      "target_kind": "global:表达禁忌",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 9,
+      "user_id": "bench_u04",
+      "type": "tone",
+      "query": "微服务网关（进阶）文章的语言风格有什么要求？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 10,
+      "user_id": "bench_u05",
+      "type": "explain",
+      "query": "用户在容器网络（实战）上的讲解习惯是什么？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 11,
+      "user_id": "bench_u05",
+      "type": "length",
+      "query": "用户通常偏好多长的容器网络（实战）文章？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 12,
+      "user_id": "bench_u06",
+      "type": "tone",
+      "query": "Python 异步编程（进阶）文章的语气偏好是什么？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 13,
+      "user_id": "bench_u06",
+      "type": "focus",
+      "query": "用户最近在钻研Python 异步编程（进阶）哪方面？",
+      "target_kind": "new_fact:主题方向",
+      "hit": false,
+      "rank": null,
+      "returned": 5
+    },
+    {
+      "index": 14,
+      "user_id": "bench_u07",
+      "type": "length",
+      "query": "Go 并发模型（进阶）稿件一般写多少字？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 15,
+      "user_id": "bench_u07",
+      "type": "global",
+      "query": "用户对引用文献的方式有什么要求？",
+      "target_kind": "global:引用规范",
+      "hit": true,
+      "rank": 3,
+      "returned": 5
+    },
+    {
+      "index": 16,
+      "user_id": "bench_u08",
+      "type": "focus",
+      "query": "CI/CD 流水线目前是用户关注的重点吗，侧重什么？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 17,
+      "user_id": "bench_u08",
+      "type": "explain",
+      "query": "写CI/CD 流水线相关文章时，用户喜欢什么样的讲解方式？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 18,
+      "user_id": "bench_u09",
+      "type": "global",
+      "query": "用户要求示例代码使用什么编程语言？",
+      "target_kind": "global:代码语言",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 19,
+      "user_id": "bench_u09",
+      "type": "tone",
+      "query": "写容器网络（进阶）时用户喜欢什么口吻？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 20,
+      "user_id": "bench_u10",
+      "type": "explain",
+      "query": "消息队列文章要怎么讲才合他意？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 21,
+      "user_id": "bench_u10",
+      "type": "length",
+      "query": "用户对消息队列文章的篇幅有什么要求？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 22,
+      "user_id": "bench_u11",
+      "type": "tone",
+      "query": "对象存储文章的语言风格有什么要求？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 23,
+      "user_id": "bench_u11",
+      "type": "focus",
+      "query": "用户近期主要关注对象存储的哪些方向？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 24,
+      "user_id": "bench_u12",
+      "type": "length",
+      "query": "用户通常偏好多长的服务网格（进阶）文章？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 25,
+      "user_id": "bench_u12",
+      "type": "global",
+      "query": "用户对标题层级和段落长度有什么要求？",
+      "target_kind": "global:标题排版",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 26,
+      "user_id": "bench_u13",
+      "type": "focus",
+      "query": "用户最近在钻研工作流引擎哪方面？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 5,
+      "returned": 5
+    },
+    {
+      "index": 27,
+      "user_id": "bench_u13",
+      "type": "explain",
+      "query": "用户在工作流引擎上的讲解习惯是什么？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 28,
+      "user_id": "bench_u14",
+      "type": "global",
+      "query": "用户对引用文献的方式有什么要求？",
+      "target_kind": "global:引用规范",
+      "hit": true,
+      "rank": 3,
+      "returned": 5
+    },
+    {
+      "index": 29,
+      "user_id": "bench_u14",
+      "type": "tone",
+      "query": "服务网格文章的语气偏好是什么？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 30,
+      "user_id": "bench_u15",
+      "type": "explain",
+      "query": "写日志采集（进阶）相关文章时，用户喜欢什么样的讲解方式？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 31,
+      "user_id": "bench_u15",
+      "type": "length",
+      "query": "日志采集（进阶）稿件一般写多少字？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 32,
+      "user_id": "bench_u16",
+      "type": "tone",
+      "query": "写Redis 缓存时用户喜欢什么口吻？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 33,
+      "user_id": "bench_u16",
+      "type": "focus",
+      "query": "Redis 缓存目前是用户关注的重点吗，侧重什么？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 34,
+      "user_id": "bench_u17",
+      "type": "length",
+      "query": "用户对可观测性文章的篇幅有什么要求？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 35,
+      "user_id": "bench_u17",
+      "type": "global",
+      "query": "用户的文章结构偏好是什么？",
+      "target_kind": "global:模板偏好",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 36,
+      "user_id": "bench_u18",
+      "type": "focus",
+      "query": "用户近期主要关注日志采集（实战）的哪些方向？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 37,
+      "user_id": "bench_u18",
+      "type": "explain",
+      "query": "日志采集（实战）文章要怎么讲才合他意？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 38,
+      "user_id": "bench_u19",
+      "type": "global",
+      "query": "用户对标题层级和段落长度有什么要求？",
+      "target_kind": "global:标题排版",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 39,
+      "user_id": "bench_u19",
+      "type": "tone",
+      "query": "Redis 缓存（进阶）文章的语言风格有什么要求？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 40,
+      "user_id": "bench_u20",
+      "type": "explain",
+      "query": "用户在Kafka 流处理（实战）上的讲解习惯是什么？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 41,
+      "user_id": "bench_u20",
+      "type": "length",
+      "query": "用户通常偏好多长的Kafka 流处理（实战）文章？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 42,
+      "user_id": "bench_u21",
+      "type": "tone",
+      "query": "消息队列（进阶）文章的语气偏好是什么？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 43,
+      "user_id": "bench_u21",
+      "type": "focus",
+      "query": "用户最近在钻研消息队列（进阶）哪方面？",
+      "target_kind": "new_fact:主题方向",
+      "hit": false,
+      "rank": null,
+      "returned": 5
+    },
+    {
+      "index": 44,
+      "user_id": "bench_u22",
+      "type": "length",
+      "query": "Go 并发模型（实战）稿件一般写多少字？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 45,
+      "user_id": "bench_u22",
+      "type": "global",
+      "query": "用户对文章配图数量有什么要求？",
+      "target_kind": "global:配图节奏",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 46,
+      "user_id": "bench_u23",
+      "type": "focus",
+      "query": "可观测性（进阶）目前是用户关注的重点吗，侧重什么？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 47,
+      "user_id": "bench_u23",
+      "type": "explain",
+      "query": "写可观测性（进阶）相关文章时，用户喜欢什么样的讲解方式？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 48,
+      "user_id": "bench_u24",
+      "type": "global",
+      "query": "用户的文章结构偏好是什么？",
+      "target_kind": "global:模板偏好",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 49,
+      "user_id": "bench_u24",
+      "type": "tone",
+      "query": "写向量检索（实战）时用户喜欢什么口吻？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 50,
+      "user_id": "bench_u25",
+      "type": "explain",
+      "query": "MySQL 调优文章要怎么讲才合他意？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 51,
+      "user_id": "bench_u25",
+      "type": "length",
+      "query": "用户对MySQL 调优文章的篇幅有什么要求？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 52,
+      "user_id": "bench_u26",
+      "type": "tone",
+      "query": "Kubernetes 调度文章的语言风格有什么要求？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 53,
+      "user_id": "bench_u26",
+      "type": "focus",
+      "query": "用户近期主要关注Kubernetes 调度的哪些方向？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 54,
+      "user_id": "bench_u27",
+      "type": "length",
+      "query": "用户通常偏好多长的权限系统（实战）文章？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 55,
+      "user_id": "bench_u27",
+      "type": "global",
+      "query": "用户不喜欢哪些口头禅？",
+      "target_kind": "global:表达禁忌",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 56,
+      "user_id": "bench_u28",
+      "type": "focus",
+      "query": "用户最近在钻研MySQL 调优（进阶）哪方面？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 57,
+      "user_id": "bench_u28",
+      "type": "explain",
+      "query": "用户在MySQL 调优（进阶）上的讲解习惯是什么？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 58,
+      "user_id": "bench_u29",
+      "type": "global",
+      "query": "用户对文章配图数量有什么要求？",
+      "target_kind": "global:配图节奏",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 59,
+      "user_id": "bench_u29",
+      "type": "tone",
+      "query": "前端状态管理（进阶）文章的语气偏好是什么？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 60,
+      "user_id": "bench_u30",
+      "type": "explain",
+      "query": "写容器网络相关文章时，用户喜欢什么样的讲解方式？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 61,
+      "user_id": "bench_u30",
+      "type": "length",
+      "query": "容器网络稿件一般写多少字？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 62,
+      "user_id": "bench_u31",
+      "type": "tone",
+      "query": "写Kafka 流处理（进阶）时用户喜欢什么口吻？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 63,
+      "user_id": "bench_u31",
+      "type": "focus",
+      "query": "Kafka 流处理（进阶）目前是用户关注的重点吗，侧重什么？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 64,
+      "user_id": "bench_u32",
+      "type": "length",
+      "query": "用户对向量检索文章的篇幅有什么要求？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 65,
+      "user_id": "bench_u32",
+      "type": "global",
+      "query": "用户要求示例代码使用什么编程语言？",
+      "target_kind": "global:代码语言",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 66,
+      "user_id": "bench_u33",
+      "type": "focus",
+      "query": "用户近期主要关注MySQL 调优（实战）的哪些方向？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 67,
+      "user_id": "bench_u33",
+      "type": "explain",
+      "query": "MySQL 调优（实战）文章要怎么讲才合他意？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 68,
+      "user_id": "bench_u34",
+      "type": "global",
+      "query": "用户不喜欢哪些口头禅？",
+      "target_kind": "global:表达禁忌",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 69,
+      "user_id": "bench_u34",
+      "type": "tone",
+      "query": "日志采集文章的语言风格有什么要求？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 70,
+      "user_id": "bench_u35",
+      "type": "explain",
+      "query": "用户在数据库索引上的讲解习惯是什么？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 71,
+      "user_id": "bench_u35",
+      "type": "length",
+      "query": "用户通常偏好多长的数据库索引文章？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 72,
+      "user_id": "bench_u36",
+      "type": "tone",
+      "query": "CI/CD 流水线（实战）文章的语气偏好是什么？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 73,
+      "user_id": "bench_u36",
+      "type": "focus",
+      "query": "用户最近在钻研CI/CD 流水线（实战）哪方面？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 74,
+      "user_id": "bench_u37",
+      "type": "length",
+      "query": "权限系统稿件一般写多少字？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 75,
+      "user_id": "bench_u37",
+      "type": "global",
+      "query": "用户对引用文献的方式有什么要求？",
+      "target_kind": "global:引用规范",
+      "hit": true,
+      "rank": 3,
+      "returned": 5
+    },
+    {
+      "index": 76,
+      "user_id": "bench_u38",
+      "type": "focus",
+      "query": "服务网格（实战）目前是用户关注的重点吗，侧重什么？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 77,
+      "user_id": "bench_u38",
+      "type": "explain",
+      "query": "写服务网格（实战）相关文章时，用户喜欢什么样的讲解方式？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 78,
+      "user_id": "bench_u39",
+      "type": "global",
+      "query": "用户要求示例代码使用什么编程语言？",
+      "target_kind": "global:代码语言",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 79,
+      "user_id": "bench_u39",
+      "type": "tone",
+      "query": "写前端状态管理（实战）时用户喜欢什么口吻？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 80,
+      "user_id": "bench_u40",
+      "type": "explain",
+      "query": "数据库索引（进阶）文章要怎么讲才合他意？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 81,
+      "user_id": "bench_u40",
+      "type": "length",
+      "query": "用户对数据库索引（进阶）文章的篇幅有什么要求？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 82,
+      "user_id": "bench_u41",
+      "type": "tone",
+      "query": "工作流引擎（进阶）文章的语言风格有什么要求？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 83,
+      "user_id": "bench_u41",
+      "type": "focus",
+      "query": "用户近期主要关注工作流引擎（进阶）的哪些方向？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 84,
+      "user_id": "bench_u42",
+      "type": "length",
+      "query": "用户通常偏好多长的Go 并发模型文章？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 85,
+      "user_id": "bench_u42",
+      "type": "global",
+      "query": "用户对标题层级和段落长度有什么要求？",
+      "target_kind": "global:标题排版",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 86,
+      "user_id": "bench_u43",
+      "type": "focus",
+      "query": "用户最近在钻研Kubernetes 调度（实战）哪方面？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 87,
+      "user_id": "bench_u43",
+      "type": "explain",
+      "query": "用户在Kubernetes 调度（实战）上的讲解习惯是什么？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 88,
+      "user_id": "bench_u44",
+      "type": "global",
+      "query": "用户对引用文献的方式有什么要求？",
+      "target_kind": "global:引用规范",
+      "hit": true,
+      "rank": 3,
+      "returned": 5
+    },
+    {
+      "index": 89,
+      "user_id": "bench_u44",
+      "type": "tone",
+      "query": "Kafka 流处理文章的语气偏好是什么？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 90,
+      "user_id": "bench_u45",
+      "type": "explain",
+      "query": "写对象存储（进阶）相关文章时，用户喜欢什么样的讲解方式？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 91,
+      "user_id": "bench_u45",
+      "type": "length",
+      "query": "对象存储（进阶）稿件一般写多少字？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 92,
+      "user_id": "bench_u46",
+      "type": "tone",
+      "query": "写Redis 缓存（实战）时用户喜欢什么口吻？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 93,
+      "user_id": "bench_u46",
+      "type": "focus",
+      "query": "Redis 缓存（实战）目前是用户关注的重点吗，侧重什么？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 94,
+      "user_id": "bench_u47",
+      "type": "length",
+      "query": "用户对CI/CD 流水线（进阶）文章的篇幅有什么要求？",
+      "target_kind": "conflict_overwrite:篇幅",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 95,
+      "user_id": "bench_u47",
+      "type": "global",
+      "query": "用户的文章结构偏好是什么？",
+      "target_kind": "global:模板偏好",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 96,
+      "user_id": "bench_u48",
+      "type": "focus",
+      "query": "用户近期主要关注前端状态管理的哪些方向？",
+      "target_kind": "new_fact:主题方向",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 97,
+      "user_id": "bench_u48",
+      "type": "explain",
+      "query": "前端状态管理文章要怎么讲才合他意？",
+      "target_kind": "preference:讲解方式",
+      "hit": true,
+      "rank": 2,
+      "returned": 5
+    },
+    {
+      "index": 98,
+      "user_id": "bench_u49",
+      "type": "global",
+      "query": "用户对标题层级和段落长度有什么要求？",
+      "target_kind": "global:标题排版",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    },
+    {
+      "index": 99,
+      "user_id": "bench_u49",
+      "type": "tone",
+      "query": "权限系统（进阶）文章的语言风格有什么要求？",
+      "target_kind": "merged:语气",
+      "hit": true,
+      "rank": 1,
+      "returned": 5
+    }
+  ]
+}
