@@ -195,29 +195,29 @@ def init_services(app):
     init_blog_services(app.config)
         
     # 7. File Parser
+    # 始终初始化：未配置 MINERU_TOKEN 时 PDF 走本地 pypdf 提取，DOCX/PPTX/MD/TXT 不依赖 MinerU
     mineru_token = app.config.get('MINERU_TOKEN', '')
+    upload_folder = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'uploads')
+    try:
+        os.makedirs(upload_folder, exist_ok=True)
+    except (OSError, IOError):
+        # Vercel fallback
+        import tempfile
+        upload_folder = tempfile.gettempdir()
+        logger.warning(f"无法创建 uploads 目录，使用临时目录: {upload_folder}")
+
+    init_file_parser(
+        mineru_token=mineru_token,
+        mineru_api_base=app.config.get('MINERU_API_BASE', 'https://mineru.net'),
+        upload_folder=upload_folder,
+        pdf_max_pages=int(os.getenv('PDF_MAX_PAGES', '15')),
+        docling_enabled=app.config.get('DOCLING_ENABLED', False),
+        docling_max_pages=app.config.get('DOCLING_MAX_PAGES', 100),
+    )
     if mineru_token or app.config.get('DOCLING_ENABLED', False):
-        # Uploads relative to backend root
-        upload_folder = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'uploads')
-        try:
-            os.makedirs(upload_folder, exist_ok=True)
-        except (OSError, IOError):
-             # Vercel fallback
-            import tempfile
-            upload_folder = tempfile.gettempdir()
-            logger.warning(f"无法创建 uploads 目录，使用临时目录: {upload_folder}")
-        
-        init_file_parser(
-            mineru_token=mineru_token,
-            mineru_api_base=app.config.get('MINERU_API_BASE', 'https://mineru.net'),
-            upload_folder=upload_folder,
-            pdf_max_pages=int(os.getenv('PDF_MAX_PAGES', '15')),
-            docling_enabled=app.config.get('DOCLING_ENABLED', False),
-            docling_max_pages=app.config.get('DOCLING_MAX_PAGES', 100),
-        )
-        logger.info("文件解析服务已初始化")
+        logger.info("文件解析服务已初始化（MinerU/Docling）")
     else:
-        logger.warning("MINERU_TOKEN 未配置，PDF 解析功能不可用")
+        logger.info("文件解析服务已初始化（MINERU_TOKEN 未配置，PDF 使用本地 pypdf 提取，扫描件需配置 MINERU_TOKEN 启用 OCR）")
 
     try:
         from services.connector_schedule_service import init_connector_schedule_service

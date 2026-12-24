@@ -136,9 +136,24 @@ class FileParserService:
                     }
                 logger.info(f"PDF 页数检查通过: {page_count} 页")
             
-            # 其他文件使用 MinerU 解析
+            # 其他文件使用 MinerU 解析；未配置 MinerU 或调用失败时回退本地 PDF 提取
+            if file_ext == 'pdf' and not (self.mineru_token or '').strip():
+                logger.info(f"未配置 MinerU Token，使用本地 PDF 提取: {filename}")
+                local_result = self._parse_pdf_local(file_path, filename)
+                if local_result.get('success'):
+                    return local_result
+                logger.warning("本地 PDF 提取失败，继续尝试 MinerU: %s", local_result.get('error'))
+                return local_result
             logger.info(f"使用 MinerU 解析文件: {filename}")
-            return self._parse_with_mineru(file_path, filename, on_progress)
+            mineru_result = self._parse_with_mineru(file_path, filename, on_progress)
+            if not mineru_result.get('success') and file_ext == 'pdf':
+                logger.warning("MinerU 解析 PDF 失败，回退本地 PDF 提取: %s", mineru_result.get('error'))
+                local_result = self._parse_pdf_local(file_path, filename)
+                if local_result.get('success'):
+                    return local_result
+                # 本地也失败时优先保留 MinerU 的错误信息以便排查服务端问题
+                return mineru_result
+            return mineru_result
             
         except Exception as e:
             logger.error(f"文件解析异常: {e}", exc_info=True)
@@ -172,6 +187,65 @@ class FileParserService:
             logger.warning(f"无法获取 PDF 页数: {e}")
             return 0
     
+    def _parse_pdf_local(self, file_path: str, filename: str, max_chars_per_page: int = 60000) -> dict:
+        """本地 PDF 文本提取（pypdf），用于未配置 MinerU 或 MinerU 不可用时兜底。
+
+        每页提取文本后拼成 Markdown（按页加二级标题），不依赖外部网络。
+        """
+        try:
+            try:
+                from pypdf import PdfReader
+            except ImportError:
+                return {
+                    'success': False, 'batch_id': None, 'markdown': None, 'images': None,
+                    'mineru_folder': None, 'error': '本地 PDF 解析需要 pypdf 依赖（pip install pypdf），且未配置可用的 MINERU_TOKEN',
+                }
+            reader = PdfReader(file_path)
+            pages: List[str] = []
+            total_chars = 0
+            for index, page in enumerate(reader.pages, start=1):
+                try:
+                    text = (page.extract_text() or '').strip()
+                except Exception as exc:
+                    logger.warning("PDF 第 %s 页文本提取失败: %s", index, exc)
+                    text = ''
+                if len(text) > max_chars_per_page:
+                    text = text[:max_chars_per_page]
+                total_chars += len(text)
+                pages.append(f"## 第 {index} 页\n\n{text}" if text else f"## 第 {index} 页\n\n（本页无可提取文本）")
+            markdown = "\n\n".join(pages).strip()
+            if not markdown or total_chars < 20:
+                return {
+                    'success': False, 'batch_id': None, 'markdown': None, 'images': [],
+                    'mineru_folder': None,
+                    'error': 'PDF 未能提取到可用文本（可能是扫描件，需要配置 MINERU_TOKEN 启用 OCR 解析）',
+                }
+            title = ''
+            try:
+                meta_title = getattr(reader.metadata, 'title', None) if reader.metadata else None
+                if meta_title:
+                    title = str(meta_title).strip()
+            except Exception:
+                title = ''
+            if title:
+                markdown = f"# {title}\n\n{markdown}"
+            logger.info("本地 PDF 提取完成: %s, pages=%s, chars=%s", filename, len(reader.pages), total_chars)
+            return {
+                'success': True,
+                'batch_id': None,
+                'markdown': markdown,
+                'images': [],
+                'mineru_folder': None,
+                'parser_metadata': {'parser': 'pypdf', 'pages': len(reader.pages)},
+                'error': None,
+            }
+        except Exception as exc:
+            logger.error("本地 PDF 提取异常: %s, %s", filename, exc, exc_info=True)
+            return {
+                'success': False, 'batch_id': None, 'markdown': None, 'images': None,
+                'mineru_folder': None, 'error': f'本地 PDF 提取失败: {exc}',
+            }
+
     def _parse_text_file(self, file_path: str) -> dict:
         """解析纯文本文件"""
         try:

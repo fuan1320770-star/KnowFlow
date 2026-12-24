@@ -131,6 +131,7 @@
             </div>
             <p v-if="detail.document.status === 'error'" class="error-banner">
               <AlertTriangle :size="15" /> 解析失败：{{ detail.document.error_message || '未知错误' }}
+              <button class="btn sm" :disabled="reparsing" @click="reparseDoc"><RefreshCw :size="13" :class="{ spin: reparsing }" /> {{ reparsing ? '重新解析中...' : '重新解析' }}</button>
             </p>
             <p v-else-if="detail.document.status !== 'ready'" class="progress-banner">
               <Loader :size="15" class="spin" /> {{ statusLabel(detail.document.status) }}，解析完成后会自动刷新。
@@ -321,6 +322,7 @@ const editMarkdown = ref('')
 const editFilename = ref('')
 const saving = ref(false)
 const regenerating = ref(false)
+const reparsing = ref(false)
 const errorMsg = ref('')
 const viewingVersion = ref<{ version: number; filename: string; markdown_content: string } | null>(null)
 let pollTimer: ReturnType<typeof setInterval> | null = null
@@ -529,6 +531,23 @@ async function saveEdit() {
   }
 }
 
+async function reparseDoc() {
+  if (!openDocId.value) return
+  reparsing.value = true
+  errorMsg.value = ''
+  try {
+    const res = await fetch(`/api/knowledge-base/documents/${openDocId.value}/reparse`, { method: 'POST', headers: headers() })
+    const result = await res.json()
+    if (!res.ok || !result.success) { errorMsg.value = result.error || '重新解析失败'; return }
+    await refreshAll(true)
+    ensurePolling()
+  } catch (error) {
+    errorMsg.value = error instanceof Error ? error.message : '重新解析失败'
+  } finally {
+    reparsing.value = false
+  }
+}
+
 async function regenerateOverview() {
   if (!openDocId.value) return
   regenerating.value = true
@@ -695,6 +714,7 @@ onBeforeUnmount(() => { if (pollTimer) clearInterval(pollTimer) })
 .detail-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .error-banner, .progress-banner, .notice { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
 .error-banner, .notice.error { background: var(--color-error-light); color: var(--color-error); }
+.error-banner .btn { margin-left: auto; flex-shrink: 0; background: var(--color-bg-card); }
 .progress-banner { background: var(--color-primary-light); color: var(--color-primary); }
 
 .detail-body { margin-top: 18px; }

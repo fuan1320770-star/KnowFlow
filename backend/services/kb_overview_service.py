@@ -63,6 +63,9 @@ def extract_sections_from_markdown(markdown: str, title: str = "") -> List[Dict[
         if in_code:
             continue
         heading = re.match(r"^(#{1,4})\s+(.+?)\s*#*\s*$", line)
+        # 本地 PDF 提取会插入「第 N 页」页码标题，不作为概览章节分段依据（正文仍归入当前章节）
+        if heading and re.fullmatch(r"第\s*\d+\s*页", heading.group(2).strip()):
+            continue
         if heading:
             flush()
             if current is not None:
@@ -96,10 +99,42 @@ def extract_sections_from_markdown(markdown: str, title: str = "") -> List[Dict[
     return result
 
 
+def _page_bucket_sections(markdown: str, max_buckets: int = 5) -> List[Dict[str, Any]]:
+    """为只有「第 N 页」页码标题的文档（本地 PDF 提取）按页分组生成概览小节。"""
+    parts = re.split(r"^##\s+第\s*(\d+)\s*页\s*$", markdown or "", flags=re.M)
+    if len(parts) < 3:
+        return []
+    pages: List[tuple] = []
+    for i in range(1, len(parts) - 1, 2):
+        pages.append((int(parts[i]), parts[i + 1].strip()))
+    if not pages:
+        return []
+    bucket_size = max(1, (len(pages) + max_buckets - 1) // max_buckets)
+    # 页眉/页脚等每页重复出现的句子不算要点
+    page_sentence_sets = [set(_split_sentences(_clean_markdown(p[1]))) for p in pages]
+    boilerplate = set.intersection(*page_sentence_sets) if len(page_sentence_sets) > 1 else set()
+    sections: List[Dict[str, Any]] = []
+    for start in range(0, len(pages), bucket_size):
+        bucket = pages[start:start + bucket_size]
+        text = _clean_markdown(" ".join(p[1] for p in bucket))
+        sentences = [s for s in _split_sentences(text) if s not in boilerplate and len(s) >= 20]
+        sentences.sort(key=len, reverse=True)
+        sentences = sentences[:MAX_POINTS_PER_SECTION]
+        first_page, last_page = bucket[0][0], bucket[-1][0]
+        title = f"第 {first_page} 页" if first_page == last_page else f"第 {first_page}–{last_page} 页"
+        if sentences:
+            sections.append({"title": title, "points": [s[:200] for s in sentences]})
+    return sections
+
+
 def _structured_from_markdown(markdown: str, title: str) -> Dict[str, Any]:
     sections = extract_sections_from_markdown(markdown, title)
     first_lines = _split_sentences(_clean_markdown(markdown)[:1200])
     headline = first_lines[0][:260] if first_lines else ""
+    if len(sections) <= 1:
+        page_sections = _page_bucket_sections(markdown)
+        if page_sections:
+            sections = page_sections
     return {
         "headline": headline,
         "sections": sections or ([{"title": "文档要点", "points": first_lines[:MAX_POINTS_PER_SECTION]}] if first_lines else []),

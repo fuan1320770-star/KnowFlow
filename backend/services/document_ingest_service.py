@@ -471,6 +471,35 @@ def rebuild_document_content(doc_id: str, markdown: str, filename: str = None, c
         pass
 
 
+def retry_document_parse(doc_id: str, app=None, parse_async: bool = True) -> bool:
+    """重新从对象存储读取原始文件并解析（用于 error 文档修复配置后重试）。"""
+    from services.database_service import get_db_service
+
+    db_service = get_db_service()
+    record = db_service.get_document(doc_id, bypass_owner_check=True)
+    if not record or record.get("deleted_at"):
+        return False
+    if not is_supported_document(record.get("filename") or ""):
+        raise ValueError("unsupported document type")
+    db_service.update_document_status(doc_id, "pending", None)
+
+    def parse_document():
+        ctx = app.app_context() if app else None
+        if ctx:
+            ctx.push()
+        try:
+            _parse_document(doc_id, record.get("filename") or "document")
+        finally:
+            if ctx:
+                ctx.pop()
+
+    if parse_async:
+        threading.Thread(target=parse_document, daemon=True).start()
+    else:
+        parse_document()
+    return True
+
+
 def purge_document(doc_id: str) -> None:
     """Remove a document from indexes, object storage and soft-delete its row."""
     from services.database_service import get_db_service

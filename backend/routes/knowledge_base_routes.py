@@ -401,6 +401,29 @@ def regenerate_overview(document_id: str):
     return jsonify({'success': True, 'overview': overview})
 
 
+@knowledge_base_bp.post('/documents/<document_id>/reparse')
+def reparse_document(document_id: str):
+    """重新解析失败的文档（从对象存储读取原始文件再走一遍解析管线）。"""
+    from services.document_ingest_service import retry_document_parse
+
+    db, document, allowed = _visible_document_record(document_id)
+    if not document:
+        return jsonify({'success': False, 'error': 'document not found'}), 404
+    if not allowed:
+        return jsonify({'success': False, 'error': 'forbidden'}), 403
+    principal = _principal()
+    if not _can_manage_document(document, principal):
+        return jsonify({'success': False, 'error': 'forbidden'}), 403
+    if not document.get('storage_uri') and not document.get('file_path'):
+        return jsonify({'success': False, 'error': 'raw object missing'}), 409
+    try:
+        retry_document_parse(document_id, current_app._get_current_object(), parse_async=True)
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 400
+    get_retrieval_pipeline_service().invalidate_cache(principal.get('tenant_id', 'default'))
+    return jsonify({'success': True, 'document_id': document_id, 'status': 'pending'}), 202
+
+
 @knowledge_base_bp.get('/documents/<document_id>/versions')
 def document_versions(document_id: str):
     db, document, allowed = _visible_document_record(document_id)
