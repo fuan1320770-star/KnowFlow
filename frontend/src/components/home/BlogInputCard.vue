@@ -7,7 +7,7 @@
         <span class="terminal-dot yellow"></span>
         <span class="terminal-dot green"></span>
       </div>
-      <span class="terminal-title">vibe-blog ~ generate</span>
+      <span class="terminal-title">KnowFlow ~ generate</span>
     </div>
 
     <!-- 输入区域 -->

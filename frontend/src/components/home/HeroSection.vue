@@ -8,7 +8,7 @@
         </svg>
       </span>
       <h1 id="hero-title" class="hero-title">开始写作</h1>
-      <span class="hero-badge">vibe-blog</span>
+      <span class="hero-badge">KnowFlow</span>
     </div>
     <p class="hero-subtitle">描述你想写的主题，或从知识库中引用资料，生成一篇可发布的技术文章。</p>
   </section>

@@ -1,14 +1,14 @@
 <template>
   <aside class="dsh-sidebar" :aria-label="appConfig?.title || '导航'">
     <div class="sidebar-brand">
-      <router-link to="/" class="brand-link" aria-label="Vibe Blog">
+      <router-link to="/" class="brand-link" aria-label="KnowFlow">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3c2.5 3 4 6 4 9a4 4 0 0 1-8 0c0-3 1.5-6 4-9Z" />
             <path d="M12 14v7" />
           </svg>
         </span>
-        <span class="brand-name">vibe-blog</span>
+        <span class="brand-name">KnowFlow</span>
         <span class="brand-badge">HARNESS</span>
       </router-link>
       <button class="sidebar-toggle" title="折叠侧栏" aria-label="折叠侧栏">
@@ -42,9 +42,6 @@
       </router-link>
       <router-link to="/dashboard" class="nav-item">
         <LayoutGrid :size="16" /><span>任务中心</span>
-      </router-link>
-      <router-link to="/cron" class="nav-item">
-        <Clock :size="16" /><span>定时任务</span>
       </router-link>
       <router-link to="/workspace" class="nav-item">
         <Users :size="16" /><span>团队空间</span>
@@ -88,7 +85,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import {
-  Activity, BookOpen, Cable, CirclePlus, Clock, ClipboardCheck, Database, FileText, LayoutGrid,
+  Activity, BookOpen, Cable, CirclePlus, ClipboardCheck, Database, FileText, LayoutGrid,
   Library, Moon, NotebookPen, PanelLeft, PenLine, Search, Sun, Users, Workflow,
 } from 'lucide-vue-next'
 import { useThemeStore } from '../../stores/theme'

@@ -29,7 +29,7 @@ describe('BlogInputCard.vue', () => {
 
       expect(wrapper.find('.terminal-dots').exists()).toBe(true)
       expect(wrapper.findAll('.terminal-dot')).toHaveLength(3)
-      expect(wrapper.find('.terminal-title').text()).toBe('vibe-blog ~ generate')
+      expect(wrapper.find('.terminal-title').text()).toBe('KnowFlow ~ generate')
     })
 
     it('should render textarea with placeholder', () => {

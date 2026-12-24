@@ -120,59 +120,61 @@
         </div>
       </section>
 
-      <!-- 定时任务 -->
-      <section class="task-section">
+      <!-- 定时任务（与 /cron 合并：新建、暂停/恢复、重试、删除、执行历史） -->
+      <section class="task-section cron-section">
         <div class="section-header">
-          <h2>定时任务</h2>
-          <button class="btn-add" @click="showScheduleForm = !showScheduleForm">
-            {{ showScheduleForm ? '收起' : '+ 新建' }}
+          <div class="cron-heading">
+            <h2>定时任务</h2>
+            <div class="cron-stats">
+              <span class="cron-stat"><b class="ok">{{ cronActiveCount }}</b> 运行中</span>
+              <span class="cron-stat"><b class="paused">{{ cronPausedCount }}</b> 已暂停</span>
+              <span class="cron-stat"><b class="err">{{ cronErrorCount }}</b> 异常</span>
+            </div>
+          </div>
+          <button class="btn-add" @click="openCronDrawer()">
+            <Plus :size="14" />
+            新建任务
           </button>
         </div>
 
-        <!-- 新建定时任务表单 -->
-        <div class="schedule-form" v-if="showScheduleForm">
-          <div class="form-row">
-            <input v-model="scheduleForm.name" placeholder="任务名称" class="form-input" />
-            <input v-model="scheduleForm.topic" placeholder="博客主题" class="form-input" />
-          </div>
-          <div class="form-row">
-            <input v-model="scheduleForm.scheduleText" placeholder="调度时间，如：每天上午9点" class="form-input flex-2" />
-            <button class="btn-parse" @click="parseScheduleText">解析</button>
-          </div>
-          <div class="parsed-result" v-if="parsedSchedule">
-            <span v-if="parsedSchedule.type !== 'error'">{{ parsedSchedule.description }}</span>
-            <span v-else class="error-text">{{ parsedSchedule.error }}</span>
-          </div>
-          <button class="btn-create" @click="createScheduledTask" :disabled="!canCreateSchedule">创建定时任务</button>
+        <div v-if="cronLoading" class="cron-loading">
+          <Loader :size="20" class="spin" />
+        </div>
+        <div v-else-if="cronJobs.length" class="cron-list">
+          <CronJobCard
+            v-for="job in cronJobs"
+            :key="job.id"
+            :job="job"
+            @edit="openCronDrawer(job)"
+            @toggle="cronToggle"
+            @delete="handleCronDelete"
+            @retry="(j) => cronRetry(j.id)"
+            @run="(j) => cronRun(j.id)"
+            @view-history="openCronHistory"
+          />
+        </div>
+        <div v-else class="cron-empty">
+          <CalendarOff :size="32" />
+          <p>暂无定时任务</p>
+          <button class="btn-add" @click="openCronDrawer()">
+            <Plus :size="14" />
+            创建第一个任务
+          </button>
         </div>
 
-        <!-- 定时任务列表 -->
-        <div class="task-list" v-if="scheduledTasks.length">
-          <div class="task-card scheduled" v-for="st in scheduledTasks" :key="st.id">
-            <div class="task-header">
-              <span class="task-name">{{ st.name }}</span>
-              <span class="task-badge" :class="st.enabled ? 'active-badge' : 'paused-badge'">
-                {{ st.enabled ? '运行中' : '已暂停' }}
-              </span>
-            </div>
-            <div class="task-footer">
-              <span class="task-detail">
-                {{ st.next_run_at ? '下次: ' + formatTime(st.next_run_at) : '已暂停' }}
-                <span v-if="st.last_status === 'error'" class="error-text" style="margin-left: 8px">
-                  ⚠ {{ st.last_error || '执行失败' }} (连续{{ st.consecutive_errors }}次)
-                </span>
-              </span>
-              <div class="task-actions">
-                <button v-if="st.last_status === 'error'" class="btn-sm" @click="retrySchedule(st.id)">重试</button>
-                <button class="btn-sm" @click="toggleSchedule(st)">
-                  {{ st.enabled ? '暂停' : '恢复' }}
-                </button>
-                <button class="btn-sm btn-danger" @click="deleteSchedule(st.id)">删除</button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="empty-hint" v-else-if="!showScheduleForm">暂无定时任务</div>
+        <CronJobDrawer
+          :visible="cronDrawerVisible"
+          :job="editingCronJob"
+          @close="cronDrawerVisible = false"
+          @save="handleCronSave"
+          @delete="handleCronDelete"
+        />
+        <CronExecutionHistory
+          :visible="cronHistoryVisible"
+          :job-id="cronHistoryJobId"
+          :job-name="cronHistoryJobName"
+          @close="cronHistoryVisible = false"
+        />
       </section>
     </div>
   </div>
@@ -180,7 +182,13 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { Plus, Loader, CalendarOff } from 'lucide-vue-next'
 import AppNavbar from '../components/home/AppNavbar.vue'
+import CronJobCard from '../components/cron/CronJobCard.vue'
+import CronJobDrawer from '../components/cron/CronJobDrawer.vue'
+import CronExecutionHistory from '../components/cron/CronExecutionHistory.vue'
+import { useCronJobs } from '../composables/useCronJobs'
+import type { CronJobView } from '../composables/useCronJobs'
 import { useThemeStore } from '../stores/theme'
 
 const API_BASE = ''
@@ -200,15 +208,36 @@ const queued = ref<any[]>([])
 const failed = ref<any[]>([])
 const cancelled = ref<any[]>([])
 const history = ref<any[]>([])
-const scheduledTasks = ref<any[]>([])
+// --- 定时任务（复用 cron 模块）---
+const {
+  jobs: cronJobs, loading: cronLoading,
+  activeCount: cronActiveCount, pausedCount: cronPausedCount, errorCount: cronErrorCount,
+  create: cronCreate, remove: cronRemove, toggle: cronToggle, retry: cronRetry, run: cronRun,
+} = useCronJobs(5000)
 
-// 定时任务表单
-const showScheduleForm = ref(false)
-const scheduleForm = reactive({ name: '', topic: '', scheduleText: '' })
-const parsedSchedule = ref<any>(null)
-const canCreateSchedule = computed(() =>
-  scheduleForm.name && scheduleForm.topic && parsedSchedule.value?.type !== 'error' && parsedSchedule.value
-)
+const cronDrawerVisible = ref(false)
+const editingCronJob = ref<CronJobView | null>(null)
+function openCronDrawer(job?: CronJobView) {
+  editingCronJob.value = job || null
+  cronDrawerVisible.value = true
+}
+async function handleCronSave(payload: Record<string, any>) {
+  await cronCreate(payload)
+  cronDrawerVisible.value = false
+}
+async function handleCronDelete(job: CronJobView | null | undefined) {
+  if (!job) return
+  await cronRemove(job.id)
+  cronDrawerVisible.value = false
+}
+const cronHistoryVisible = ref(false)
+const cronHistoryJobId = ref<string | null>(null)
+const cronHistoryJobName = ref('')
+function openCronHistory(job: CronJobView) {
+  cronHistoryJobId.value = job.id
+  cronHistoryJobName.value = job.name
+  cronHistoryVisible.value = true
+}
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
 
@@ -233,68 +262,9 @@ async function fetchHistory() {
   } catch { /* 静默 */ }
 }
 
-async function fetchScheduledTasks() {
-  try {
-    const res = await fetch(`${API_BASE}/api/scheduler/tasks`)
-    const data = await res.json()
-    scheduledTasks.value = Array.isArray(data) ? data : []
-  } catch { /* 静默 */ }
-}
-
 async function cancelTask(taskId: string) {
   await fetch(`${API_BASE}/api/queue/tasks/${taskId}`, { method: 'DELETE' })
   await fetchSnapshot()
-}
-
-async function parseScheduleText() {
-  try {
-    const res = await fetch(`${API_BASE}/api/scheduler/parse-schedule`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: scheduleForm.scheduleText }),
-    })
-    parsedSchedule.value = await res.json()
-  } catch {
-    parsedSchedule.value = { type: 'error', error: '解析失败' }
-  }
-}
-
-async function createScheduledTask() {
-  if (!canCreateSchedule.value || !parsedSchedule.value) return
-  const trigger = parsedSchedule.value.type === 'cron'
-    ? { type: 'cron', cron_expression: parsedSchedule.value.cron_expression }
-    : { type: 'once', scheduled_at: parsedSchedule.value.scheduled_at }
-  await fetch(`${API_BASE}/api/scheduler/tasks`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: scheduleForm.name,
-      trigger,
-      generation: { topic: scheduleForm.topic },
-    }),
-  })
-  scheduleForm.name = ''
-  scheduleForm.topic = ''
-  scheduleForm.scheduleText = ''
-  parsedSchedule.value = null
-  showScheduleForm.value = false
-  await fetchScheduledTasks()
-}
-
-async function toggleSchedule(st: any) {
-  const action = st.enabled ? 'pause' : 'resume'
-  await fetch(`${API_BASE}/api/scheduler/tasks/${st.id}/${action}`, { method: 'POST' })
-  await fetchScheduledTasks()
-}
-
-async function retrySchedule(id: string) {
-  await fetch(`${API_BASE}/api/scheduler/tasks/${id}/retry`, { method: 'POST' })
-  await fetchScheduledTasks()
-}
-
-async function deleteSchedule(id: string) {
-  await fetch(`${API_BASE}/api/scheduler/tasks/${id}`, { method: 'DELETE' })
-  await fetchScheduledTasks()
 }
 
 // --- 格式化 ---
@@ -313,7 +283,7 @@ function formatTime(t: string) {
 
 // --- 生命周期 ---
 async function refreshAll() {
-  await Promise.all([fetchSnapshot(), fetchHistory(), fetchScheduledTasks()])
+  await Promise.all([fetchSnapshot(), fetchHistory()])
 }
 
 onMounted(() => {
@@ -485,72 +455,60 @@ onUnmounted(() => {
 }
 .btn-add:hover { background: var(--color-bg-hover); }
 
-/* 表单 */
-.schedule-form {
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 16px;
-  margin-bottom: 12px;
+/* 定时任务 */
+.cron-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
 }
-.form-row { display: flex; gap: 10px; margin-bottom: 10px; }
-.form-input {
-  flex: 1;
-  padding: 8px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-input);
-  color: var(--color-text-primary);
-  font-family: inherit;
-  font-size: 13px;
-  outline: none;
-  transition: border-color 0.15s ease;
+.cron-stats {
+  display: flex;
+  gap: 8px;
 }
-.form-input:focus { border-color: var(--color-border-focus); background: var(--color-bg-card); }
-.form-input.flex-2 { flex: 2; }
-.btn-parse {
-  padding: 8px 16px;
-  border-radius: var(--radius-md);
-  border: none;
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.15s ease;
+.cron-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: var(--radius-full);
+  background: var(--color-secondary);
+  color: var(--color-text-secondary);
+  font-size: 12px;
 }
-.btn-parse:hover { background: var(--color-primary-hover); }
-.parsed-result {
-  font-size: 13px;
-  color: #15803d;
-  margin-bottom: 10px;
-  padding: 6px 10px;
-  background: var(--color-success-light);
-  border-radius: var(--radius-md);
-}
-.error-text { color: var(--color-error); }
-.btn-create {
-  width: 100%;
-  padding: 10px;
-  border-radius: var(--radius-md);
-  border: none;
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: opacity 0.2s, background-color 0.15s ease;
-}
-.btn-create:hover:not(:disabled) { background: var(--color-primary-hover); }
-.btn-create:disabled { opacity: 0.5; cursor: not-allowed; }
-.empty-hint {
-  text-align: center;
+.cron-stat b { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cron-stat b.ok { color: #15803d; }
+.cron-stat b.paused { color: #b45309; }
+.cron-stat b.err { color: var(--color-error); }
+.cron-list { display: flex; flex-direction: column; gap: 10px; }
+.cron-loading { display: flex; justify-content: center; padding: 32px 0; color: var(--color-text-tertiary); }
+.cron-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 40px 0;
   color: var(--color-text-tertiary);
   font-size: 13px;
-  padding: 20px;
 }
+.btn-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-card);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--color-text-primary);
+  transition: background-color 0.15s ease;
+}
+.btn-add:hover { background: var(--color-bg-hover); }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 /* 响应式 */
 @media (max-width: 640px) {

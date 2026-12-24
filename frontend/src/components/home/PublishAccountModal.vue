@@ -14,7 +14,7 @@
       <div class="account-modal-body">
         <p class="account-desc">
           选择平台后点击“扫码绑定”，后端会打开浏览器窗口。登录成功后会保存本地登录态，后续发布不需要每次粘贴 Cookie。
-          解除绑定只会删除 Vibe-Blog 保存的登录态，不会退出平台网站本身的账号。
+          解除绑定只会删除 KnowFlow 保存的登录态，不会退出平台网站本身的账号。
         </p>
 
         <div class="form-item">
@@ -70,7 +70,7 @@
           <div class="article-section-header">
             <div>
               <h3>已发布文章</h3>
-              <p>展示通过 Vibe-Blog 发布到当前平台的文章记录。</p>
+              <p>展示通过 KnowFlow 发布到当前平台的文章记录。</p>
             </div>
             <button class="small-btn" @click="loadArticles">
               <RefreshCw :size="13" />
@@ -80,7 +80,7 @@
 
           <div v-if="articlesLoading" class="empty-articles">正在读取文章列表...</div>
           <div v-else-if="articles.length === 0" class="empty-articles">
-            当前平台还没有通过 Vibe-Blog 记录的发布文章。
+            当前平台还没有通过 KnowFlow 记录的发布文章。
           </div>
           <div v-else class="article-list">
             <div v-for="article in articles" :key="article.id" class="article-card">

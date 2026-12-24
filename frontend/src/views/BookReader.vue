@@ -305,7 +305,7 @@ const loadBook = async () => {
     
     if (result.success) {
       bookData.value = result.book
-      document.title = result.book.title + ' - vibe-blog'
+      document.title = result.book.title + ' - KnowFlow'
       
       // 解析首页内容
       if (result.book.homepage_content) {

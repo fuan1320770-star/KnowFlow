@@ -532,7 +532,7 @@ def reconcile_publish_job(job_id: str):
 
 @publish_bp.route('/api/publish/articles', methods=['GET'])
 def list_published_articles():
-    """按平台查看通过 Vibe-Blog 发布过的文章。"""
+    """按平台查看通过 KnowFlow 发布过的文章。"""
     try:
         platform = (request.args.get('platform') or '').strip().lower()
         limit = int(request.args.get('limit') or 50)

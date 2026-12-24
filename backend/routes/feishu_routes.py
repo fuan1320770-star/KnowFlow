@@ -1256,7 +1256,7 @@ def _parse_intent(text):
     return {'action': 'auto', 'text': t}
 
 
-HELP_TEXT = """📝 vibe-blog 对话式写作
+HELP_TEXT = """📝 KnowFlow 对话式写作
 
 指令：
 • 写 <主题> — 启动 workflow，先生成大纲待确认
@@ -1725,7 +1725,7 @@ def _handle_message(chat_id, user_id, text, message_id, app=None):
 
         # ---- 帮助 ----
         if intent['action'] == 'help':
-            reply_card('📝 vibe-blog 对话式写作', [
+            reply_card('📝 KnowFlow 对话式写作', [
                 _md_element(
                     '**指令列表**\n'
                     '• `写 <主题>` — 启动 workflow，先生成大纲待确认\n'

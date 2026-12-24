@@ -63,9 +63,9 @@ const routes = [
     component: () => import('../views/Dashboard.vue')
   },
   {
+    // 定时任务已并入任务中心（/dashboard），保留旧路径兼容
     path: '/cron',
-    name: 'CronManager',
-    component: () => import('../views/CronManager.vue')
+    redirect: '/dashboard'
   },
   {
     path: '/workflows',

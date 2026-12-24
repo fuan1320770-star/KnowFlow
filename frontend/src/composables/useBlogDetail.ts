@@ -177,7 +177,7 @@ export function useBlogDetail() {
           category: record.content_type || 'blog',
           theme: 'ai',
           tags: outline.keywords || [],
-          author: 'vibe-blog',
+          author: 'KnowFlow',
           authorAvatar: 'https://avatars.githubusercontent.com/u/1?v=4',
           sourceUrl: '',
           stars: Math.floor(Math.random() * 1000) + 100,
