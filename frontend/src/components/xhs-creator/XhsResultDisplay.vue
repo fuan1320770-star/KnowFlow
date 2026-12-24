@@ -129,11 +129,11 @@ defineEmits<{
 
 .title-item:hover {
   border-color: var(--code-keyword);
-  background: rgba(139, 92, 246, 0.05);
+  background: var(--color-primary-light);
 }
 
 .title-item.primary {
-  background: rgba(139, 92, 246, 0.12);
+  background: var(--color-primary-light);
   border-color: var(--code-keyword);
   color: var(--code-keyword);
   font-weight: 500;
@@ -158,8 +158,8 @@ defineEmits<{
 }
 
 .tag {
-  background: rgba(139, 92, 246, 0.1);
-  border: 1px solid rgba(139, 92, 246, 0.3);
+  background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-light);
   padding: 5px 12px;
   border-radius: 6px;
   font-size: 11px;
@@ -169,7 +169,7 @@ defineEmits<{
 }
 
 .tag:hover {
-  background: rgba(139, 92, 246, 0.2);
+  background: var(--color-primary-light);
   transform: scale(1.05);
 }
 
@@ -196,7 +196,7 @@ defineEmits<{
   padding: 10px 20px;
   border-radius: 6px;
   font-size: 12px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   cursor: pointer;
   transition: all var(--transition-fast);
 }
@@ -208,7 +208,7 @@ defineEmits<{
 }
 
 .publish-btn.outline:hover {
-  background: rgba(139, 92, 246, 0.1);
+  background: var(--color-primary-light);
 }
 
 .publish-btn.primary {
@@ -219,8 +219,8 @@ defineEmits<{
 }
 
 .publish-btn.primary:hover {
-  background: #7c3aed;
+  background: var(--color-primary);
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+  box-shadow: 0 4px 12px var(--color-primary-light);
 }
 </style>

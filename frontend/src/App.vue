@@ -40,9 +40,9 @@ onMounted(consumeSsoRedirect)
 }
 
 body {
-  font-family: 'JetBrains Mono', monospace;
-  background: #f8fafc;
-  color: #1e293b;
+  font-family: var(--font-sans);
+  background: var(--color-bg-base);
+  color: var(--color-foreground);
   min-height: 100vh;
   overflow-x: hidden;
 }

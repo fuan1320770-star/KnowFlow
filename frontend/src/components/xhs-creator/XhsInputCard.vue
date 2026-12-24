@@ -76,7 +76,7 @@ defineEmits<{
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--code-border);
-  border-radius: 20px;
+  border-radius: var(--radius-xl, 16px);
   padding: 28px;
   box-shadow: var(--shadow-lg);
   transition: all var(--transition-normal);
@@ -107,7 +107,7 @@ defineEmits<{
   padding: 16px;
   border: 1px solid var(--code-border);
   border-radius: 12px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   font-size: 13px;
   resize: vertical;
   min-height: 100px;
@@ -119,7 +119,7 @@ defineEmits<{
 .text-input:focus {
   outline: none;
   border-color: var(--code-keyword);
-  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.12);
+  box-shadow: 0 0 0 3px var(--color-primary-glow, rgba(65,118,230,.15));
   background: var(--code-bg);
 }
 
@@ -149,7 +149,7 @@ defineEmits<{
   padding: 12px 14px;
   border: 1px solid var(--code-border);
   border-radius: 10px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   font-size: 12px;
   background: var(--code-surface);
   color: var(--code-text);
@@ -164,24 +164,24 @@ defineEmits<{
 .option-group select:focus {
   outline: none;
   border-color: var(--code-keyword);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+  box-shadow: 0 0 0 3px var(--color-primary-glow, rgba(65,118,230,.15));
 }
 
 /* 生成按钮 */
 .generate-btn {
   width: 100%;
   padding: 16px;
-  background: linear-gradient(135deg, var(--code-keyword), #7c3aed, var(--code-variable));
+  background: var(--color-primary);
   background-size: 200% 200%;
   border: none;
   border-radius: 12px;
   color: white;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   transition: all var(--transition-fast);
-  box-shadow: 0 4px 15px rgba(139, 92, 246, 0.35);
+  box-shadow: none;
   position: relative;
   overflow: hidden;
 }
@@ -203,7 +203,7 @@ defineEmits<{
 
 .generate-btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(139, 92, 246, 0.45);
+  box-shadow: none;
   background-position: 100% 0;
 }
 
@@ -222,7 +222,7 @@ defineEmits<{
 .error-msg {
   background: rgba(239, 68, 68, 0.1);
   border: 1px solid rgba(239, 68, 68, 0.3);
-  color: #ef4444;
+  color: var(--color-error, #ef4444);
   padding: 12px 16px;
   border-radius: 8px;
   margin-top: 16px;

@@ -102,7 +102,7 @@ const handleMouseLeave = (index: number) => {
   font-size: 11px;
   color: var(--code-text-secondary);
   text-align: center;
-  background: linear-gradient(0deg, var(--code-surface) 0%, transparent 100%);
+  background: transparent;
   position: absolute;
   bottom: 0;
   left: 0;
@@ -174,12 +174,12 @@ const handleMouseLeave = (index: number) => {
   border-radius: 4px;
   cursor: pointer;
   font-size: 10px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   transition: all var(--transition-fast);
 }
 
 .tooltip-header button:hover {
-  background: #7c3aed;
+  background: var(--color-primary);
 }
 
 .prompt-tooltip pre {

@@ -1,40 +1,21 @@
 <template>
-  <div class="reviewer-container" :class="{ 'dark-mode': isDark }">
-    <!-- 终端风格导航栏 -->
-    <nav class="terminal-nav">
-      <div class="terminal-nav-left">
-        <div class="terminal-dots">
-          <span class="dot red"></span>
-          <span class="dot yellow"></span>
-          <span class="dot green"></span>
-        </div>
-        <span class="terminal-title">$ reviewer --mode=evaluate</span>
-      </div>
-      <div class="terminal-nav-right">
-        <router-link to="/" class="nav-cmd">cd ~/vibe-blog</router-link>
-        <button class="theme-toggle" @click="isDark = !isDark">{{ isDark ? '☀️' : '🌙' }}</button>
-      </div>
-    </nav>
+  <div class="reviewer-container">
+    <AppNavbar :app-config="{ title: '审稿' }" />
 
     <div class="container">
       <!-- 页面标题 -->
       <div class="page-title">
-        <h1>> 教程质量评估_</h1>
-        <p class="code-comment">// 添加 Git 仓库，自动评估教程质量，发现问题并给出改进建议</p>
+        <h1>教程质量评估</h1>
+        <p class="code-comment">添加 Git 仓库，自动评估教程质量，发现问题并给出改进建议。</p>
       </div>
 
       <!-- 列表页面 -->
       <div v-if="currentView === 'list'" class="list-page">
-        <!-- 终端风格搜索栏 -->
+        <!-- 添加仓库 -->
         <div class="terminal-input-bar">
-          <div class="terminal-dots-sm">
-            <span class="dot red"></span>
-            <span class="dot yellow"></span>
-            <span class="dot green"></span>
-          </div>
-          <span class="input-label">git clone</span>
+          <span class="input-label">Git 仓库</span>
           <input v-model="gitUrl" type="text" placeholder="https://github.com/user/tutorial.git" @keyup.enter="addTutorial">
-          <button class="execute-btn" @click="addTutorial">> run</button>
+          <button class="execute-btn" @click="addTutorial">添加并评估</button>
         </div>
 
         <!-- 教程卡片网格 -->
@@ -43,7 +24,7 @@
             <div class="code-card-header">
               <div class="card-folder">
                 <span class="folder-icon">📁</span>
-                <span class="folder-name">tutorials/</span>
+                <span class="folder-name">{{ t.name }}</span>
               </div>
               <div class="card-status">
                 <span class="status-dot" :class="t.status"></span>
@@ -51,45 +32,19 @@
               </div>
             </div>
             <div class="code-card-body">
-              <div class="code-line">
-                <span class="line-num">1</span>
-                <span class="code-keyword">const</span>
-                <span class="code-variable">tutorial</span>
-                <span class="code-operator">=</span>
-                <span class="code-string">"{{ t.name }}"</span>
-              </div>
-              <div class="code-line">
-                <span class="line-num">2</span>
-                <span class="code-keyword">const</span>
-                <span class="code-variable">score</span>
-                <span class="code-operator">=</span>
-                <span class="code-number">{{ t.overall_score?.toFixed(0) || 0 }}</span>
-              </div>
-              <div class="code-line">
-                <span class="line-num">3</span>
-                <span class="code-keyword">const</span>
-                <span class="code-variable">chapters</span>
-                <span class="code-operator">=</span>
-                <span class="code-number">{{ t.total_chapters || 0 }}</span>
-              </div>
-              <div class="code-line">
-                <span class="line-num">4</span>
-                <span class="code-keyword">const</span>
-                <span class="code-variable">issues</span>
-                <span class="code-operator">=</span>
-                <span class="code-number">{{ t.total_issues || 0 }}</span>
-                <span class="code-comment">// {{ t.high_issues || 0 }} high, {{ t.medium_issues || 0 }} medium</span>
-              </div>
-              <div class="code-line command-line">
-                <span class="code-prompt">$</span>
-                <span class="code-cmd">git remote -v</span>
+              <h2 class="code-card-name">{{ t.name }}</h2>
+              <p class="code-card-url">{{ t.git_url }}</p>
+              <div class="mini-metrics">
+                <span><b>{{ t.overall_score?.toFixed(0) || 0 }}</b> 评分</span>
+                <span><b>{{ t.total_chapters || 0 }}</b> 章节</span>
+                <span><b>{{ t.total_issues || 0 }}</b> 问题</span>
               </div>
             </div>
             <div class="code-card-footer">
               <div class="card-tags">
-                <span v-if="t.high_issues > 0" class="code-tag tag-error">error: {{ t.high_issues }}</span>
-                <span v-if="t.medium_issues > 0" class="code-tag tag-warn">warn: {{ t.medium_issues }}</span>
-                <span v-if="t.low_issues > 0" class="code-tag tag-info">info: {{ t.low_issues }}</span>
+                <span v-if="t.high_issues > 0" class="code-tag tag-error">严重 {{ t.high_issues }}</span>
+                <span v-if="t.medium_issues > 0" class="code-tag tag-warn">一般 {{ t.medium_issues }}</span>
+                <span v-if="t.low_issues > 0" class="code-tag tag-info">提示 {{ t.low_issues }}</span>
               </div>
               <span class="card-arrow">→</span>
             </div>
@@ -99,9 +54,8 @@
         <!-- 空状态 -->
         <div v-if="tutorials.length === 0" class="empty-state">
           <div class="empty-terminal">
-            <div class="code-line"><span class="code-prompt">$</span> ls tutorials/</div>
-            <div class="code-line"><span class="code-comment">// 目录为空</span></div>
-            <div class="code-line"><span class="code-prompt">$</span> <span class="cursor-blink">_</span></div>
+            <p class="empty-title">还没有被评估的教程</p>
+            <p class="empty-hint">在上方输入一个 Git 仓库地址，即可开始自动评估。</p>
           </div>
         </div>
       </div>
@@ -110,34 +64,29 @@
       <div v-else-if="currentView === 'detail'" class="detail-page">
         <div class="terminal-panel">
           <div class="terminal-panel-header">
-            <div class="terminal-dots-sm">
-              <span class="dot red"></span>
-              <span class="dot yellow"></span>
-              <span class="dot green"></span>
-            </div>
             <span class="panel-title">{{ currentTutorial?.name }}</span>
-            <button class="back-cmd" @click="showListPage">cd ..</button>
+            <button class="back-cmd" @click="showListPage">← 返回列表</button>
           </div>
           <div class="terminal-panel-body">
-            <div class="code-line"><span class="code-keyword">export</span> <span class="code-variable">REPO</span><span class="code-operator">=</span><span class="code-string">"{{ currentTutorial?.git_url }}"</span></div>
+            <p class="repo-url">{{ currentTutorial?.git_url }}</p>
             <div class="stats-grid">
               <div class="stat-card primary">
                 <div class="stat-value">{{ currentTutorial?.overall_score?.toFixed(1) || '-' }}</div>
-                <div class="stat-label">score</div>
+                <div class="stat-label">综合评分</div>
               </div>
               <div class="stat-card">
                 <div class="stat-value">{{ currentTutorial?.total_chapters || 0 }}</div>
-                <div class="stat-label">chapters</div>
+                <div class="stat-label">章节</div>
               </div>
               <div class="stat-card">
                 <div class="stat-value">{{ currentTutorial?.total_issues || 0 }}</div>
-                <div class="stat-label">issues</div>
+                <div class="stat-label">问题</div>
               </div>
             </div>
             <div class="action-buttons">
-              <button class="cmd-btn primary" @click="startEvaluation">> evaluate</button>
-              <button class="cmd-btn" @click="exportReport">> export</button>
-              <button class="cmd-btn danger" @click="deleteTutorial">> rm -rf</button>
+              <button class="cmd-btn primary" @click="startEvaluation">重新评估</button>
+              <button class="cmd-btn" @click="exportReport">导出报告</button>
+              <button class="cmd-btn danger" @click="deleteTutorial">删除</button>
             </div>
           </div>
         </div>
@@ -145,10 +94,10 @@
         <!-- 章节列表 -->
         <div class="terminal-panel">
           <div class="terminal-panel-header">
-            <span class="panel-title">> ls chapters/</span>
+            <span class="panel-title">章节列表</span>
           </div>
           <div class="terminal-panel-body">
-            <div v-if="chapters.length === 0" class="code-comment">// 暂无章节数据，请先进行评估</div>
+            <div v-if="chapters.length === 0" class="code-comment">暂无章节数据，请先进行评估</div>
             <div v-for="(c, idx) in chapters" :key="c.id" class="file-row" @click="showChapterDetail(c.id)">
               <span class="line-num">{{ idx + 1 }}</span>
               <span class="file-icon">📄</span>
@@ -163,15 +112,14 @@
       <!-- 章节详情页 - 三栏布局 -->
       <div v-else-if="currentView === 'chapter'" class="chapter-detail-page">
         <div class="chapter-nav">
-          <button class="back-cmd" @click="backToTutorialDetail">cd ..</button>
+          <button class="back-cmd" @click="backToTutorialDetail">← 返回教程</button>
           <span class="chapter-path">{{ currentChapter?.file_path }}</span>
         </div>
         <div class="three-column-view">
           <!-- 左栏: 文件列表 -->
           <div class="file-list-panel">
             <div class="panel-header">
-              <span class="terminal-dots-sm"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span></span>
-              <span>files</span>
+              <span>章节文件</span>
             </div>
             <div class="panel-body">
               <div v-for="ch in chapters" :key="ch.id" class="file-item" :class="{ active: currentChapterId === ch.id }" @click="switchChapter(ch.id)">
@@ -184,8 +132,8 @@
           <!-- 中栏: 内容 -->
           <div class="content-panel">
             <div class="panel-header">
-              <span class="code-string">"{{ currentChapter?.file_path }}"</span>
-              <span class="header-stats">score: <span :class="getScoreClass(currentChapter?.overall_score || 0)">{{ currentChapter?.overall_score || 0 }}</span></span>
+              <span class="chapter-file-path">{{ currentChapter?.file_path }}</span>
+              <span class="header-stats">评分 <span :class="getScoreClass(currentChapter?.overall_score || 0)">{{ currentChapter?.overall_score || 0 }}</span></span>
             </div>
             <div class="panel-body content-body">
               <div class="markdown-content" v-html="renderedContent"></div>
@@ -194,12 +142,12 @@
           <!-- 右栏: 问题 -->
           <div class="issues-panel">
             <div class="panel-header">
-              <span>issues</span>
+              <span>问题</span>
               <span class="issue-count">{{ currentIssues.length }}</span>
             </div>
             <div class="panel-body">
               <div v-if="currentIssues.length === 0" class="no-issues">
-                <span class="code-string">"No issues found"</span>
+                <span class="no-issues-text">未发现问题</span>
               </div>
               <div v-for="(issue, index) in currentIssues" :key="index" class="issue-card" :class="issue.severity">
                 <div class="issue-header">
@@ -208,7 +156,7 @@
                 </div>
                 <div class="issue-desc">{{ issue.description }}</div>
                 <div v-if="issue.suggestion" class="issue-suggestion">
-                  <span class="code-comment">// {{ issue.suggestion }}</span>
+                  <span>{{ issue.suggestion }}</span>
                 </div>
               </div>
             </div>
@@ -220,12 +168,7 @@
     <!-- 进度面板 -->
     <div v-if="showProgress" class="progress-panel">
       <div class="terminal-panel-header">
-        <div class="terminal-dots-sm">
-          <span class="dot red"></span>
-          <span class="dot yellow"></span>
-          <span class="dot green"></span>
-        </div>
-        <span class="panel-title">$ evaluate --verbose</span>
+        <span class="panel-title">评估进度</span>
         <button class="close-btn" @click="closeProgress">×</button>
       </div>
       <div class="progress-body">
@@ -244,9 +187,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { marked } from 'marked'
+import AppNavbar from '../components/home/AppNavbar.vue'
 import Footer from '../components/Footer.vue'
 
-const isDark = ref(false)
 const currentView = ref<'list' | 'detail' | 'chapter'>('list')
 const gitUrl = ref('')
 const showProgress = ref(false)
@@ -374,117 +317,42 @@ onMounted(() => { loadTutorials() })
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
-
 /* CSS 变量 */
 .reviewer-container {
-  --code-bg: #ffffff;
-  --code-surface: #f8fafc;
-  --code-surface-hover: #f1f5f9;
-  --code-border: #e2e8f0;
-  --code-text: #1e293b;
-  --code-text-secondary: #64748b;
-  --code-text-muted: #94a3b8;
-  --code-keyword: #8b5cf6;
-  --code-string: #22c55e;
-  --code-number: #f59e0b;
-  --code-comment: #64748b;
-  --code-function: #3b82f6;
-  --code-variable: #ec4899;
-  --code-operator: #6b7280;
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
-  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-  --glass-bg: rgba(255, 255, 255, 0.8);
-  --glass-border: rgba(255, 255, 255, 0.5);
-  --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-slow: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  --code-bg: var(--color-bg-card);
+  --code-surface: var(--color-muted);
+  --code-surface-hover: var(--color-bg-hover);
+  --code-border: var(--color-border);
+  --code-text: var(--color-text-primary);
+  --code-text-secondary: var(--color-text-secondary);
+  --code-text-muted: var(--color-text-tertiary);
+  --code-keyword: var(--color-syntax-keyword);
+  --code-string: var(--color-syntax-string);
+  --code-number: var(--color-syntax-number);
+  --code-comment: var(--color-syntax-comment);
+  --code-function: var(--color-syntax-function);
+  --code-variable: var(--color-text-primary);
+  --code-operator: var(--color-syntax-operator);
+  --glass-bg: var(--color-bg-card);
+  --transition-fast: 0.15s ease;
+  --transition-normal: 0.2s ease;
+  --transition-slow: 0.3s ease;
   min-height: 100vh;
-  font-family: 'JetBrains Mono', monospace;
-  background: linear-gradient(135deg, var(--code-surface) 0%, #f1f5f9 50%, #ede9fe 100%);
+  font-family: var(--font-sans);
+  background: var(--color-bg-base);
   color: var(--code-text);
 }
 
-/* 深色模式 */
-.reviewer-container.dark-mode {
-  --code-bg: #0f172a;
-  --code-surface: #1e293b;
-  --code-surface-hover: #334155;
-  --code-border: #334155;
-  --code-text: #f1f5f9;
-  --code-text-secondary: #94a3b8;
-  --code-text-muted: #64748b;
-  --code-keyword: #a78bfa;
-  --code-string: #4ade80;
-  --code-number: #fbbf24;
-  --code-function: #60a5fa;
-  --code-variable: #f472b6;
-  --glass-bg: rgba(15, 23, 42, 0.85);
-  --glass-border: rgba(51, 65, 85, 0.5);
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #1e1b4b 100%);
-}
-
-/* 终端导航栏 */
-.terminal-nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 28px;
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-bottom: 1px solid var(--code-border);
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  transition: all var(--transition-normal);
-}
-.terminal-nav-left, .terminal-nav-right { display: flex; align-items: center; gap: 16px; }
-.terminal-dots { display: flex; gap: 8px; }
-.dot { 
-  width: 12px; height: 12px; border-radius: 50%; 
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
-  cursor: pointer;
-}
-.dot:hover { transform: scale(1.2); }
-.dot.red { background: linear-gradient(135deg, #ef4444, #dc2626); box-shadow: 0 0 8px rgba(239, 68, 68, 0.4); }
-.dot.yellow { background: linear-gradient(135deg, #eab308, #ca8a04); box-shadow: 0 0 8px rgba(234, 179, 8, 0.4); }
-.dot.green { background: linear-gradient(135deg, #22c55e, #16a34a); box-shadow: 0 0 8px rgba(34, 197, 94, 0.4); }
-.terminal-dots-sm .dot { width: 10px; height: 10px; }
-.terminal-title { font-size: 13px; color: var(--code-text-secondary); letter-spacing: 0.3px; }
-.nav-cmd { 
-  font-size: 13px; color: var(--code-function); text-decoration: none; 
-  padding: 8px 16px; background: var(--code-surface); border-radius: 8px; 
-  border: 1px solid transparent;
-  transition: all var(--transition-fast);
-}
-.nav-cmd:hover { 
-  background: var(--code-surface-hover); 
-  border-color: var(--code-function);
-  transform: translateY(-1px);
-}
-.theme-toggle { 
-  background: var(--code-surface); border: 1px solid var(--code-border); 
-  font-size: 16px; cursor: pointer; padding: 8px; border-radius: 8px;
-  transition: all var(--transition-fast);
-}
-.theme-toggle:hover { 
-  background: var(--code-surface-hover); 
-  transform: rotate(15deg) scale(1.1);
-}
-
 /* 容器 */
-.container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+.container { max-width: 1200px; margin: 0 auto; padding: 40px 32px 72px; }
 
 /* 页面标题 */
 .page-title { margin-bottom: 32px; }
 .page-title h1 { 
   font-size: 32px; font-weight: 700; 
-  background: linear-gradient(135deg, var(--code-text) 0%, var(--code-keyword) 100%);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-  background-clip: text;
+  background: none;
+  
+  
   letter-spacing: -0.5px;
 }
 .page-title h1::after { 
@@ -512,29 +380,29 @@ onMounted(() => { loadTutorials() })
 }
 .terminal-input-bar:focus-within {
   border-color: var(--code-keyword);
-  box-shadow: var(--shadow-lg), 0 0 0 4px rgba(139, 92, 246, 0.1);
+  box-shadow: var(--shadow-lg), 0 0 0 4px var(--color-primary-light);
 }
 .input-label { 
   font-size: 13px; color: var(--code-keyword); font-weight: 600; 
-  padding: 6px 12px; background: rgba(139, 92, 246, 0.1); border-radius: 6px;
+  padding: 6px 12px; background: var(--color-primary-light); border-radius: 6px;
 }
 .terminal-input-bar input {
   flex: 1;
   background: transparent;
   border: none;
   outline: none;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   font-size: 13px;
   color: var(--code-text);
 }
 .terminal-input-bar input::placeholder { color: var(--code-text-muted); }
 .execute-btn {
   padding: 10px 20px;
-  background: linear-gradient(135deg, var(--code-keyword), #7c3aed);
+  background: var(--color-primary);
   border: none;
   border-radius: 10px;
   color: white;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -584,7 +452,7 @@ onMounted(() => { loadTutorials() })
 }
 .code-card[data-theme="devops"] { --theme-color: #22c55e; }
 .code-card[data-theme="security"] { --theme-color: #f59e0b; }
-.code-card[data-theme="tutorial"] { --theme-color: #ec4899; }
+.code-card[data-theme="tutorial"] { --theme-color: #4176e6; }
 
 /* 卡片头部 */
 .code-card-header {
@@ -592,7 +460,7 @@ onMounted(() => { loadTutorials() })
   justify-content: space-between;
   align-items: center;
   padding: 12px 18px;
-  background: linear-gradient(180deg, var(--code-surface) 0%, transparent 100%);
+  background: transparent;
   border-bottom: 1px solid var(--code-border);
 }
 .card-folder { display: flex; align-items: center; gap: 8px; }
@@ -615,7 +483,7 @@ onMounted(() => { loadTutorials() })
   transition: background var(--transition-fast);
   border-radius: 4px;
 }
-.code-card:hover .code-line:hover { background: rgba(139, 92, 246, 0.05); }
+.code-card:hover .code-line:hover { background: var(--color-primary-light); }
 .line-num { 
   color: var(--code-text-muted); min-width: 20px; text-align: right; 
   font-size: 11px; opacity: 0.4; user-select: none; 
@@ -641,7 +509,7 @@ onMounted(() => { loadTutorials() })
   justify-content: space-between;
   align-items: center;
   padding: 14px 18px;
-  background: linear-gradient(0deg, var(--code-surface) 0%, transparent 100%);
+  background: transparent;
   border-top: 1px solid var(--code-border);
 }
 .card-tags { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -690,7 +558,7 @@ onMounted(() => { loadTutorials() })
   align-items: center;
   gap: 14px;
   padding: 14px 18px;
-  background: linear-gradient(180deg, var(--code-surface) 0%, transparent 100%);
+  background: transparent;
   border-bottom: 1px solid var(--code-border);
 }
 .panel-title { font-size: 13px; color: var(--code-text); font-weight: 600; flex: 1; letter-spacing: 0.3px; }
@@ -702,11 +570,11 @@ onMounted(() => { loadTutorials() })
   padding: 6px 14px;
   border-radius: 8px;
   cursor: pointer;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   transition: all var(--transition-fast);
 }
 .back-cmd:hover { 
-  background: linear-gradient(135deg, var(--code-keyword), #7c3aed); 
+  background: var(--color-primary); 
   color: white; border-color: var(--code-keyword); 
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
@@ -730,14 +598,14 @@ onMounted(() => { loadTutorials() })
   content: '';
   position: absolute;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: linear-gradient(135deg, transparent 0%, rgba(139, 92, 246, 0.03) 100%);
+  background: linear-gradient(135deg, transparent 0%, var(--color-muted) 100%);
   opacity: 0;
   transition: opacity var(--transition-normal);
 }
 .stat-card:hover::before { opacity: 1; }
 .stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .stat-card.primary { 
-  background: linear-gradient(135deg, var(--code-keyword), #7c3aed); 
+  background: var(--color-primary); 
   border-color: transparent;
   box-shadow: 0 8px 24px rgba(139, 92, 246, 0.3);
 }
@@ -753,7 +621,7 @@ onMounted(() => { loadTutorials() })
   background: var(--code-surface);
   border: 1px solid var(--code-border);
   border-radius: 10px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   font-size: 13px;
   font-weight: 500;
   color: var(--code-text-secondary);
@@ -772,7 +640,7 @@ onMounted(() => { loadTutorials() })
 .cmd-btn:hover::before { left: 100%; }
 .cmd-btn:hover { background: var(--code-surface-hover); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
 .cmd-btn.primary { 
-  background: linear-gradient(135deg, var(--code-keyword), #7c3aed); 
+  background: var(--color-primary); 
   color: white; border-color: transparent;
   box-shadow: 0 4px 14px rgba(139, 92, 246, 0.35);
 }
@@ -851,7 +719,7 @@ onMounted(() => { loadTutorials() })
   transition: background 0.2s;
 }
 .file-item:hover { background: var(--code-surface-hover); }
-.file-item.active { background: rgba(139, 92, 246, 0.1); color: var(--code-keyword); }
+.file-item.active { background: var(--color-primary-light); color: var(--code-keyword); }
 .file-item .file-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-item .file-score { font-size: 10px; padding: 1px 6px; }
 

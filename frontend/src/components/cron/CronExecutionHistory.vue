@@ -4,12 +4,7 @@
       <div v-if="visible" class="drawer-overlay" @click.self="$emit('close')">
         <div class="drawer-panel">
           <div class="drawer-header">
-            <div class="terminal-dots">
-              <span class="dot red"></span>
-              <span class="dot yellow"></span>
-              <span class="dot green"></span>
-            </div>
-            <span class="drawer-title">$ history {{ jobName }}</span>
+            <span class="drawer-title">执行历史 · {{ jobName }}</span>
             <button class="close-btn" @click="$emit('close')">
               <X :size="16" />
             </button>
@@ -113,20 +108,14 @@ function formatDuration(ms: number) {
   display: flex;
   align-items: center;
   gap: var(--space-sm, 8px);
-  padding: 12px 16px;
-  background: var(--color-muted);
-  border-bottom: 1px solid var(--color-border);
+  padding: 14px 18px;
+  background: transparent;
+  border-bottom: 1px solid var(--color-border-light);
 }
-.terminal-dots { display: flex; gap: 5px; }
-.dot { width: 10px; height: 10px; border-radius: 50%; }
-.dot.red { background: var(--color-dot-red); }
-.dot.yellow { background: var(--color-dot-yellow); }
-.dot.green { background: var(--color-dot-green); }
 .drawer-title {
   flex: 1;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
+  font-size: 15px;
+  font-weight: 600;
   color: var(--color-foreground);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -160,8 +149,7 @@ function formatDuration(ms: number) {
   gap: var(--space-sm, 8px);
   padding: 40px 0;
   color: var(--color-text-tertiary);
-  font-size: var(--font-size-sm);
-  font-family: var(--font-mono);
+  font-size: 13px;
 }
 
 .history-list {
@@ -182,13 +170,12 @@ function formatDuration(ms: number) {
 }
 .history-time {
   flex: 1;
-  font-size: var(--font-size-xs);
-  font-family: var(--font-mono);
+  font-size: 12px;
   color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .history-duration {
-  font-size: var(--font-size-xs);
-  font-family: var(--font-mono);
+  font-size: 12px;
   color: var(--color-text-tertiary);
 }
 .history-error {
@@ -197,8 +184,7 @@ function formatDuration(ms: number) {
   border-radius: var(--radius-sm, 4px);
   background: var(--color-error-light);
   color: var(--color-error);
-  font-size: var(--font-size-xs);
-  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 .spin {

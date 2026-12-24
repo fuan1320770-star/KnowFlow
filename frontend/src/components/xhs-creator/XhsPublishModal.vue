@@ -74,7 +74,7 @@ defineEmits<{
   padding: 10px;
   border: 1px solid var(--code-border);
   border-radius: 6px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   font-size: 11px;
   resize: vertical;
   background: var(--code-surface);
@@ -92,7 +92,7 @@ defineEmits<{
   padding: 8px 16px;
   border-radius: 6px;
   cursor: pointer;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   font-size: 12px;
   transition: all var(--transition-fast);
 }
@@ -115,6 +115,6 @@ defineEmits<{
 }
 
 .modal-actions .confirm:hover {
-  background: #7c3aed;
+  background: var(--color-primary);
 }
 </style>

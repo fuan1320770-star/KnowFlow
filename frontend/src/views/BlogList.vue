@@ -1,211 +1,71 @@
 <template>
-  <div class="min-h-screen bg-background text-foreground">
-    <!-- Fixed Top Navigation -->
-    <header class="fixed top-0 left-0 right-0 z-50 backdrop-blur-md border-b bg-card/95 border-border">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between h-16">
-          <!-- Logo -->
-          <router-link to="/" class="flex items-center gap-3 group">
-            <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg border bg-primary/10 border-primary/20">
-              <div class="w-2 h-2 rounded-full animate-pulse bg-primary"></div>
-              <span class="text-xs font-mono font-semibold text-primary">ONLINE</span>
-            </div>
-            <div class="font-sans text-lg flex items-center font-bold">
-              <span class="text-primary">~/</span>
-              <span class="ml-1 text-foreground">vibe-blog</span>
-              <span class="inline-block w-2 h-5 ml-1 animate-blink bg-primary"></span>
-            </div>
-          </router-link>
-
-          <!-- Navigation -->
-          <nav class="hidden md:flex items-center gap-2">
-            <a href="#" class="px-4 py-2 rounded-lg font-mono text-sm transition-all duration-200 cursor-pointer text-secondary-foreground hover:text-foreground hover:bg-muted">
-              <span class="text-muted-foreground">$</span>
-              <span class="ml-2 text-[var(--color-syntax-function)]">cd</span>
-              <span class="ml-2">/categories</span>
-            </a>
-            <a href="#" class="px-4 py-2 rounded-lg font-mono text-sm border transition-all duration-200 cursor-pointer bg-primary/10 text-primary border-primary/20 hover:bg-primary/20">
-              <span class="text-muted-foreground">$</span>
-              <span class="font-semibold ml-2">ai</span>
-              <span class="ml-2">--search</span>
-            </a>
-          </nav>
+  <div class="blog-list-page">
+    <AppNavbar :app-config="{ title: '文章库' }" />
+    <main class="bl-content">
+      <header class="bl-header">
+        <div>
+          <h1>文章库</h1>
+          <p class="bl-subtitle">浏览、搜索和筛选已生成的技术文章。</p>
         </div>
-      </div>
-    </header>
+      </header>
 
-    <!-- Main Content -->
-    <main class="pt-28 pb-20 px-4 sm:px-6 lg:px-8">
-      <div class="max-w-7xl mx-auto">
-        <!-- Search Section -->
-        <section class="mb-10">
-          <div class="rounded-xl overflow-hidden shadow-card border bg-card border-border hover:border-primary/50 transition-colors duration-300">
-            <!-- Terminal Header -->
-            <div class="flex items-center justify-between px-4 py-3 border-b bg-muted border-border">
-              <div class="flex items-center gap-3">
-                <div class="flex items-center gap-2">
-                  <div class="w-3 h-3 rounded-full bg-[var(--color-dot-red)]"></div>
-                  <div class="w-3 h-3 rounded-full bg-[var(--color-dot-yellow)]"></div>
-                  <div class="w-3 h-3 rounded-full bg-[var(--color-dot-green)]"></div>
-                </div>
-                <span class="text-xs font-mono text-muted-foreground">search.sh</span>
-              </div>
-              <button
-                @click="searchQuery = ''"
-                class="text-xs font-mono text-muted-foreground hover:text-primary transition-colors duration-200 cursor-pointer"
-              >
-                [clear]
-              </button>
-            </div>
-            <!-- Terminal Body -->
-            <div class="p-6">
-              <div class="flex items-center gap-3 font-mono text-sm">
-                <span class="text-base text-muted-foreground">❯</span>
-                <span class="font-semibold text-[var(--color-syntax-keyword)]">find</span>
-                <input
-                  v-model="searchQuery"
-                  type="text"
-                  :placeholder="`搜索 ${mockBlogs.length} 篇博客...`"
-                  class="flex-1 bg-transparent outline-none border-none text-foreground placeholder:text-muted-foreground"
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Stats Bar -->
-        <section class="mb-10">
-          <div class="flex items-center justify-between flex-wrap gap-4 rounded-xl p-5 border bg-muted border-border">
-            <div class="flex items-center gap-3 font-mono text-sm">
-              <span class="text-muted-foreground">❯</span>
-              <span class="text-muted-foreground">count:</span>
-              <span class="text-lg font-bold text-primary">{{ filteredBlogs.length }}</span>
-              <span class="text-secondary-foreground">篇博客</span>
-              <span class="text-muted-foreground ml-2">--sort-by</span>
-            </div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <button
-                v-for="sort in sortOptions"
-                :key="sort.value"
-                @click="currentSort = sort.value"
-                :class="[
-                  'px-4 py-2 rounded-lg font-mono text-sm transition-all duration-200 cursor-pointer',
-                  currentSort === sort.value
-                    ? 'bg-primary text-primary-foreground shadow-[var(--shadow-primary)]'
-                    : 'bg-secondary text-secondary-foreground border border-border hover:bg-[var(--color-bg-hover)] hover:text-foreground hover:border-[var(--color-border-hover)]'
-                ]"
-              >
-                <span class="mr-2">{{ sort.icon }}</span>
-                {{ sort.label }}
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Blog Cards Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          <div
-            v-for="blog in filteredBlogs"
-            :key="blog.id"
-            class="group cursor-pointer animate-fade-up"
+      <!-- 搜索 + 计数 + 排序 -->
+      <section class="bl-toolbar">
+        <div class="bl-search">
+          <Search :size="16" class="bl-search-icon" />
+          <input
+            v-model="searchQuery"
+            type="text"
+            :placeholder="`搜索 ${mockBlogs.length} 篇文章...`"
+            aria-label="搜索文章"
+          />
+          <button v-if="searchQuery" class="bl-clear" @click="searchQuery = ''">清除</button>
+        </div>
+        <span class="bl-count">{{ filteredBlogs.length }} 篇文章</span>
+        <div class="bl-sort">
+          <button
+            v-for="sort in sortOptions"
+            :key="sort.value"
+            :class="{ active: currentSort === sort.value }"
+            @click="currentSort = sort.value"
           >
-            <div class="rounded-xl overflow-hidden shadow-card hover:shadow-card-hover hover:-translate-y-2 transition-all duration-300 border h-full flex flex-col bg-card border-border hover:border-primary group-hover:shadow-[0_20px_40px_-12px_rgba(139,92,246,0.25)]">
-              <!-- Terminal Header -->
-              <div class="flex items-center justify-between px-4 py-3 border-b bg-muted border-border">
-                <div class="flex items-center gap-3">
-                  <div class="flex items-center gap-1.5">
-                    <div class="w-2.5 h-2.5 rounded-full bg-[var(--color-dot-red)] group-hover:bg-[var(--color-dot-red-hover)] transition-colors duration-200"></div>
-                    <div class="w-2.5 h-2.5 rounded-full bg-[var(--color-dot-yellow)] group-hover:bg-[var(--color-dot-yellow-hover)] transition-colors duration-200"></div>
-                    <div class="w-2.5 h-2.5 rounded-full bg-[var(--color-dot-green)] group-hover:bg-[var(--color-dot-green-hover)] transition-colors duration-200"></div>
-                  </div>
-                  <span class="text-xs font-mono text-muted-foreground">{{ blog.filename }}</span>
-                </div>
-                <div class="flex items-center gap-1">
-                  <span v-for="i in blog.stars" :key="i" class="text-xs">⭐</span>
-                </div>
+            {{ sort.label }}
+          </button>
+        </div>
+      </section>
+
+      <!-- 文章卡片 -->
+      <div class="bl-grid">
+        <article
+          v-for="blog in filteredBlogs"
+          :key="blog.id"
+          class="bl-card"
+        >
+          <div class="bl-card-top">
+            <span class="bl-file"><FileText :size="14" />{{ blog.filename }}</span>
+            <span class="bl-stars" :aria-label="`${blog.stars} 星`">{{ '★'.repeat(blog.stars) }}</span>
+          </div>
+          <div class="bl-card-body">
+            <h2>{{ blog.title }}</h2>
+            <p class="bl-desc">{{ blog.description }}</p>
+            <div class="bl-tags">
+              <span v-for="tag in blog.tags" :key="tag">#{{ tag }}</span>
+            </div>
+            <div class="bl-card-footer">
+              <div class="bl-author">
+                <span class="bl-avatar">{{ blog.author[0] }}</span>
+                <span>{{ blog.author }}</span>
               </div>
-
-              <!-- Card Content -->
-              <div class="p-6 flex-1 flex flex-col">
-                <div class="font-mono text-sm space-y-3 mb-5">
-                  <!-- Line 1: export -->
-                  <div class="flex items-start gap-3">
-                    <span class="select-none w-6 text-right flex-shrink-0 text-muted-foreground">1</span>
-                    <div class="flex-1 leading-relaxed">
-                      <span class="font-semibold text-[var(--color-syntax-keyword)]">export</span>
-                      <span class="ml-2 font-semibold text-foreground">{{ blog.title }}</span>
-                    </div>
-                  </div>
-                  <!-- Line 2: comment -->
-                  <div class="flex items-start gap-3">
-                    <span class="select-none w-6 text-right flex-shrink-0 text-muted-foreground">2</span>
-                    <div class="flex-1 leading-relaxed">
-                      <span class="text-[var(--color-syntax-comment)]">// {{ blog.description }}</span>
-                    </div>
-                  </div>
-                  <!-- Line 3: from author -->
-                  <div class="flex items-start gap-3">
-                    <span class="select-none w-6 text-right flex-shrink-0 text-muted-foreground">3</span>
-                    <div class="flex-1 leading-relaxed">
-                      <span class="font-semibold text-[var(--color-syntax-import)]">from</span>
-                      <span class="ml-2 text-[var(--color-syntax-string)]">"{{ blog.author }}"</span>
-                    </div>
-                  </div>
-                  <!-- Line 4: empty -->
-                  <div class="flex items-start gap-3">
-                    <span class="select-none w-6 text-right flex-shrink-0 text-muted-foreground">4</span>
-                    <div class="flex-1 h-4"></div>
-                  </div>
-                </div>
-
-                <!-- Tags -->
-                <div class="flex flex-wrap gap-2 mb-5">
-                  <span
-                    v-for="tag in blog.tags"
-                    :key="tag"
-                    class="px-3 py-1.5 text-xs font-mono rounded border transition-all duration-200 cursor-pointer bg-primary/10 text-primary border-primary/20 hover:bg-primary/20 hover:border-primary"
-                  >
-                    #{{ tag }}
-                  </span>
-                </div>
-
-                <!-- Footer -->
-                <div class="mt-auto pt-4 border-t flex items-center justify-between border-border">
-                  <div class="flex items-center gap-2">
-                    <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold bg-gradient-to-br from-primary to-[var(--color-syntax-keyword)] text-primary-foreground">
-                      {{ blog.author[0] }}
-                    </div>
-                    <span class="text-xs font-mono text-secondary-foreground">{{ blog.author }}</span>
-                  </div>
-                  <div class="flex items-center gap-2 group-hover:translate-x-1 transition-transform duration-200 text-primary">
-                    <span class="text-sm">→</span>
-                  </div>
-                </div>
-              </div>
+              <time class="bl-date">{{ blog.date }}</time>
             </div>
           </div>
-        </div>
+        </article>
+      </div>
 
-        <!-- Empty State -->
-        <div v-if="filteredBlogs.length === 0" class="mt-16">
-          <div class="rounded-xl overflow-hidden shadow-card border max-w-2xl mx-auto bg-card border-[var(--color-error)]">
-            <div class="flex items-center gap-3 px-4 py-3 border-b bg-muted border-[var(--color-error)]">
-              <div class="flex items-center gap-2">
-                <div class="w-3 h-3 rounded-full bg-[var(--color-dot-red)]"></div>
-                <div class="w-3 h-3 rounded-full bg-[var(--color-dot-yellow)]"></div>
-                <div class="w-3 h-3 rounded-full bg-[var(--color-dot-green)]"></div>
-              </div>
-              <span class="text-xs font-mono text-muted-foreground">error.log</span>
-            </div>
-            <div class="p-10 text-center">
-              <div class="font-mono text-sm space-y-4">
-                <p class="text-lg font-bold text-[var(--color-error)]">❌ Error: No blogs found</p>
-                <p class="text-[var(--color-syntax-comment)]">// 没有找到匹配的博客</p>
-                <p class="text-muted-foreground">// 尝试调整搜索关键词或清除筛选条件</p>
-              </div>
-            </div>
-          </div>
-        </div>
+      <!-- 空状态 -->
+      <div v-if="filteredBlogs.length === 0" class="bl-empty">
+        <p class="bl-empty-title">没有找到匹配的文章</p>
+        <p class="bl-empty-hint">尝试调整搜索关键词，或清除筛选条件。</p>
       </div>
     </main>
   </div>
@@ -213,13 +73,15 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { FileText, Search } from 'lucide-vue-next'
+import AppNavbar from '../components/home/AppNavbar.vue'
 
 const searchQuery = ref('')
 const currentSort = ref('stars')
 
 const sortOptions = [
-  { value: 'stars', label: '热门', icon: '⭐' },
-  { value: 'recent', label: '最新', icon: '🕐' }
+  { value: 'stars', label: '热门' },
+  { value: 'recent', label: '最新' }
 ]
 
 const mockBlogs = [
@@ -285,7 +147,6 @@ const mockBlogs = [
   }
 ]
 
-
 const filteredBlogs = computed(() => {
   let blogs = mockBlogs
 
@@ -308,3 +169,236 @@ const filteredBlogs = computed(() => {
   return blogs
 })
 </script>
+
+<style scoped>
+.blog-list-page {
+  min-height: 100vh;
+  background: var(--color-bg-base);
+  color: var(--color-text-primary);
+}
+.bl-content {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 40px 32px 72px;
+}
+.bl-header h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.bl-subtitle {
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.bl-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 22px 0 20px;
+}
+.bl-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 220px;
+  max-width: 420px;
+  height: 38px;
+  padding: 0 10px 0 34px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg-card);
+  transition: border-color 0.15s ease;
+}
+.bl-search:focus-within { border-color: var(--color-border-focus); }
+.bl-search-icon {
+  position: absolute;
+  left: 11px;
+  color: var(--color-text-tertiary);
+}
+.bl-search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: 14px;
+}
+.bl-search input::placeholder { color: var(--color-text-muted); }
+.bl-clear {
+  border: none;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+.bl-clear:hover { color: var(--color-text-primary); }
+.bl-count {
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+.bl-sort {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-muted);
+}
+.bl-sort button {
+  border: none;
+  background: transparent;
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.bl-sort button:hover { color: var(--color-text-primary); }
+.bl-sort button.active {
+  background: var(--color-bg-card);
+  color: var(--color-text-primary);
+  font-weight: 500;
+  box-shadow: var(--shadow-xs);
+}
+
+.bl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.bl-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg-card);
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.bl-card:hover {
+  border-color: var(--color-border-hover);
+  box-shadow: var(--shadow-card-hover);
+}
+.bl-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-border-light);
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+}
+.bl-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bl-stars {
+  color: #f59e0b;
+  font-size: 11px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.bl-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 16px 16px 14px;
+}
+.bl-card-body h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.bl-desc {
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+  flex: 1;
+}
+.bl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+.bl-tags span {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--color-secondary);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.bl-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-light);
+}
+.bl-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
+}
+.bl-avatar {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.bl-date {
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.bl-empty {
+  padding: 64px 0;
+  text-align: center;
+}
+.bl-empty-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+.bl-empty-hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--color-text-tertiary);
+}
+
+@media (max-width: 1100px) {
+  .bl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .bl-content { padding: 24px 16px 48px; }
+  .bl-grid { grid-template-columns: 1fr; }
+  .bl-sort { margin-left: 0; }
+}
+</style>

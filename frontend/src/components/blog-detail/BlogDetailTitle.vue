@@ -1,11 +1,7 @@
 <template>
   <div class="title-section">
-    <h1 class="blog-title">
-      <span class="title-highlight">{{ title }}</span>
-    </h1>
-    <p v-if="description" class="blog-description">
-      <span class="comment-prefix">// </span>{{ description }}
-    </p>
+    <h1 class="blog-title">{{ title }}</h1>
+    <p v-if="description" class="blog-description">{{ description }}</p>
   </div>
 </template>
 
@@ -20,34 +16,27 @@ defineProps<Props>()
 
 <style scoped>
 .title-section {
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .blog-title {
-  font-size: 2rem;
-  font-weight: 700;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
   margin-bottom: 8px;
-}
-
-.title-highlight {
-  background: linear-gradient(135deg, var(--text) 0%, var(--primary) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--color-text-primary);
 }
 
 .blog-description {
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-
-.comment-prefix {
-  color: var(--string);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
 }
 
 @media (max-width: 768px) {
   .blog-title {
-    font-size: 1.5rem;
+    font-size: 22px;
   }
 }
 </style>

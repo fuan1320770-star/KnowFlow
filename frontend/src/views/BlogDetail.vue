@@ -1,6 +1,7 @@
 <template>
   <div class="blog-detail-container" :class="{ 'dark-mode': isDark }">
-    <!-- 导航栏 -->
+    <AppNavbar :app-config="{ title: '文章详情' }" />
+    <!-- 顶部工具栏 -->
     <BlogDetailNav :category="blog?.category" />
 
     <!-- 主内容区 -->
@@ -112,6 +113,7 @@ import { scanCitationLinks } from '@/utils/citationMatcher'
 import type { Citation } from '@/utils/citationMatcher'
 
 // 导入组件
+import AppNavbar from '../components/home/AppNavbar.vue'
 import BlogDetailNav from '../components/blog-detail/BlogDetailNav.vue'
 import BlogDetailBreadcrumb from '../components/blog-detail/BlogDetailBreadcrumb.vue'
 import BlogDetailTitle from '../components/blog-detail/BlogDetailTitle.vue'
@@ -294,60 +296,57 @@ watch(renderedContent, () => {
 
 <style scoped>
 .blog-detail-container {
-  --bg: #ffffff;
-  --surface: #f8fafc;
-  --surface-hover: #f1f5f9;
-  --border: #e2e8f0;
-  --text: #1e293b;
-  --text-secondary: #64748b;
-  --text-muted: #94a3b8;
-  --primary: #8b5cf6;
-  --primary-light: rgba(139, 92, 246, 0.1);
-  --keyword: #8b5cf6;
-  --string: #22c55e;
-  --number: #f59e0b;
-  --comment: #64748b;
-  --function: #3b82f6;
-  --variable: #ec4899;
-  --star: #eab308;
-  --fork: #3b82f6;
-  --calendar: #22c55e;
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08);
-  --glass-bg: rgba(255, 255, 255, 0.8);
-  --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  /* 本地变量映射到 DSH token（向后兼容子组件的 var 用法） */
+  --bg: var(--color-bg-card);
+  --surface: var(--color-muted);
+  --surface-hover: var(--color-bg-hover);
+  --border: var(--color-border);
+  --text: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-tertiary);
+  --primary: var(--color-primary);
+  --primary-light: var(--color-primary-light);
+  --keyword: var(--color-syntax-keyword);
+  --string: var(--color-syntax-string);
+  --number: var(--color-syntax-number);
+  --comment: var(--color-syntax-comment);
+  --function: var(--color-syntax-function);
+  --variable: var(--color-text-primary);
+  --star: #f59e0b;
+  --fork: var(--color-primary);
+  --calendar: #16a34a;
+  --heading: var(--color-text-primary);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --glass-bg: var(--color-bg-card);
+  --transition: 150ms ease;
 
   min-height: 100vh;
-  font-family: 'JetBrains Mono', monospace;
-  background: linear-gradient(135deg, var(--surface) 0%, #f1f5f9 50%, #dbeafe 100%);
+  font-family: var(--font-sans);
+  background: var(--color-bg-base);
   color: var(--text);
 }
 
 .blog-detail-container.dark-mode {
-  --bg: #0f172a;
-  --surface: #1e293b;
-  --surface-hover: #334155;
-  --border: #334155;
-  --text: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --keyword: #a78bfa;
-  --string: #4ade80;
-  --number: #fbbf24;
-  --function: #60a5fa;
-  --variable: #f472b6;
-  --glass-bg: rgba(15, 23, 42, 0.85);
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #172554 100%);
+  --bg: var(--color-bg-card);
+  --surface: var(--color-muted);
+  --surface-hover: var(--color-bg-hover);
+  --border: var(--color-border);
+  --text: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-tertiary);
+  --glass-bg: var(--color-bg-card);
+  background: var(--color-bg-base);
 }
 
 /* 主内容区 */
 .main-content {
   display: flex;
-  gap: 32px;
-  max-width: 1400px;
+  gap: 28px;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 20px 32px 32px;
 }
 
 .content-area {
@@ -357,17 +356,17 @@ watch(renderedContent, () => {
 
 /* 侧边栏 */
 .sidebar {
-  width: 350px;
+  width: 320px;
   flex-shrink: 0;
 }
 
 .sidebar-sticky {
   position: sticky;
-  top: 88px;
+  top: 76px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  max-height: calc(100vh - 112px);
+  gap: 12px;
+  max-height: calc(100vh - 96px);
   overflow-y: auto;
 }
 
@@ -376,37 +375,36 @@ watch(renderedContent, () => {
   position: fixed;
   bottom: 24px;
   right: 24px;
-  padding: 14px 24px;
-  background: var(--glass-bg);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  padding: 12px 18px;
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   font-size: 13px;
   font-weight: 500;
   color: var(--text);
   z-index: 1001;
   box-shadow: var(--shadow-lg);
-  animation: toastIn 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: toastIn 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
 @keyframes toastIn {
-  from { opacity: 0; transform: translateY(20px) scale(0.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .toast.success {
-  background: rgba(34, 197, 94, 0.15);
+  background: var(--color-success-light);
   border-color: rgba(34, 197, 94, 0.3);
-  color: #16a34a;
+  color: #15803d;
 }
 
 .toast.error {
-  background: rgba(239, 68, 68, 0.15);
-  border-color: rgba(239, 68, 68, 0.3);
-  color: #dc2626;
+  background: var(--color-error-light);
+  border-color: rgba(236, 19, 19, 0.3);
+  color: #b91c1c;
 }
 
 .toast-icon {
@@ -431,7 +429,7 @@ watch(renderedContent, () => {
 
 @media (max-width: 768px) {
   .main-content {
-    padding: 16px;
+    padding: 12px 16px 24px;
   }
 }
 </style>

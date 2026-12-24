@@ -1,28 +1,12 @@
 <template>
-  <div class="xhs-container" :class="{ 'dark-mode': isDark }">
-    <!-- 终端风格导航栏 -->
-    <nav class="terminal-nav">
-      <div class="terminal-nav-left">
-        <div class="terminal-dots">
-          <span class="dot red"></span>
-          <span class="dot yellow"></span>
-          <span class="dot green"></span>
-        </div>
-        <span class="terminal-title">$ xhs-creator --generate</span>
-      </div>
-      <div class="terminal-nav-right">
-        <router-link to="/" class="nav-cmd">cd ~/blog</router-link>
-        <button class="theme-toggle" @click="themeStore.toggleTheme()">
-          {{ isDark ? '☀️' : '🌙' }}
-        </button>
-      </div>
-    </nav>
+  <div class="xhs-container">
+    <AppNavbar :app-config="{ title: '小红书' }" />
 
     <!-- 页面标题 -->
     <div class="container">
       <div class="page-title">
-        <h1>> 小红书创作助手_</h1>
-        <p class="code-comment">// 输入主题，一键生成小红书风格信息图系列</p>
+        <h1>小红书创作助手</h1>
+        <p class="code-comment">输入主题，一键生成小红书风格的信息图系列。</p>
       </div>
 
       <!-- 输入卡片 -->
@@ -97,16 +81,14 @@
       @publish="handlePublish"
     />
 
-    <!-- 底部备案信息 -->
-    <Footer />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import * as api from '../services/api'
-import { useThemeStore } from '../stores/theme'
+import AppNavbar from '../components/home/AppNavbar.vue'
 
 // Composables
 import { useXhsGenerator } from '../composables/xhs/useXhsGenerator'
@@ -122,11 +104,8 @@ import XhsImageSlots from '../components/xhs-creator/XhsImageSlots.vue'
 import XhsResultDisplay from '../components/xhs-creator/XhsResultDisplay.vue'
 import XhsVideoGenerator from '../components/xhs-creator/XhsVideoGenerator.vue'
 import XhsPublishModal from '../components/xhs-creator/XhsPublishModal.vue'
-import Footer from '../components/Footer.vue'
 
 const route = useRoute()
-const themeStore = useThemeStore()
-const isDark = computed(() => themeStore.isDark)
 
 // 输入状态
 const topic = ref('')
@@ -353,176 +332,51 @@ onMounted(() => {
 </script>
 
 <style scoped>
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
-
-/* CSS 变量 */
 .xhs-container {
-  --code-bg: #ffffff;
-  --code-surface: #f8fafc;
-  --code-surface-hover: #f1f5f9;
-  --code-border: #e2e8f0;
-  --code-text: #1e293b;
-  --code-text-secondary: #64748b;
-  --code-text-muted: #94a3b8;
-  --code-keyword: #8b5cf6;
-  --code-string: #22c55e;
-  --code-number: #f59e0b;
-  --code-comment: #64748b;
-  --code-function: #3b82f6;
-  --code-variable: #ec4899;
-  --code-operator: #6b7280;
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
-  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-  --glass-bg: rgba(255, 255, 255, 0.85);
-  --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --code-bg: var(--color-bg-card);
+  --code-surface: var(--color-muted);
+  --code-surface-hover: var(--color-bg-hover);
+  --code-border: var(--color-border);
+  --code-text: var(--color-text-primary);
+  --code-text-secondary: var(--color-text-secondary);
+  --code-text-muted: var(--color-text-tertiary);
+  --code-keyword: var(--color-syntax-keyword);
+  --code-string: var(--color-syntax-string);
+  --code-number: var(--color-syntax-number);
+  --code-comment: var(--color-syntax-comment);
+  --code-function: var(--color-syntax-function);
+  --code-variable: var(--color-text-primary);
+  --code-operator: var(--color-syntax-operator);
+  --glass-bg: var(--color-bg-card);
+  --transition-fast: 0.15s ease;
+  --transition-normal: 0.2s ease;
   min-height: 100vh;
-  font-family: 'JetBrains Mono', monospace;
-  background: linear-gradient(135deg, var(--code-surface) 0%, #fdf4ff 50%, #fce7f3 100%);
+  font-family: var(--font-sans);
+  background: var(--color-bg-base);
   color: var(--code-text);
-}
-
-/* 深色模式 */
-.xhs-container.dark-mode {
-  --code-bg: #0f172a;
-  --code-surface: #1e293b;
-  --code-surface-hover: #334155;
-  --code-border: #334155;
-  --code-text: #f1f5f9;
-  --code-text-secondary: #94a3b8;
-  --code-text-muted: #64748b;
-  --code-keyword: #a78bfa;
-  --code-string: #4ade80;
-  --code-number: #fbbf24;
-  --code-function: #60a5fa;
-  --code-variable: #f472b6;
-  --glass-bg: rgba(15, 23, 42, 0.9);
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #4a1d6a 100%);
-}
-
-/* 终端导航栏 */
-.terminal-nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 14px 28px;
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border-bottom: 1px solid var(--code-border);
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  transition: all var(--transition-normal);
-}
-
-.terminal-nav-left,
-.terminal-nav-right {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.terminal-dots {
-  display: flex;
-  gap: 8px;
-}
-
-.dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
-  cursor: pointer;
-}
-
-.dot:hover {
-  transform: scale(1.2);
-}
-
-.dot.red {
-  background: linear-gradient(135deg, #ef4444, #dc2626);
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
-}
-
-.dot.yellow {
-  background: linear-gradient(135deg, #eab308, #ca8a04);
-  box-shadow: 0 0 8px rgba(234, 179, 8, 0.4);
-}
-
-.dot.green {
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  box-shadow: 0 0 8px rgba(34, 197, 94, 0.4);
-}
-
-.terminal-title {
-  font-size: 13px;
-  color: var(--code-text-secondary);
-  letter-spacing: 0.3px;
-}
-
-.nav-cmd {
-  font-size: 13px;
-  color: var(--code-function);
-  text-decoration: none;
-  padding: 8px 16px;
-  background: var(--code-surface);
-  border-radius: 8px;
-  border: 1px solid transparent;
-  transition: all var(--transition-fast);
-}
-
-.nav-cmd:hover {
-  background: var(--code-surface-hover);
-  border-color: var(--code-function);
-  transform: translateY(-1px);
-}
-
-.theme-toggle {
-  background: var(--code-surface);
-  border: 1px solid var(--code-border);
-  font-size: 16px;
-  cursor: pointer;
-  padding: 8px;
-  border-radius: 8px;
-  transition: all var(--transition-fast);
-}
-
-.theme-toggle:hover {
-  background: var(--code-surface-hover);
-  transform: rotate(15deg) scale(1.1);
 }
 
 /* 容器 */
 .container {
-  max-width: 900px;
+  max-width: 920px;
   margin: 0 auto;
-  padding: 24px;
+  padding: 40px 32px 72px;
 }
 
 /* 页面标题 */
 .page-title {
-  margin-bottom: 32px;
+  margin-bottom: 24px;
 }
-
 .page-title h1 {
-  font-size: 32px;
-  font-weight: 700;
-  background: linear-gradient(135deg, var(--code-text) 0%, var(--code-variable) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  letter-spacing: -0.5px;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
 }
-
 .code-comment {
-  color: var(--code-comment);
-  font-style: italic;
+  color: var(--color-text-secondary);
   font-size: 14px;
-  margin-top: 10px;
-  opacity: 0.8;
+  margin-top: 6px;
 }
 
 /* 结果容器 */
@@ -530,18 +384,7 @@ onMounted(() => {
   margin-top: 24px;
 }
 
-/* 响应式 */
 @media (max-width: 768px) {
-  .terminal-nav {
-    padding: 12px 16px;
-  }
-
-  .terminal-title {
-    display: none;
-  }
-
-  .container {
-    padding: 16px;
-  }
+  .container { padding: 24px 16px 48px; }
 }
 </style>

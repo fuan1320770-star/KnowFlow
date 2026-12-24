@@ -1,5 +1,6 @@
 <template>
   <div class="generate-container">
+    <AppNavbar :app-config="{ title: '生成' }" />
     <!-- 双栏主体 -->
     <div class="generate-main">
       <!-- 左栏：活动日志 -->
@@ -282,6 +283,7 @@ import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import * as api from '@/services/api'
+import AppNavbar from '@/components/home/AppNavbar.vue'
 import ProgressDrawer from '@/components/home/ProgressDrawer.vue'
 import TokenUsageRing from '@/components/home/TokenUsageRing.vue'
 import ExportMenu from '@/components/generate/ExportMenu.vue'
@@ -358,8 +360,8 @@ const sectionColors = [
   '#3b82f6', // 蓝
   '#10b981', // 绿
   '#f59e0b', // 橙
-  '#8b5cf6', // 紫
-  '#ec4899', // 粉
+  '#4176e6', // 蓝
+  '#679efe', // 亮蓝
   '#06b6d4', // 青
   '#ef4444', // 红
   '#84cc16', // 黄绿
@@ -870,7 +872,7 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: linear-gradient(135deg, var(--color-bg-base) 0%, var(--color-muted) 50%, var(--color-bg-base) 100%);
+  background: var(--color-bg-base);
   color: var(--color-text-primary);
 }
 
@@ -888,7 +890,8 @@ onUnmounted(() => {
   display: flex;
   flex: 1;
   overflow: hidden;
-  padding: 48px 16px 16px;
+  padding: 16px;
+  gap: 12px;
 }
 
 .generate-left {
@@ -904,14 +907,14 @@ onUnmounted(() => {
 .generate-ws-error {
   position: fixed;
   top: 16px;
-  left: 50%;
+  left: calc(50% + var(--dsh-sidebar-width, 280px) / 2);
   transform: translateX(-50%);
   z-index: 60;
   padding: 10px 16px;
-  background: #fdecea;
-  color: #8a2b24;
-  border-left: 4px solid #b3261e;
-  border-radius: 4px;
+  background: var(--color-error-light);
+  color: #b91c1c;
+  border: 1px solid rgba(236, 19, 19, 0.3);
+  border-radius: var(--radius-md);
   font-size: 13px;
   max-width: 80vw;
   box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
@@ -1128,7 +1131,7 @@ onUnmounted(() => {
 .preview-panel :deep(p) { margin: 0.8em 0; }
 .preview-panel :deep(ul), .preview-panel :deep(ol) { margin: 0.8em 0; padding-left: 1.6em; }
 .preview-panel :deep(li) { margin: 0.3em 0; }
-.preview-panel :deep(code) { background: var(--color-bg-input); padding: 2px 6px; border-radius: 4px; font-size: 0.875em; font-family: var(--font-mono); color: var(--color-syntax-variable, #ec4899); }
+.preview-panel :deep(code) { background: var(--color-bg-input); padding: 2px 6px; border-radius: 4px; font-size: 0.875em; font-family: var(--font-mono); color: var(--color-text-primary); }
 .preview-panel :deep(pre) { background: var(--color-terminal-bg); color: var(--color-terminal-text); padding: 16px; border-radius: 8px; overflow-x: auto; margin: 1em 0; border: 1px solid var(--color-border); }
 .preview-panel :deep(pre code) { background: none; padding: 0; color: inherit; }
 .preview-panel :deep(a) { color: var(--color-syntax-function, #3b82f6); text-decoration: none; }

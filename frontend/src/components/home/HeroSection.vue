@@ -1,31 +1,63 @@
 <template>
-  <section class="text-center pt-8 pb-4 sm:pt-10 sm:pb-6 lg:pt-12 lg:pb-8 px-4 animate-fade-up">
-    <!-- 主标题 -->
-    <h1 class="text-4xl sm:text-5xl lg:text-6xl font-bold text-foreground mb-6 font-mono leading-tight">
-      <span class="text-primary">&gt;</span> Create Amazing Blogs
-      <span class="inline-block w-1.5 h-[1.2em] bg-primary ml-1 animate-blink align-middle"></span>
-    </h1>
-    <!-- 副标题 -->
-    <p class="text-base sm:text-lg text-muted-foreground font-mono mb-4 max-w-2xl mx-auto">
-      $ echo "一句话创作可发布的技术博客"
-    </p>
-
-    <!-- 静态能力标签 -->
-    <div class="flex items-center justify-center gap-4 sm:gap-6 text-sm font-mono text-secondary-foreground select-none">
-      <div class="flex items-center gap-2" title="能力标签：不是可点击按钮">
-        <span class="text-primary">#</span>
-        <span class="text-muted-foreground">快速生成</span>
-      </div>
-      <div class="w-px h-4 bg-border"></div>
-      <div class="flex items-center gap-2" title="能力标签：不是可点击按钮">
-        <span class="text-primary">#</span>
-        <span class="text-muted-foreground">智能调研</span>
-      </div>
-      <div class="w-px h-4 bg-border"></div>
-      <div class="flex items-center gap-2" title="能力标签：不是可点击按钮">
-        <span class="text-primary">#</span>
-        <span class="text-muted-foreground">精美排版</span>
-      </div>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-brand">
+      <span class="hero-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3c2.5 3 4 6 4 9a4 4 0 0 1-8 0c0-3 1.5-6 4-9Z" />
+          <path d="M12 14v7" />
+        </svg>
+      </span>
+      <h1 id="hero-title" class="hero-title">开始写作</h1>
+      <span class="hero-badge">vibe-blog</span>
     </div>
+    <p class="hero-subtitle">描述你想写的主题，或从知识库中引用资料，生成一篇可发布的技术文章。</p>
   </section>
 </template>
+
+<style scoped>
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 8px 16px 20px;
+}
+
+.hero-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hero-mark {
+  display: inline-flex;
+  color: var(--color-text-primary);
+}
+
+.hero-title {
+  margin: 0;
+  font-size: clamp(26px, 3.2vw, 34px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--color-text-primary);
+  line-height: 1.2;
+}
+
+.hero-badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  transform: translateY(1px);
+}
+
+.hero-subtitle {
+  margin: 12px 0 0;
+  max-width: 520px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-text-tertiary);
+}
+</style>

@@ -5,12 +5,7 @@
         <div class="drawer-panel">
           <!-- Header -->
           <div class="drawer-header">
-            <div class="terminal-dots">
-              <span class="dot red"></span>
-              <span class="dot yellow"></span>
-              <span class="dot green"></span>
-            </div>
-            <span class="drawer-title">{{ isEdit ? '$ edit-task' : '$ new-task' }}</span>
+            <span class="drawer-title">{{ isEdit ? '编辑定时任务' : '新建定时任务' }}</span>
             <button class="close-btn" @click="$emit('close')">
               <X :size="16" />
             </button>
@@ -18,20 +13,20 @@
 
           <!-- Form -->
           <div class="drawer-body">
-            <label class="form-label">// 任务名称</label>
+            <label class="form-label">任务名称</label>
             <input v-model="form.name" class="form-input" placeholder="e.g. daily-tech-blog" />
 
-            <label class="form-label">// 博客主题</label>
+            <label class="form-label">博客主题</label>
             <input v-model="form.topic" class="form-input" placeholder="e.g. Vue 3 最佳实践" />
 
-            <label class="form-label">// 调度时间</label>
+            <label class="form-label">调度时间</label>
             <CronExpressionInput
               v-model="parsedSchedule"
               placeholder="每天上午9点 / 0 9 * * *"
             />
 
             <div class="form-row-switch">
-              <label class="form-label" style="margin-bottom:0">// 启用</label>
+              <label class="form-label" style="margin-bottom:0">启用</label>
               <button
                 class="toggle-switch"
                 :class="{ active: form.enabled }"
@@ -63,10 +58,10 @@
             <!-- Footer buttons -->
             <div class="drawer-footer">
               <button class="btn-save" :disabled="!canSave" @click="handleSave">
-                $ save
+                保存
               </button>
               <button v-if="isEdit" class="btn-delete" @click="$emit('delete', job)">
-                $ rm -f
+                删除
               </button>
             </div>
           </div>
@@ -163,20 +158,14 @@ function formatTime(t?: string) {
   display: flex;
   align-items: center;
   gap: var(--space-sm, 8px);
-  padding: 12px 16px;
-  background: var(--color-muted);
-  border-bottom: 1px solid var(--color-border);
+  padding: 14px 18px;
+  background: transparent;
+  border-bottom: 1px solid var(--color-border-light);
 }
-.terminal-dots { display: flex; gap: 5px; }
-.dot { width: 10px; height: 10px; border-radius: 50%; }
-.dot.red { background: var(--color-dot-red); }
-.dot.yellow { background: var(--color-dot-yellow); }
-.dot.green { background: var(--color-dot-green); }
 .drawer-title {
   flex: 1;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
+  font-size: 15px;
+  font-weight: 600;
   color: var(--color-foreground);
 }
 .close-btn {
@@ -201,9 +190,9 @@ function formatTime(t?: string) {
   gap: 4px;
 }
 .form-label {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-  color: var(--color-syntax-comment);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
   margin-bottom: 2px;
   margin-top: 12px;
 }
@@ -213,8 +202,8 @@ function formatTime(t?: string) {
   border-radius: var(--radius-md, 8px);
   background: var(--color-bg-input);
   color: var(--color-foreground);
-  font-size: var(--font-size-sm);
-  font-family: var(--font-mono);
+  font-size: 14px;
+  font-family: inherit;
   outline: none;
   transition: border-color 0.2s;
 }
@@ -267,11 +256,10 @@ function formatTime(t?: string) {
 }
 .info-label {
   color: var(--color-text-secondary);
-  font-family: var(--font-mono);
 }
 .info-value {
   color: var(--color-foreground);
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 .error-text { color: var(--color-error); }
 
@@ -288,12 +276,13 @@ function formatTime(t?: string) {
   border-radius: var(--radius-md, 8px);
   background: var(--color-primary);
   color: var(--color-primary-foreground);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
-  transition: opacity 0.2s;
+  transition: opacity 0.2s, background-color 0.15s ease;
 }
+.btn-save:hover:not(:disabled) { background: var(--color-primary-hover); }
 .btn-save:disabled { opacity: var(--opacity-disabled, 0.5); cursor: not-allowed; }
 .btn-delete {
   padding: 10px 16px;
@@ -301,8 +290,8 @@ function formatTime(t?: string) {
   border-radius: var(--radius-md, 8px);
   background: transparent;
   color: var(--color-error);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
+  font-family: inherit;
+  font-size: 14px;
   cursor: pointer;
   transition: background 0.2s;
 }

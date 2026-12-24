@@ -1,8 +1,6 @@
 <template>
   <div class="home-container" :class="{ 'dark-mode': isDarkMode }">
-    <div class="bg-animation"></div>
-
-    <!-- 导航栏 -->
+    <!-- 导航栏（DSH 左侧栏） -->
     <AppNavbar
       :app-config="appConfig"
       @open-account-bind="showAccountBindModal = true"
@@ -987,40 +985,10 @@ onUnmounted(() => {
   transition: var(--transition-colors);
 }
 
-/* Background Animation */
-.bg-animation {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  pointer-events: none;
-  z-index: 0;
-  overflow: hidden;
-}
-
-.bg-animation::before {
-  content: '';
-  position: absolute;
-  width: 200%;
-  height: 200%;
-  top: -50%;
-  left: -50%;
-  background: radial-gradient(circle, var(--color-primary-light) 1px, transparent 1px);
-  background-size: 50px 50px;
-  animation: bg-scroll 60s linear infinite;
-}
-
-@keyframes bg-scroll {
-  0% { transform: translate(0, 0); }
-  100% { transform: translate(50px, 50px); }
-}
-
 /* ===== Fullpage 滑动系统 ===== */
 .fullpage-container {
   position: relative;
-  height: calc(100vh - 60px);
-  margin-top: 60px;
+  height: 100vh;
   overflow: hidden;
 }
 
@@ -1030,7 +998,7 @@ onUnmounted(() => {
 }
 
 .fullpage-section {
-  height: calc(100vh - 60px);
+  height: 100vh;
   overflow-y: auto;
 }
 
@@ -1078,13 +1046,13 @@ onUnmounted(() => {
   align-items: center;
 }
 
-/* 第二屏 - 历史记录（保持原布局） */
+/* 第二屏 - 历史记录 */
 .history-section {
   position: relative;
   z-index: 1;
   margin-top: 0;
-  padding: 1.5rem 0;
-  background: linear-gradient(to bottom, transparent, var(--color-muted) 50%, transparent);
+  padding: 2rem 0 1.5rem;
+  background: var(--color-bg-base);
 }
 
 .history-section.history-visible {
@@ -1172,15 +1140,6 @@ onUnmounted(() => {
 
 /* Mobile */
 @media (max-width: 767px) {
-  .fullpage-container {
-    height: calc(100vh - 56px);
-    margin-top: 56px;
-  }
-
-  .fullpage-section {
-    height: calc(100vh - 56px);
-  }
-
   .content-container {
     padding: 1.5rem 1rem;
   }
@@ -1207,9 +1166,6 @@ onUnmounted(() => {
 
 /* Reduce motion */
 @media (prefers-reduced-motion: reduce) {
-  .bg-animation::before {
-    animation: none;
-  }
   .fullpage-track {
     transition: none;
   }

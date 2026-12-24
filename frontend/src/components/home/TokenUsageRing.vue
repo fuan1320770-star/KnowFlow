@@ -30,7 +30,7 @@ const dashOffset = computed(() => {
 const strokeColor = computed(() => {
   if (percentage.value > 90) return 'var(--color-error, #ef4444)'
   if (percentage.value > 70) return 'var(--color-warning, #f59e0b)'
-  return 'var(--color-primary, #8b5cf6)'
+  return 'var(--color-primary, #4176e6)'
 })
 
 const strokeColorClass = computed(() => {

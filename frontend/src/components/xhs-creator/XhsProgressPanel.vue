@@ -86,7 +86,7 @@ const hoveredStage = ref<string | null>(null)
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--code-border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg, 12px);
   padding: 24px;
   margin-top: 24px;
   box-shadow: var(--shadow-md);
@@ -120,12 +120,12 @@ const hoveredStage = ref<string | null>(null)
 .cancel-btn {
   padding: 8px 14px;
   background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
+  color: var(--color-error, #ef4444);
   border: 1px solid rgba(239, 68, 68, 0.3);
   border-radius: 8px;
   cursor: pointer;
   font-size: 12px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   transition: all var(--transition-fast);
 }
 
@@ -153,7 +153,7 @@ const hoveredStage = ref<string | null>(null)
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--code-keyword), #7c3aed, var(--code-variable));
+  background: var(--color-primary);
   background-size: 200% 100%;
   border-radius: 5px;
   transition: width 0.5s ease;
@@ -216,9 +216,9 @@ const hoveredStage = ref<string | null>(null)
 }
 
 .stage-item.active {
-  background: rgba(139, 92, 246, 0.12);
+  background: var(--color-primary-light);
   border-color: var(--code-keyword);
-  box-shadow: 0 0 15px rgba(139, 92, 246, 0.2);
+  box-shadow: 0 0 15px var(--color-primary-light);
 }
 
 .stage-item.active .stage-icon {
@@ -247,7 +247,7 @@ const hoveredStage = ref<string | null>(null)
   right: -8px;
   width: 18px;
   height: 18px;
-  background: linear-gradient(135deg, var(--code-string), #16a34a);
+  background: var(--color-success);
   color: white;
   border-radius: 50%;
   font-size: 10px;

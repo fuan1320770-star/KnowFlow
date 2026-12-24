@@ -35,17 +35,16 @@ const label = computed(() => {
   padding: 2px 8px;
   border-radius: var(--radius-full, 9999px);
   font-size: var(--font-size-xs, 0.75rem);
-  font-family: var(--font-mono);
-  font-weight: var(--font-weight-medium, 500);
+  font-weight: 500;
   line-height: 1.4;
 }
 .badge-success {
   background: var(--color-success-light);
-  color: var(--color-success);
+  color: #15803d;
 }
 .badge-error {
   background: var(--color-error-light);
-  color: var(--color-error);
+  color: #b91c1c;
 }
 .badge-muted {
   background: var(--color-secondary);

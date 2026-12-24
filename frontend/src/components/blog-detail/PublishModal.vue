@@ -170,8 +170,7 @@ defineEmits<{
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
+  background: var(--color-bg-overlay, rgba(0,0,0,0.24));
   z-index: 1000;
   display: flex;
   align-items: center;
@@ -185,12 +184,12 @@ defineEmits<{
 }
 
 .publish-modal {
-  background: var(--bg);
+  background: var(--color-bg-card, #fff); color: var(--color-text-primary, #0f1115);
   border: 1px solid var(--border);
   border-radius: 16px;
   width: 90%;
   max-width: 480px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-xl);
   animation: slideUp 0.3s ease;
 }
 
@@ -216,8 +215,8 @@ defineEmits<{
 .modal-close-btn {
   width: 32px;
   height: 32px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--color-muted, var(--surface));
+  border: 1px solid var(--color-border, var(--border));
   border-radius: 8px;
   font-size: 20px;
   color: var(--text-muted);
@@ -272,7 +271,7 @@ defineEmits<{
   padding: 8px 12px;
   border: none;
   border-radius: 8px;
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  background: var(--color-primary, #4176e6);
   color: #fff;
   font-size: 12px;
   cursor: pointer;
@@ -281,7 +280,7 @@ defineEmits<{
 
 .bind-account-btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+  
 }
 
 .bind-account-btn:disabled {
@@ -324,7 +323,7 @@ defineEmits<{
   border: 1px solid var(--border);
   border-radius: 8px;
   font-size: 12px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   background: var(--surface);
   color: var(--text);
   resize: vertical;
@@ -357,7 +356,7 @@ defineEmits<{
 .publish-submit-btn {
   width: 100%;
   padding: 12px;
-  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  background: var(--color-primary, #4176e6);
   border: none;
   border-radius: 10px;
   color: white;
@@ -373,7 +372,7 @@ defineEmits<{
 
 .publish-submit-btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+  box-shadow: none;
 }
 
 .publish-submit-btn:disabled {
@@ -384,9 +383,9 @@ defineEmits<{
 .publish-confirm-card {
   margin-top: 16px;
   padding: 14px;
-  background: rgba(99, 102, 241, 0.08);
-  border: 1px solid rgba(99, 102, 241, 0.35);
-  border-radius: 10px;
+  background: var(--color-primary-light, #edf3fe);
+  border: 1px solid rgba(65, 118, 230, 0.3);
+  border-radius: var(--radius-lg, 10px);
 }
 
 .publish-confirm-title {
@@ -422,10 +421,11 @@ defineEmits<{
 }
 
 .publish-confirm-btn.primary {
-  background: linear-gradient(135deg, #6366F1, #8B5CF6);
+  background: var(--color-primary, #4176e6);
   border: none;
-  color: #fff;
+  color: var(--color-primary-foreground, #fff);
 }
+.publish-confirm-btn.primary:hover:not(:disabled) { filter: none; background: var(--color-primary-hover, #679efe); }
 
 .publish-confirm-btn:hover:not(:disabled) {
   filter: brightness(1.08);
@@ -452,11 +452,11 @@ defineEmits<{
 .publish-status {
   margin-top: 12px;
   padding: 12px;
-  background: var(--surface);
-  border-radius: 8px;
+  background: var(--color-muted, var(--surface));
+  border-radius: var(--radius-md, 8px);
   font-size: 13px;
   text-align: center;
-  color: var(--text-secondary);
+  color: var(--color-text-secondary, var(--text-secondary));
 }
 
 .publish-status.success {

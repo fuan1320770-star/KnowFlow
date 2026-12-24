@@ -1,21 +1,14 @@
 <template>
   <div class="content-card">
     <div class="content-card-header">
-      <div class="header-left">
-        <div class="terminal-dots-sm">
-          <span class="dot red"></span>
-          <span class="dot yellow"></span>
-          <span class="dot green"></span>
-        </div>
-        <span class="file-name">README.md</span>
-      </div>
-      <span class="readonly-badge">readonly</span>
+      <span class="file-name">正文</span>
+      <span class="readonly-badge">只读预览</span>
     </div>
     <div class="content-card-body">
       <!-- 加载状态 -->
       <div v-if="isLoading" class="loading-state">
-        <div class="code-line"><span class="prompt">$</span> loading content...</div>
         <div class="spinner"></div>
+        <div class="code-line">正在加载文章…</div>
       </div>
       <!-- 博客内容 -->
       <div v-else class="blog-content prose" v-html="content"></div>
@@ -34,68 +27,58 @@ defineProps<Props>()
 
 <style scoped>
 .content-card {
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--glass-bg);
+  background: var(--color-bg-card);
 }
 
 .content-card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 16px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  padding: 10px 24px;
+  background: transparent;
+  border-bottom: 1px solid var(--color-border-light);
 }
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.terminal-dots-sm { display: flex; gap: 6px; }
-.terminal-dots-sm .dot { width: 10px; height: 10px; border-radius: 50%; }
-.dot.red { background: linear-gradient(135deg, #ef4444, #dc2626); }
-.dot.yellow { background: linear-gradient(135deg, #eab308, #ca8a04); }
-.dot.green { background: linear-gradient(135deg, #22c55e, #16a34a); }
 
 .file-name {
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
 }
 
 .readonly-badge {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--color-text-tertiary);
 }
 
 .content-card-body {
-  padding: 24px 32px;
+  padding: 28px 36px 36px;
 }
 
 /* 加载状态 */
 .loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
   text-align: center;
-  padding: 40px;
+  padding: 48px;
+  color: var(--color-text-tertiary);
 }
 
 .code-line {
-  margin-bottom: 16px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
-.prompt { color: var(--string); font-weight: 600; }
-
 .spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid var(--border);
-  border-top-color: var(--primary);
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--color-secondary);
+  border-top-color: var(--color-primary);
   border-radius: 50%;
   animation: spin 1s linear infinite;
-  margin: 0 auto;
 }
 
 @keyframes spin {
@@ -104,18 +87,19 @@ defineProps<Props>()
 
 /* 博客内容样式 */
 .blog-content {
-  font-size: calc(15px * var(--font-scale, 1));
+  font-size: calc(16px * var(--font-scale, 1));
   line-height: 1.8;
-  color: var(--text);
+  color: var(--color-text-primary);
 }
 
 .blog-content :deep(h1),
 .blog-content :deep(h2),
 .blog-content :deep(h3) {
-  margin-top: 24px;
-  margin-bottom: 16px;
+  margin-top: 28px;
+  margin-bottom: 14px;
   font-weight: 600;
-  color: var(--text);
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
 }
 
 .blog-content :deep(h1) { font-size: 1.75rem; }
@@ -127,20 +111,24 @@ defineProps<Props>()
 }
 
 .blog-content :deep(code) {
-  background: var(--surface);
+  font-family: var(--font-mono);
+  background: var(--color-secondary);
   padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 0.9em;
-  color: var(--variable);
+  border-radius: 5px;
+  font-size: 0.88em;
+  color: var(--color-text-primary);
 }
 
 .blog-content :deep(pre) {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  font-family: var(--font-mono);
+  background: var(--color-muted);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
   padding: 16px;
   overflow-x: auto;
   margin-bottom: 16px;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .blog-content :deep(pre code) {
@@ -168,7 +156,7 @@ defineProps<Props>()
 }
 
 .blog-content :deep(a) {
-  color: var(--function);
+  color: var(--color-primary);
   text-decoration: none;
 }
 
@@ -181,11 +169,11 @@ defineProps<Props>()
   width: 100%;
   border-collapse: collapse;
   margin: 20px 0;
-  font-size: 0.95rem;
-  background: var(--surface);
-  border-radius: 8px;
+  font-size: 0.92rem;
+  background: var(--color-bg-card);
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-border);
 }
 
 .blog-content :deep(th),
@@ -196,9 +184,10 @@ defineProps<Props>()
 }
 
 .blog-content :deep(th) {
-  background: var(--bg);
-  font-weight: 600;
-  color: var(--heading);
+  background: var(--color-muted);
+  font-weight: 500;
+  font-size: 0.85rem;
+  color: var(--color-text-secondary);
 }
 
 .blog-content :deep(tr:last-child td) {
@@ -206,7 +195,7 @@ defineProps<Props>()
 }
 
 .blog-content :deep(tr:hover td) {
-  background: var(--bg);
+  background: var(--color-muted);
 }
 
 /* Mermaid 图表样式 */
@@ -360,7 +349,10 @@ defineProps<Props>()
 
 @media (max-width: 768px) {
   .content-card-body {
-    padding: 16px;
+    padding: 18px 16px 24px;
+  }
+  .content-card-header {
+    padding: 10px 16px;
   }
 }
 </style>

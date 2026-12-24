@@ -14,32 +14,52 @@ html, body, #app {
 }
 
 body {
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-sans);
   background-color: var(--color-background);
   color: var(--color-foreground);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  font-feature-settings: 'ss01', 'cv11';
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* 滚动条样式 */
+::selection {
+  background: var(--color-primary-light);
+  color: var(--color-foreground);
+}
+
+/* 滚动条：细、冷灰、悬停加深（对齐 DSH scrollbar token） */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-muted);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-primary-light);
-  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.14);
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-primary);
+  background: rgba(0, 0, 0, 0.26);
+}
+
+.dark-mode ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.dark-mode ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* 键盘焦点可见 */
+:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
 }
 
 /* 响应式 */
@@ -49,28 +69,77 @@ body {
   }
 }
 
+/* ===== DSH 左侧栏布局：视图根容器让出侧栏宽度 ===== */
+body.has-dsh-sidebar .home-container,
+body.has-dsh-sidebar .dashboard-container,
+body.has-dsh-sidebar .cron-manager,
+body.has-dsh-sidebar .workspace-page,
+body.has-dsh-sidebar .connectors-page,
+body.has-dsh-sidebar .workbench,
+body.has-dsh-sidebar .knowledge-page,
+body.has-dsh-sidebar .debug-page,
+body.has-dsh-sidebar .evaluation-page,
+body.has-dsh-sidebar .blog-list-page,
+body.has-dsh-sidebar .blog-detail-container,
+body.has-dsh-sidebar .books-container,
+body.has-dsh-sidebar .reader-container,
+body.has-dsh-sidebar .reviewer-container,
+body.has-dsh-sidebar .xhs-container,
+body.has-dsh-sidebar .generate-container {
+  padding-left: var(--dsh-sidebar-width, 280px);
+}
+
+@media (max-width: 960px) {
+  body.has-dsh-sidebar .home-container,
+  body.has-dsh-sidebar .dashboard-container,
+  body.has-dsh-sidebar .cron-manager,
+  body.has-dsh-sidebar .workspace-page,
+  body.has-dsh-sidebar .connectors-page,
+  body.has-dsh-sidebar .workbench,
+  body.has-dsh-sidebar .knowledge-page,
+  body.has-dsh-sidebar .debug-page,
+  body.has-dsh-sidebar .evaluation-page,
+  body.has-dsh-sidebar .blog-list-page,
+  body.has-dsh-sidebar .blog-detail-container,
+  body.has-dsh-sidebar .books-container,
+  body.has-dsh-sidebar .reader-container,
+  body.has-dsh-sidebar .reviewer-container,
+  body.has-dsh-sidebar .xhs-container,
+  body.has-dsh-sidebar .generate-container {
+    padding-left: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 @layer base {
   :root {
     --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
+    --foreground: 222 15% 7%;
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
+    --card-foreground: 222 15% 7%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --chart-1: 12 76% 61%;
+    --popover-foreground: 222 15% 7%;
+    --primary: 221 77% 58%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 222 15% 7%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 5% 45%;
+    --accent: 220 14% 96%;
+    --accent-foreground: 222 15% 7%;
+    --destructive: 0 74% 50%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 90%;
+    --input: 0 0% 90%;
+    --ring: 221 77% 58%;
+    --chart-1: 221 77% 58%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
@@ -78,26 +147,26 @@ body {
     --radius: 0.5rem;
   }
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
+    --background: 240 5% 8%;
+    --foreground: 210 20% 98%;
+    --card: 240 3% 14%;
+    --card-foreground: 210 20% 98%;
+    --popover: 240 3% 14%;
+    --popover-foreground: 210 20% 98%;
+    --primary: 220 99% 70%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 2% 18%;
+    --secondary-foreground: 210 20% 98%;
+    --muted: 240 2% 18%;
+    --muted-foreground: 220 7% 75%;
+    --accent: 240 2% 18%;
+    --accent-foreground: 210 20% 98%;
+    --destructive: 0 95% 65%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 2% 22%;
+    --input: 240 2% 22%;
+    --ring: 220 99% 70%;
+    --chart-1: 220 99% 70%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;

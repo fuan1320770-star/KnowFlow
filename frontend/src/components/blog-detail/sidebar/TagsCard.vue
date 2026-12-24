@@ -1,7 +1,7 @@
 <template>
   <div class="sidebar-card">
     <div class="sidebar-card-header">
-      <span class="card-title">$ tags --list</span>
+      <span class="card-title">标签</span>
     </div>
     <div class="sidebar-card-body">
       <div class="tags-list">
@@ -23,10 +23,10 @@ defineProps<Props>()
 
 <style scoped>
 .sidebar-card {
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 1px solid var(--color-border, var(--border));
+  border-radius: var(--radius-lg, 12px);
   overflow: hidden;
-  background: var(--glass-bg);
+  background: var(--color-bg-card, var(--glass-bg));
 }
 
 .sidebar-card-header {
@@ -34,31 +34,29 @@ defineProps<Props>()
   justify-content: space-between;
   align-items: center;
   padding: 10px 16px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--color-border-light, var(--border));
 }
 
 .card-title {
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary, var(--text-muted));
 }
 
-.sidebar-card-body {
-  padding: 16px;
-}
+.sidebar-card-body { padding: 16px; }
 
 .tags-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .tag-item {
-  padding: 4px 10px;
-  background: var(--primary-light);
-  border-radius: 6px;
-  font-size: 11px;
-  color: var(--primary);
+  padding: 3px 10px;
+  background: var(--color-secondary, var(--primary-light));
+  border-radius: var(--radius-sm, 6px);
+  font-size: 12px;
+  color: var(--color-text-secondary, var(--primary));
   font-weight: 500;
 }
 </style>

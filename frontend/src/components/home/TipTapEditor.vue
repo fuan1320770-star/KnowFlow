@@ -102,19 +102,11 @@ defineExpose({ focusEditor })
 
 <style scoped>
 .tiptap-wrapper {
-  flex: 1;
-  min-height: 80px;
-  padding: var(--space-sm) var(--space-md);
-  background: var(--color-muted);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  min-height: 72px;
+  padding: 6px 6px 2px;
+  background: transparent;
+  border: none;
   cursor: text;
-  transition: border-color 0.2s ease;
-}
-
-.tiptap-wrapper.focused {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-light);
 }
 
 .tiptap-content {
@@ -124,12 +116,12 @@ defineExpose({ focusEditor })
 
 .tiptap-content :deep(.tiptap) {
   outline: none;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-base);
-  color: var(--color-foreground);
-  line-height: var(--line-height-relaxed);
-  min-height: 60px;
-  max-height: 200px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--color-text-primary);
+  line-height: 1.6;
+  min-height: 56px;
+  max-height: 220px;
   overflow-y: auto;
 }
 

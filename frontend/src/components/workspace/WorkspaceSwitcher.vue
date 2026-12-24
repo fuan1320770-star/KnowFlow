@@ -80,8 +80,8 @@ onMounted(async () => {
 .ws-select:disabled{opacity:.6;cursor:default}
 .ws-refresh{border:none;background:transparent;color:var(--color-text-secondary);cursor:pointer;font-size:14px;line-height:1;padding:2px 4px}
 .ws-refresh:hover{color:var(--color-primary)}
-.sso-btn{border:1px solid var(--color-primary,#0b675e);background:transparent;color:var(--color-primary,#0b675e);border-radius:6px;font-size:12px;padding:4px 10px;cursor:pointer;font-family:inherit}
-.sso-btn:hover{background:var(--color-primary,#0b675e);color:#fff}
+.sso-btn{border:1px solid var(--color-border);background:var(--color-bg-card);color:var(--color-text-primary);border-radius:6px;font-size:12px;padding:4px 10px;cursor:pointer;font-family:inherit}
+.sso-btn:hover{background:var(--color-bg-hover)}
 .ws-hint{font-size:11px;color:var(--color-text-secondary);padding:0 4px}
 @media(max-width:767px){.ws-label{display:none}.ws-select{max-width:110px;font-size:12px}}
 </style>

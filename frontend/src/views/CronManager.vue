@@ -21,12 +21,10 @@
 
       <!-- Action bar -->
       <div class="action-bar">
-        <h1 class="page-title">
-          <span class="title-prompt">$</span> crontab
-        </h1>
+        <h1 class="page-title">定时任务</h1>
         <button class="btn-new" @click="openDrawer()">
           <Plus :size="16" />
-          <span>new-task</span>
+          <span>新建任务</span>
         </button>
       </div>
 
@@ -52,7 +50,7 @@
       <!-- Empty state -->
       <div v-else class="empty-state">
         <CalendarOff :size="40" />
-        <p class="empty-text">// 暂无定时任务</p>
+        <p class="empty-text">暂无定时任务</p>
         <button class="btn-new" @click="openDrawer()">
           <Plus :size="16" />
           <span>创建第一个任务</span>
@@ -132,9 +130,9 @@ function openHistory(job: CronJobView) {
   color: var(--color-foreground);
 }
 .cron-content {
-  max-width: 800px;
+  max-width: 840px;
   margin: 0 auto;
-  padding: 80px 20px 40px;
+  padding: 40px 32px 60px;
 }
 
 /* Stats */
@@ -145,25 +143,25 @@ function openHistory(job: CronJobView) {
 }
 .stat-chip {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border-radius: var(--radius-lg, 12px);
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--color-border);
   background: var(--color-card);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
 }
 .stat-num {
-  font-weight: var(--font-weight-bold);
-  font-size: var(--font-size-lg);
+  font-weight: 600;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
 }
 .stat-chip.active .stat-num { color: var(--color-success); }
 .stat-chip.paused .stat-num { color: var(--color-warning); }
 .stat-chip.error .stat-num { color: var(--color-error); }
 .stat-label {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  font-size: 13px;
 }
 
 /* Action bar */
@@ -174,32 +172,28 @@ function openHistory(job: CronJobView) {
   margin-bottom: 20px;
 }
 .page-title {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--color-foreground);
-}
-.title-prompt {
-  color: var(--color-success);
 }
 .btn-new {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  border: 1px dashed var(--color-border);
+  border: 1px solid transparent;
   border-radius: var(--radius-md, 8px);
-  background: transparent;
-  color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: background-color 0.15s ease;
 }
 .btn-new:hover {
-  border-style: solid;
-  background: var(--color-primary-light);
+  background: var(--color-primary-hover);
 }
 
 /* Job list */
@@ -227,8 +221,7 @@ function openHistory(job: CronJobView) {
   color: var(--color-text-tertiary);
 }
 .empty-text {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
+  font-size: 14px;
 }
 
 .spin {
@@ -239,6 +232,7 @@ function openHistory(job: CronJobView) {
 }
 
 @media (max-width: 640px) {
+  .cron-content { padding: 24px 16px 40px; }
   .stats-bar { flex-wrap: wrap; }
   .action-bar { flex-direction: column; gap: 12px; align-items: flex-start; }
 }

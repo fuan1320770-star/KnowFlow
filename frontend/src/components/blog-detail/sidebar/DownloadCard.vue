@@ -1,59 +1,38 @@
 <template>
   <div class="sidebar-card download-card">
     <div class="sidebar-card-header">
-      <span class="card-title">$ download --local</span>
-      <a href="#" class="man-link" title="帮助">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-          <circle cx="12" cy="12" r="10"></circle>
-          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-          <path d="M12 17h.01"></path>
-        </svg>
-        man
-      </a>
+      <span class="card-title">导出与发布</span>
     </div>
     <div class="sidebar-card-body">
       <button class="download-btn primary" :disabled="isDownloading" @click="$emit('download')">
-        <svg v-if="!isDownloading" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-          <polyline points="7 10 12 15 17 10"></polyline>
-          <line x1="12" x2="12" y1="15" y2="3"></line>
-        </svg>
+        <Download v-if="!isDownloading" :size="15" />
         <span v-if="isDownloading" class="download-spinner"></span>
-        {{ isDownloading ? '下载中...' : 'wget blog.zip' }}
+        {{ isDownloading ? '下载中...' : '下载 Markdown 与图片' }}
       </button>
       <button class="download-btn secondary" @click="$emit('openPublish')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
-          <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
-          <polyline points="16 6 12 2 8 6"></polyline>
-          <line x1="12" x2="12" y1="2" y2="15"></line>
-        </svg>
-        发布到 CSDN
+        <Share :size="15" />
+        发布到内容平台
       </button>
       <div class="download-hint">
-        <span class="hint-tag">[HINT]</span> 下载完整的博客 ZIP 包（含 Markdown 和图片），或一键发布到 CSDN 平台
+        下载完整的博客 ZIP 包（含 Markdown 与图片），或一键发布到已绑定的平台账号。
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-interface Props {
-  isDownloading?: boolean
-}
+import { Download, Share } from 'lucide-vue-next'
 
-defineProps<Props>()
-defineEmits<{
-  download: []
-  openPublish: []
-}>()
+defineProps<{ isDownloading?: boolean }>()
+defineEmits<{ download: []; openPublish: [] }>()
 </script>
 
 <style scoped>
 .sidebar-card {
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 1px solid var(--color-border, var(--border));
+  border-radius: var(--radius-lg, 12px);
   overflow: hidden;
-  background: var(--glass-bg);
+  background: var(--color-bg-card, var(--glass-bg));
 }
 
 .sidebar-card-header {
@@ -61,32 +40,16 @@ defineEmits<{
   justify-content: space-between;
   align-items: center;
   padding: 10px 16px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--color-border-light, var(--border));
 }
 
 .card-title {
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-secondary, var(--text-muted));
 }
 
-.man-link {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  color: var(--string);
-  text-decoration: none;
-  transition: opacity 0.2s;
-}
-
-.man-link:hover {
-  opacity: 0.8;
-}
-
-.sidebar-card-body {
-  padding: 16px;
-}
+.sidebar-card-body { padding: 16px; }
 
 .download-btn {
   width: 100%;
@@ -94,36 +57,35 @@ defineEmits<{
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 12px 16px;
-  border-radius: 8px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md, 8px);
+  font-family: inherit;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s;
-  border: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  border: 1px solid transparent;
   margin-bottom: 10px;
-  font-family: 'JetBrains Mono', monospace;
 }
 
 .download-btn.primary {
-  background: linear-gradient(135deg, #cc8b4e, #b87a3d);
-  color: #fff;
+  background: var(--color-primary, var(--primary));
+  color: var(--color-primary-foreground, #fff);
 }
 
 .download-btn.primary:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(204, 139, 78, 0.4);
+  background: var(--color-primary-hover, var(--primary));
 }
 
 .download-btn.secondary {
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border);
+  background: var(--color-bg-card, var(--surface));
+  color: var(--color-text-primary, var(--text));
+  border-color: var(--color-border, var(--border));
 }
 
 .download-btn.secondary:hover {
-  background: var(--surface-hover);
-  border-color: var(--primary);
+  background: var(--color-bg-hover, var(--surface-hover));
+  border-color: var(--color-border-hover, var(--primary));
 }
 
 .download-btn:disabled {
@@ -134,7 +96,7 @@ defineEmits<{
 .download-spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.35);
   border-top-color: #fff;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -145,14 +107,9 @@ defineEmits<{
 }
 
 .download-hint {
-  font-size: 11px;
-  color: var(--text-muted);
-  line-height: 1.5;
+  font-size: 12px;
+  color: var(--color-text-tertiary, var(--text-muted));
+  line-height: 1.55;
   margin-top: 4px;
-}
-
-.hint-tag {
-  color: var(--string);
-  font-weight: 600;
 }
 </style>

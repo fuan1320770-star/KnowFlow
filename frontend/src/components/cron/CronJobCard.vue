@@ -1,12 +1,6 @@
 <template>
   <div class="cron-job-card">
-    <!-- Terminal title bar -->
     <div class="card-titlebar">
-      <div class="terminal-dots">
-        <span class="dot red"></span>
-        <span class="dot yellow"></span>
-        <span class="dot green"></span>
-      </div>
       <span class="card-filename">{{ job.name }}</span>
       <CronStatusBadge :status="job.last_status" />
     </div>
@@ -23,7 +17,7 @@
           <span>下次: {{ formatTime(job.next_run_at) }}</span>
         </span>
         <span class="meta-item tag-enabled" :class="{ paused: !job.enabled }">
-          {{ job.enabled ? '// enabled' : '// paused' }}
+          {{ job.enabled ? '已启用' : '已暂停' }}
         </span>
       </div>
 
@@ -92,7 +86,7 @@ function formatTime(t?: string) {
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 .cron-job-card:hover {
-  border-color: var(--color-primary);
+  border-color: var(--color-border-hover);
   box-shadow: var(--shadow-card-hover);
 }
 
@@ -102,26 +96,15 @@ function formatTime(t?: string) {
   align-items: center;
   gap: var(--space-sm, 8px);
   padding: 8px 12px;
-  background: var(--color-muted);
-  border-bottom: 1px solid var(--color-border);
-  font-size: var(--font-size-xs);
+  background: transparent;
+  border-bottom: 1px solid var(--color-border-light);
+  font-size: var(--font-size-sm);
+  padding: 12px 14px 8px;
 }
-.terminal-dots {
-  display: flex;
-  gap: 5px;
-}
-.dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-.dot.red { background: var(--color-dot-red); }
-.dot.yellow { background: var(--color-dot-yellow); }
-.dot.green { background: var(--color-dot-green); }
 .card-filename {
   flex: 1;
-  font-family: var(--font-mono);
-  font-weight: var(--font-weight-medium);
+  font-weight: 600;
+  font-size: 14px;
   color: var(--color-foreground);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -130,7 +113,7 @@ function formatTime(t?: string) {
 
 /* Body */
 .card-body {
-  padding: 12px;
+  padding: 4px 14px 12px;
 }
 .card-meta {
   display: flex;
@@ -142,12 +125,12 @@ function formatTime(t?: string) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: var(--font-size-xs);
+  font-size: 12px;
   color: var(--color-text-secondary);
-  font-family: var(--font-mono);
 }
 .tag-enabled {
-  color: var(--color-success);
+  color: #15803d;
+  font-weight: 500;
 }
 .tag-enabled.paused {
   color: var(--color-text-tertiary);
@@ -159,11 +142,10 @@ function formatTime(t?: string) {
   gap: 4px;
   padding: 6px 8px;
   margin-bottom: 8px;
-  border-radius: var(--radius-sm, 4px);
+  border-radius: var(--radius-md);
   background: var(--color-error-light);
   color: var(--color-error);
-  font-size: var(--font-size-xs);
-  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 /* Actions */
@@ -187,9 +169,8 @@ function formatTime(t?: string) {
   transition: all 0.15s;
 }
 .action-btn:hover {
-  color: var(--color-primary);
-  border-color: var(--color-primary);
-  background: var(--color-primary-light);
+  color: var(--color-text-primary);
+  background: var(--color-bg-hover);
 }
 .action-danger:hover {
   color: var(--color-error);

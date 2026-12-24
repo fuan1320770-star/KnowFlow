@@ -91,7 +91,7 @@ defineEmits<{
   border: 1px solid var(--code-border);
   border-radius: 6px;
   font-size: 12px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   background: var(--code-bg);
   color: var(--code-text);
   cursor: pointer;
@@ -105,7 +105,7 @@ defineEmits<{
   color: white;
   font-size: 12px;
   font-weight: 600;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -173,7 +173,7 @@ defineEmits<{
   border-radius: 6px;
   color: var(--code-string);
   font-size: 12px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: inherit;
   cursor: pointer;
   transition: all var(--transition-fast);
 }
