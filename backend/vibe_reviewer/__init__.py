@@ -1,7 +1,7 @@
 """
 vibe-reviewer - Git 教程质量评估服务
 
-作为 vibe-blog 的新功能模块，提供：
+作为 knowflow 的新功能模块，提供：
 - Git 仓库教程批量评估
 - 多维度质量评分 (深度/质量/可读性)
 - 搜索增强评估 (参考 Agentic Reviewer)

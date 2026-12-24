@@ -1,5 +1,5 @@
 """
-vibe-blog 服务模块。
+knowflow 服务模块。
 
 保持旧的 `from services import ...` API，同时避免在包导入时急切加载
 可选依赖（例如 requests / Flask 扩展），这样测试可以只导入需要的子模块。

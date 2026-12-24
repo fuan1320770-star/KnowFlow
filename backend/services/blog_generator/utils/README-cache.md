@@ -228,5 +228,5 @@ print(f"缓存目录: {stats['cache_dir']}")
 缓存后端: diskcache
 缓存数量: 15
 缓存大小: 2.5 MB
-缓存目录: /Users/xxx/vibe-blog/backend/cache
+缓存目录: /Users/xxx/knowflow/backend/cache
 ```

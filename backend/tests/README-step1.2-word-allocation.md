@@ -8,7 +8,7 @@
 
 **文件**: `backend/tests/test_70_1_2_word_allocation_e2e.py`
 
-**对齐方案文档**: `vibe-blog-plan-方案/70.1.2. Step1.2-字数分配规则.md`
+**对齐方案文档**: `knowflow-plan-方案/70.1.2. Step1.2-字数分配规则.md`
 
 ## 三、运行方式
 

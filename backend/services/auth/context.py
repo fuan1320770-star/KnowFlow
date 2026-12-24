@@ -88,7 +88,7 @@ def _token_secret() -> bytes:
     secret = (
         os.getenv("USER_TOKEN_SECRET")
         or os.getenv("SECRET_KEY")
-        or "vibe-blog-dev-secret"
+        or "knowflow-dev-secret"
     )
     return secret.encode("utf-8")
 

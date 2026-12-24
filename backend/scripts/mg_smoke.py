@@ -1,7 +1,7 @@
 """
 ModelGuard 插件端到端冒烟脚本（阶段 F，§2.11 验收 12）。
 
-对一个正在运行的 ModelGuard 实例，模拟 vibe-blog 插件启用（gateway 模式）后一个
+对一个正在运行的 ModelGuard 实例，模拟 knowflow 插件启用（gateway 模式）后一个
 任务 `vb_<task_id>` 的完整链路：
   1. 通过网关 /v1/chat/completions 发一次模型请求（带 X-ModelGuard-Session 等头）；
   2. ToolGate CHECK + 执行回执上报；

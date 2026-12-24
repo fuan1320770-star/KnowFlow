@@ -29,7 +29,7 @@ def init_reviewer_tables(db_path: str = None):
     初始化 vibe-reviewer 相关表
     
     Args:
-        db_path: 数据库文件路径，默认使用 vibe-blog 的数据库
+        db_path: 数据库文件路径，默认使用 knowflow 的数据库
     """
     global _db_path, _force_sqlite, _dialect
     

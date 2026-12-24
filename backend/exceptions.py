@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Dict, Any
 
 
-class VibeBlogError(Exception):
+class KnowFlowError(Exception):
     """基础异常"""
     status_code = 500
 
@@ -18,7 +18,7 @@ class VibeBlogError(Exception):
             self.status_code = status_code
 
 
-class ValidationError(VibeBlogError):
+class ValidationError(KnowFlowError):
     """请求参数验证错误 (400)"""
     status_code = 400
 
@@ -26,7 +26,7 @@ class ValidationError(VibeBlogError):
         super().__init__(message, 400)
 
 
-class NotFoundError(VibeBlogError):
+class NotFoundError(KnowFlowError):
     """资源不存在 (404)"""
     status_code = 404
 
@@ -34,7 +34,7 @@ class NotFoundError(VibeBlogError):
         super().__init__(message, 404)
 
 
-class ServiceUnavailableError(VibeBlogError):
+class ServiceUnavailableError(KnowFlowError):
     """服务不可用 (503)"""
     status_code = 503
 

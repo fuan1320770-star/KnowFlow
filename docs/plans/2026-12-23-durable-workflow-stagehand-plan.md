@@ -131,7 +131,7 @@ TypeScript 的模型与工具接入分别验证 ModelGuard 审计和策略执行
 
 ### 9.1 产品、SSO 与飞书组织架构边界
 
-VibeBlog 工作空间是租户下的业务协作单元。空间内组织知识库、写作任务、大纲审批和文章产物。Temporal Web UI 供开发与运维查看执行历史、重试和故障。生产灰度允许多个业务空间共用一个生产 Namespace，由应用校验资源归属。开发与测试环境继续独立配置 Temporal 资源。
+KnowFlow 工作空间是租户下的业务协作单元。空间内组织知识库、写作任务、大纲审批和文章产物。Temporal Web UI 供开发与运维查看执行历史、重试和故障。生产灰度允许多个业务空间共用一个生产 Namespace，由应用校验资源归属。开发与测试环境继续独立配置 Temporal 资源。
 
 - **企业 SSO 与飞书登录（首期 P0）**：接入飞书 OAuth2 / OIDC（兼容通用企业 OIDC Provider）完成企业账号登录与租户映射（`tenant_key → tenant_id`、`union_id / open_id → user_id`），签发平台会话令牌；保留原有 `Bearer Token` 与服务间鉴权机制供自动化测试与内部调用兼容。
 - **飞书组织架构同步（首期 P0）**：基于现有 `FEISHU_APP_ID / FEISHU_APP_SECRET` 同步飞书部门树、成员与角色，将部门映射为团队工作空间（`workspaces`）与知识库 `group_ids`，成员关系写入 `workspace_members`。支持定时增量对齐与通讯录变更事件（调岗、离职、移出部门）实时失效成员权限。

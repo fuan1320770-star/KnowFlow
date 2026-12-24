@@ -40,7 +40,7 @@ FEISHU_ENCRYPT_KEY = os.getenv('FEISHU_ENCRYPT_KEY', '')
 FEISHU_API_BASE = 'https://open.feishu.cn/open-apis'
 
 # 内部 API 地址（同进程调用）
-VIBE_BLOG_INTERNAL = os.getenv('VIBE_BLOG_INTERNAL', 'http://localhost:5001')
+KNOWFLOW_INTERNAL = os.getenv('KNOWFLOW_INTERNAL', 'http://localhost:5001')
 FEISHU_INTERNAL_API_TIMEOUT = int(os.getenv('FEISHU_INTERNAL_API_TIMEOUT', '1800'))
 FEISHU_BLOG_TARGET_LENGTH = os.getenv('FEISHU_BLOG_TARGET_LENGTH', 'medium').strip().lower()
 if FEISHU_BLOG_TARGET_LENGTH not in {'mini', 'short', 'medium', 'long', 'custom'}:
@@ -1285,8 +1285,8 @@ HELP_TEXT = """📝 KnowFlow 对话式写作
 # ========== 内部 API 调用 ==========
 
 def _call_chat_api(method, path, user_id, body=None):
-    """调用 vibe-blog 对话式写作 API。"""
-    url = f'{VIBE_BLOG_INTERNAL}{path}'
+    """调用 knowflow 对话式写作 API。"""
+    url = f'{KNOWFLOW_INTERNAL}{path}'
     headers = {'Content-Type': 'application/json'}
     if user_id:
         headers['X-User-Id'] = user_id
@@ -1598,7 +1598,7 @@ def _handle_message(chat_id, user_id, text, message_id, app=None):
             }
             try:
                 resp = requests.post(
-                    f'{VIBE_BLOG_INTERNAL}/api/scheduler/tasks',
+                    f'{KNOWFLOW_INTERNAL}/api/scheduler/tasks',
                     headers={'Content-Type': 'application/json'},
                     json=payload,
                     timeout=30,

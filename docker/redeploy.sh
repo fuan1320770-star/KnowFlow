@@ -1,5 +1,5 @@
 #!/bin/bash
-# vibe-blog 服务重部署脚本
+# knowflow 服务重部署脚本
 # 用法: ./redeploy.sh [backend|frontend|all]
 # 默认: all
 
@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 DEPLOY_TARGET="${1:-all}"
 
-echo "🔄 开始重部署 vibe-blog 服务..."
+echo "🔄 开始重部署 knowflow 服务..."
 echo "📁 项目目录: $PROJECT_DIR"
 echo "🎯 部署目标: $DEPLOY_TARGET"
 

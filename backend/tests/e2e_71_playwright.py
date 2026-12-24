@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Playwright E2E 测试：模拟用户在 vibe-blog 前端生成一篇 AI 话题博客
+Playwright E2E 测试：模拟用户在 knowflow 前端生成一篇 AI 话题博客
 验证 71 号方案的 AI 话题自动增强搜索是否生效
 
 前置条件：
@@ -24,7 +24,7 @@ def run_e2e_test():
         page = context.new_page()
 
         print("=" * 60)
-        print("🎬 E2E 测试：vibe-blog AI 话题博客生成")
+        print("🎬 E2E 测试：knowflow AI 话题博客生成")
         print("=" * 60)
 
         # ========== Step 1: 打开首页 ==========
@@ -54,8 +54,8 @@ def run_e2e_test():
         print("  ✅ 已选择 mini 模式")
 
         # ========== Step 4: 截图 - 生成前 ==========
-        page.screenshot(path="/tmp/vibe-blog-e2e-before.png")
-        print("\n[Step 4] 截图已保存: /tmp/vibe-blog-e2e-before.png")
+        page.screenshot(path="/tmp/knowflow-e2e-before.png")
+        print("\n[Step 4] 截图已保存: /tmp/knowflow-e2e-before.png")
 
         # ========== Step 5: 点击生成 ==========
         print("\n[Step 5] 点击生成按钮...")
@@ -110,8 +110,8 @@ def run_e2e_test():
             page.wait_for_timeout(2000)
 
         # ========== Step 8: 截图 - 生成后 ==========
-        page.screenshot(path="/tmp/vibe-blog-e2e-after.png")
-        print(f"\n[Step 8] 截图已保存: /tmp/vibe-blog-e2e-after.png")
+        page.screenshot(path="/tmp/knowflow-e2e-after.png")
+        print(f"\n[Step 8] 截图已保存: /tmp/knowflow-e2e-after.png")
 
         # ========== Step 9: 等待跳转到博客详情页 ==========
         print("\n[Step 9] 等待跳转到博客详情页...")
@@ -122,8 +122,8 @@ def run_e2e_test():
 
             # 截图博客详情
             page.wait_for_timeout(3000)
-            page.screenshot(path="/tmp/vibe-blog-e2e-result.png", full_page=True)
-            print(f"  📸 博客详情截图: /tmp/vibe-blog-e2e-result.png")
+            page.screenshot(path="/tmp/knowflow-e2e-result.png", full_page=True)
+            print(f"  📸 博客详情截图: /tmp/knowflow-e2e-result.png")
         except Exception as e:
             print(f"  ⚠️ 未跳转到详情页: {e}")
 

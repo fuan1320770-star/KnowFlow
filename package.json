@@ -1,5 +1,5 @@
 {
-  "name": "vibe-blog",
+  "name": "knowflow",
   "private": true,
   "scripts": {
     "install:frontend": "npm --prefix frontend install",

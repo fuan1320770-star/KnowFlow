@@ -2,7 +2,7 @@
 """
 [需求点 52] 搜索结果提炼与缺口分析 — LLM-as-Judge 特性验收
 
-对齐方案文档：vibe-blog-plan-方案/52. searcher.搜索结果提炼与缺口分析方案.md
+对齐方案文档：knowflow-plan-方案/52. searcher.搜索结果提炼与缺口分析方案.md
 
 ⚠️ 同步警告：
   - 修改本测试文件时，必须同步更新方案文档 52 的验证方案部分
@@ -180,7 +180,7 @@ CHECK_KEYS = list(CHECK_NAMES.keys())
 # ============================================================
 
 def generate_article(topic_config: dict) -> dict:
-    """调用 vibe-blog 同步 API 生成文章，返回完整结果"""
+    """调用 knowflow 同步 API 生成文章，返回完整结果"""
     logger.info(f"  🚀 开始生成: {topic_config['topic']}")
     start = time.time()
 

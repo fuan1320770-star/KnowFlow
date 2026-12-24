@@ -21,14 +21,14 @@ describe('useThemeStore', () => {
     })
 
     it('should load saved theme from localStorage', () => {
-      localStorage.setItem('vibe-blog-theme', 'dark')
+      localStorage.setItem('knowflow-theme', 'dark')
 
       const store = useThemeStore()
       expect(store.isDark).toBe(true)
     })
 
     it('should apply theme classes to document on initialization', () => {
-      localStorage.setItem('vibe-blog-theme', 'dark')
+      localStorage.setItem('knowflow-theme', 'dark')
 
       useThemeStore()
 
@@ -47,7 +47,7 @@ describe('useThemeStore', () => {
     })
 
     it('should toggle from dark to light', () => {
-      localStorage.setItem('vibe-blog-theme', 'dark')
+      localStorage.setItem('knowflow-theme', 'dark')
       const store = useThemeStore()
 
       store.toggleTheme()
@@ -71,7 +71,7 @@ describe('useThemeStore', () => {
       store.toggleTheme()
       await new Promise(resolve => setTimeout(resolve, 10))
 
-      expect(localStorage.getItem('vibe-blog-theme')).toBe('dark')
+      expect(localStorage.getItem('knowflow-theme')).toBe('dark')
     })
   })
 
@@ -85,7 +85,7 @@ describe('useThemeStore', () => {
     })
 
     it('should set light theme', () => {
-      localStorage.setItem('vibe-blog-theme', 'dark')
+      localStorage.setItem('knowflow-theme', 'dark')
       const store = useThemeStore()
 
       store.setDark(false)
@@ -115,11 +115,11 @@ describe('useThemeStore', () => {
 
       store.setDark(true)
       await new Promise(resolve => setTimeout(resolve, 10))
-      expect(localStorage.getItem('vibe-blog-theme')).toBe('dark')
+      expect(localStorage.getItem('knowflow-theme')).toBe('dark')
 
       store.setDark(false)
       await new Promise(resolve => setTimeout(resolve, 10))
-      expect(localStorage.getItem('vibe-blog-theme')).toBe('light')
+      expect(localStorage.getItem('knowflow-theme')).toBe('light')
     })
   })
 
@@ -134,7 +134,7 @@ describe('useThemeStore', () => {
       await new Promise(resolve => setTimeout(resolve, 10))
 
       expect(document.documentElement.classList.contains('dark-mode')).toBe(true)
-      expect(localStorage.getItem('vibe-blog-theme')).toBe('dark')
+      expect(localStorage.getItem('knowflow-theme')).toBe('dark')
     })
   })
 })

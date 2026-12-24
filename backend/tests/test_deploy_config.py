@@ -35,7 +35,7 @@ def load_test():
 
 
 def _mock_backend(mode: str = "ok"):
-    """模拟 vibe-blog 后端：/health、/api/blog/generate（202 或 429）、/api/tasks/*/stream（SSE）。"""
+    """模拟 knowflow 后端：/health、/api/blog/generate（202 或 429）、/api/tasks/*/stream（SSE）。"""
 
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -155,7 +155,7 @@ class TestComposeFile:
         # 默认走 MySQL + Redis
         assert "DB_BACKEND=${DB_BACKEND:-mysql}" in text
         assert "QUEUE_BACKEND=${QUEUE_BACKEND:-redis}" in text
-        assert "DATABASE_URL=${DATABASE_URL:-mysql+pymysql://vb:vbpass@mysql:3306/vibe_blog" in text
+        assert "DATABASE_URL=${DATABASE_URL:-mysql+pymysql://vb:vbpass@mysql:3306/knowflow" in text
         assert "REDIS_URL=${REDIS_URL:-redis://redis:6379/0}" in text
         # mysql 初始化脚本挂载 001/002
         assert "../backend/migrations/mysql:/docker-entrypoint-initdb.d:ro" in text

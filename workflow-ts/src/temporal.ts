@@ -33,7 +33,7 @@ export function temporalConfigFromEnv(): TemporalConfig {
   return {
     address: process.env.TEMPORAL_ADDRESS || "127.0.0.1:7233",
     namespace: process.env.TEMPORAL_NAMESPACE || "default",
-    taskQueue: process.env.TEMPORAL_TASK_QUEUE || "vibe-blog-workflows",
+    taskQueue: process.env.TEMPORAL_TASK_QUEUE || "knowflow-workflows",
   };
 }
 

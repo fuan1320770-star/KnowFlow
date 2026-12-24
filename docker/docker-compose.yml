@@ -2,11 +2,11 @@ services:
   # ── 基础设施（阶段 D，§2.1 / §2.2）──
   mysql:
     image: mysql:8.0
-    container_name: vibe-blog-mysql
+    container_name: knowflow-mysql
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-vibe_blog}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-knowflow}
       MYSQL_USER: ${MYSQL_USER:-vb}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-vbpass}
     ports:
@@ -23,7 +23,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: vibe-blog-redis
+    container_name: knowflow-redis
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
     ports:
       - "6379:6379"
@@ -40,7 +40,7 @@ services:
   # 本地自建：temporal-postgres（仅 Temporal 自身的持久化，不承载业务库）+ temporal + temporal-ui
   temporal-postgres:
     image: postgres:16-alpine
-    container_name: vibe-blog-temporal-postgres
+    container_name: knowflow-temporal-postgres
     environment:
       POSTGRES_DB: temporal
       POSTGRES_USER: temporal
@@ -56,7 +56,7 @@ services:
 
   temporal:
     image: temporalio/auto-setup:1.25.2
-    container_name: vibe-blog-temporal
+    container_name: knowflow-temporal
     environment:
       - DB=postgres12
       - DB_PORT=5432
@@ -79,7 +79,7 @@ services:
 
   temporal-ui:
     image: temporalio/ui:2.32.0
-    container_name: vibe-blog-temporal-ui
+    container_name: knowflow-temporal-ui
     environment:
       - TEMPORAL_ADDRESS=temporal:7233
       - TEMPORAL_CORS_ORIGINS=http://localhost:3000
@@ -95,15 +95,15 @@ services:
     build:
       context: ../workflow-ts
       dockerfile: Dockerfile
-    container_name: vibe-blog-workflow-ts
+    container_name: knowflow-workflow-ts
     command: ["node", "dist/server.js"]
     environment:
       - NODE_ENV=production
       - WORKFLOW_TS_PORT=8787
-      - WORKFLOW_TS_HMAC_SECRET=${WORKFLOW_TS_HMAC_SECRET:-vibe-blog-workflow-dev-secret}
+      - WORKFLOW_TS_HMAC_SECRET=${WORKFLOW_TS_HMAC_SECRET:-knowflow-workflow-dev-secret}
       - TEMPORAL_ADDRESS=temporal:7233
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
-      - TEMPORAL_TASK_QUEUE=${TEMPORAL_TASK_QUEUE:-vibe-blog-workflows}
+      - TEMPORAL_TASK_QUEUE=${TEMPORAL_TASK_QUEUE:-knowflow-workflows}
       - PYTHON_BACKEND_URL=http://backend:5000
     ports:
       - "8787:8787"
@@ -116,14 +116,14 @@ services:
     build:
       context: ../workflow-ts
       dockerfile: Dockerfile
-    container_name: vibe-blog-workflow-worker-ts
+    container_name: knowflow-workflow-worker-ts
     command: ["node", "dist/worker.js"]
     environment:
       - NODE_ENV=production
-      - WORKFLOW_TS_HMAC_SECRET=${WORKFLOW_TS_HMAC_SECRET:-vibe-blog-workflow-dev-secret}
+      - WORKFLOW_TS_HMAC_SECRET=${WORKFLOW_TS_HMAC_SECRET:-knowflow-workflow-dev-secret}
       - TEMPORAL_ADDRESS=temporal:7233
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
-      - TEMPORAL_TASK_QUEUE=${TEMPORAL_TASK_QUEUE:-vibe-blog-workflows}
+      - TEMPORAL_TASK_QUEUE=${TEMPORAL_TASK_QUEUE:-knowflow-workflows}
       - PYTHON_BACKEND_URL=http://backend:5000
     depends_on:
       temporal:
@@ -159,14 +159,14 @@ services:
       retries: 20
     restart: unless-stopped
 
-  # Flask 后端 - vibe-blog（API 进程，gunicorn gthread 多线程）
+  # Flask 后端 - knowflow（API 进程，gunicorn gthread 多线程）
   backend:
     build:
       context: ../backend
       dockerfile: Dockerfile
       args:
         ENABLE_PUBLISHER: "false"  # 改成 "true" 启用发布功能（增加 167 MB）
-    container_name: vibe-blog-backend
+    container_name: knowflow-backend
     ports:
       - "5000:5000"
     volumes:
@@ -185,7 +185,7 @@ services:
       - UPLOAD_FOLDER=/app/uploads
       # 高并发后端（阶段 A/B/C）：默认 MySQL + Redis + 独立 Worker；本地回退设 DB_BACKEND=sqlite / QUEUE_BACKEND=local
       - DB_BACKEND=${DB_BACKEND:-mysql}
-      - DATABASE_URL=${DATABASE_URL:-mysql+pymysql://vb:vbpass@mysql:3306/vibe_blog?charset=utf8mb4}
+      - DATABASE_URL=${DATABASE_URL:-mysql+pymysql://vb:vbpass@mysql:3306/knowflow?charset=utf8mb4}
       - DB_POOL_SIZE=${DB_POOL_SIZE:-10}
       - QUEUE_BACKEND=${QUEUE_BACKEND:-redis}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
@@ -194,7 +194,7 @@ services:
       - RATE_LIMIT_BACKEND=${RATE_LIMIT_BACKEND:-redis}
       - HEALTH_STRICT=${HEALTH_STRICT:-false}
       # 知识库检索
-      - VIBE_BLOG_INTERNAL=http://backend:5000
+      - KNOWFLOW_INTERNAL=http://backend:5000
       - DOCUMENT_VECTOR_STORE=chroma
       - CHROMA_HOST=chroma
       - CHROMA_PORT=8000
@@ -207,10 +207,10 @@ services:
       # 持久化执行编排（阶段 1；WORKFLOW_ENGINE=temporal 才会把新博客任务交给 workflow-ts）
       - WORKFLOW_ENGINE=${WORKFLOW_ENGINE:-python}
       - WORKFLOW_TS_URL=${WORKFLOW_TS_URL:-http://workflow-ts:8787}
-      - WORKFLOW_TS_HMAC_SECRET=${WORKFLOW_TS_HMAC_SECRET:-vibe-blog-workflow-dev-secret}
+      - WORKFLOW_TS_HMAC_SECRET=${WORKFLOW_TS_HMAC_SECRET:-knowflow-workflow-dev-secret}
       - TEMPORAL_ADDRESS=${TEMPORAL_ADDRESS:-temporal:7233}
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
-      - TEMPORAL_TASK_QUEUE=${TEMPORAL_TASK_QUEUE:-vibe-blog-workflows}
+      - TEMPORAL_TASK_QUEUE=${TEMPORAL_TASK_QUEUE:-knowflow-workflows}
     depends_on:
       mysql:
         condition: service_healthy
@@ -239,7 +239,7 @@ services:
       dockerfile: Dockerfile
       args:
         ENABLE_PUBLISHER: "false"
-    container_name: vibe-blog-worker
+    container_name: knowflow-worker
     command: ["sh", "/app/entrypoint-worker.sh"]
     volumes:
       - ../backend/outputs:/app/outputs
@@ -256,7 +256,7 @@ services:
       - OUTPUT_FOLDER=/app/outputs
       - UPLOAD_FOLDER=/app/uploads
       - DB_BACKEND=${DB_BACKEND:-mysql}
-      - DATABASE_URL=${DATABASE_URL:-mysql+pymysql://vb:vbpass@mysql:3306/vibe_blog?charset=utf8mb4}
+      - DATABASE_URL=${DATABASE_URL:-mysql+pymysql://vb:vbpass@mysql:3306/knowflow?charset=utf8mb4}
       - DB_POOL_SIZE=${DB_POOL_SIZE:-5}
       - QUEUE_BACKEND=${QUEUE_BACKEND:-redis}
       - REDIS_URL=${REDIS_URL:-redis://redis:6379/0}
@@ -269,7 +269,7 @@ services:
       # 持久化执行编排（阶段 1）：engine=temporal 的博客任务交接给 workflow-ts，终态由 TS -> Python 回写
       - WORKFLOW_ENGINE=${WORKFLOW_ENGINE:-python}
       - WORKFLOW_TS_URL=${WORKFLOW_TS_URL:-http://workflow-ts:8787}
-      - WORKFLOW_TS_HMAC_SECRET=${WORKFLOW_TS_HMAC_SECRET:-vibe-blog-workflow-dev-secret}
+      - WORKFLOW_TS_HMAC_SECRET=${WORKFLOW_TS_HMAC_SECRET:-knowflow-workflow-dev-secret}
       - WORKFLOW_RECONCILE_ENABLED=${WORKFLOW_RECONCILE_ENABLED:-true}
     depends_on:
       mysql:
@@ -285,12 +285,12 @@ services:
     healthcheck:
       disable: true
 
-  # Vue 前端 - vibe-blog
+  # Vue 前端 - knowflow
   frontend:
     build:
       context: ..
       dockerfile: docker/Dockerfile.frontend
-    container_name: vibe-blog-frontend
+    container_name: knowflow-frontend
     ports:
       - "3000:80"
     depends_on:
@@ -302,13 +302,13 @@ services:
     build:
       context: ../backend
       dockerfile: Dockerfile
-    container_name: vibe-blog-workflow-worker
+    container_name: knowflow-workflow-worker
     command: celery -A services.enterprise_workflow_executor.celery_app worker --loglevel=INFO
     env_file:
       - ../backend/.env
     environment:
       - DB_BACKEND=${DB_BACKEND:-mysql}
-      - DATABASE_URL=${DATABASE_URL:-mysql+pymysql://vb:vbpass@mysql:3306/vibe_blog?charset=utf8mb4}
+      - DATABASE_URL=${DATABASE_URL:-mysql+pymysql://vb:vbpass@mysql:3306/knowflow?charset=utf8mb4}
       - REDIS_URL=redis://redis:6379/0
     depends_on:
       mysql:
@@ -320,7 +320,7 @@ services:
   # Nginx 反向代理 (生产环境)
   nginx:
     image: nginx:alpine
-    container_name: vibe-blog-nginx
+    container_name: knowflow-nginx
     ports:
       - "80:80"
       - "443:443"

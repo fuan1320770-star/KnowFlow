@@ -1,7 +1,7 @@
 """
 节点级中间件管道引擎（102.10 迁移特性 A + 102.02 中间件管道升级）
 
-将 DeerFlow 的 AgentMiddleware 思想适配到 VibeBlog 的 LangGraph DAG 架构。
+将 DeerFlow 的 AgentMiddleware 思想适配到 KnowFlow 的 LangGraph DAG 架构。
 每个中间件实现 before_node / after_node 钩子，通过 MiddlewarePipeline.wrap_node()
 透明包装现有节点函数。
 

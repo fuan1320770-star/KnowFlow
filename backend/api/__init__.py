@@ -141,7 +141,7 @@ def create_app(config_class=None):
             return {'status': 'not_ready', 'error': str(exc)}, 503
         return {'status': 'ready', 'service': 'enterprise-knowledge-base'}
 
-    logger.info("Vibe Blog 后端应用已启动")
+    logger.info("KnowFlow 后端应用已启动")
     return app
 
 def init_services(app):

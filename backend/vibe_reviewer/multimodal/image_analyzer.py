@@ -1,7 +1,7 @@
 """
 图片分析器 - 多模态图片理解
 
-复用 vibe-blog 的多模态接入方式:
+复用 knowflow 的多模态接入方式:
 - 配置: IMAGE_CAPTION_MODEL=qwen3-vl-plus-2025-12-19
 - 接口: llm_service.chat_with_image()
 """
@@ -28,7 +28,7 @@ class ImageAnalyzer:
     """
     图片分析器
     
-    复用 vibe-blog 的多模态模型接入
+    复用 knowflow 的多模态模型接入
     """
     
     # 图片类型映射

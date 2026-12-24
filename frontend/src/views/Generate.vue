@@ -351,7 +351,7 @@ const { splitRatio, handlePointerDown } = useResizableSplit({
   defaultRatio: 40,
   minRatio: 25,
   maxRatio: 65,
-  storageKey: 'vibe-blog-generate-split',
+  storageKey: 'knowflow-generate-split',
 })
 
 // 预览渲染：给每个章节注入颜色标记

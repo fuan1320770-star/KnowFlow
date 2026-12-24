@@ -83,7 +83,7 @@ URL: {{ result.get('url', result.get('source', '')) }}
 
 **Step 2: Verify template renders**
 
-Run: `cd /Users/coyote-ll/Documents/git/AiSlide/vibe-blog/backend && python -c "from infrastructure.prompts import get_prompt_manager; pm = get_prompt_manager(); print(len(pm.render('blog/distill_sources', topic='test', search_results=[])))"`
+Run: `cd /Users/coyote-ll/Documents/git/AiSlide/knowflow/backend && python -c "from infrastructure.prompts import get_prompt_manager; pm = get_prompt_manager(); print(len(pm.render('blog/distill_sources', topic='test', search_results=[])))"`
 
 Expected: A number (no errors).
 
@@ -168,7 +168,7 @@ Expected: A number (no errors).
 
 **Step 2: Verify template renders**
 
-Run: `cd /Users/coyote-ll/Documents/git/AiSlide/vibe-blog/backend && python -c "from infrastructure.prompts import get_prompt_manager; pm = get_prompt_manager(); print(len(pm.render('blog/analyze_gaps', topic='test', article_type='tutorial', common_themes=[], material_by_type={}, contradictions=[])))"`
+Run: `cd /Users/coyote-ll/Documents/git/AiSlide/knowflow/backend && python -c "from infrastructure.prompts import get_prompt_manager; pm = get_prompt_manager(); print(len(pm.render('blog/analyze_gaps', topic='test', article_type='tutorial', common_themes=[], material_by_type={}, contradictions=[])))"`
 
 Expected: A number (no errors).
 
@@ -247,7 +247,7 @@ contradictions=contradictions or [],
 
 **Step 4: Verify**
 
-Run: `cd /Users/coyote-ll/Documents/git/AiSlide/vibe-blog/backend && python -c "from infrastructure.prompts import get_prompt_manager; pm = get_prompt_manager(); print('render_distill_sources' in dir(pm)); print('render_analyze_gaps' in dir(pm))"`
+Run: `cd /Users/coyote-ll/Documents/git/AiSlide/knowflow/backend && python -c "from infrastructure.prompts import get_prompt_manager; pm = get_prompt_manager(); print('render_distill_sources' in dir(pm)); print('render_analyze_gaps' in dir(pm))"`
 
 Expected: `True` twice.
 
@@ -647,7 +647,7 @@ After `verbatim_data=[],` (line 295), add:
 
 Run:
 ```bash
-cd /Users/coyote-ll/Documents/git/AiSlide/vibe-blog/backend && python -c "
+cd /Users/coyote-ll/Documents/git/AiSlide/knowflow/backend && python -c "
 from infrastructure.prompts import get_prompt_manager
 pm = get_prompt_manager()
 

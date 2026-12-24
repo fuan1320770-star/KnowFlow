@@ -24,11 +24,11 @@ class WorkflowEngineConfig:
     default_engine: str = ENGINE_PYTHON
     # TS 服务地址与内部鉴权密钥
     ts_url: str = "http://127.0.0.1:8787"
-    hmac_secret: str = "vibe-blog-workflow-dev-secret"
+    hmac_secret: str = "knowflow-workflow-dev-secret"
     # Temporal 资源（仅 TS 侧使用；Python 侧记录用于展示/对账）
     temporal_address: str = "127.0.0.1:7233"
     temporal_namespace: str = "default"
-    temporal_task_queue: str = "vibe-blog-workflows"
+    temporal_task_queue: str = "knowflow-workflows"
     allow_compat_activities: bool = True
     # 审批超时（秒）：超时后任务按大纲超时失败（阶段 1 定义：失败草稿可见，用户重试起点=重新提交）
     approval_timeout_seconds: int = 1800
@@ -49,10 +49,10 @@ class WorkflowEngineConfig:
         return cls(
             default_engine=engine,
             ts_url=(os.getenv("WORKFLOW_TS_URL", "http://127.0.0.1:8787").strip() or "http://127.0.0.1:8787").rstrip("/"),
-            hmac_secret=os.getenv("WORKFLOW_TS_HMAC_SECRET") or os.getenv("SECRET_KEY") or "vibe-blog-workflow-dev-secret",
+            hmac_secret=os.getenv("WORKFLOW_TS_HMAC_SECRET") or os.getenv("SECRET_KEY") or "knowflow-workflow-dev-secret",
             temporal_address=os.getenv("TEMPORAL_ADDRESS", "127.0.0.1:7233").strip(),
             temporal_namespace=os.getenv("TEMPORAL_NAMESPACE", "default").strip() or "default",
-            temporal_task_queue=os.getenv("TEMPORAL_TASK_QUEUE", "vibe-blog-workflows").strip() or "vibe-blog-workflows",
+            temporal_task_queue=os.getenv("TEMPORAL_TASK_QUEUE", "knowflow-workflows").strip() or "knowflow-workflows",
             allow_compat_activities=_env_bool("TEMPORAL_ALLOW_COMPAT_ACTIVITIES", True),
             approval_timeout_seconds=approval_timeout,
             request_timeout_seconds=float(os.getenv("WORKFLOW_TS_TIMEOUT_SECONDS", "15")),

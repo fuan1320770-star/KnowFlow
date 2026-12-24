@@ -1,8 +1,9 @@
-# Contributing to vibe-blog
+# Contributing to KnowFlow
 
-Thanks for contributing to vibe-blog. This project combines a Flask backend,
-a Vue frontend, and optional third-party AI services, so useful contributions
-usually need both code discipline and clear verification notes.
+Thanks for contributing to KnowFlow. This project combines a Flask backend,
+a Vue frontend, a TypeScript/Temporal workflow service, and optional third-party
+AI services, so useful contributions usually need both code discipline and clear
+verification notes.
 
 ## Before You Start
 

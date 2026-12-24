@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>书籍阅读 - vibe-blog</title>
+    <title>书籍阅读 - knowflow</title>
     
     <!-- Docsify 主题 -->
     <link rel="stylesheet" href="//cdn.jsdelivr.net/npm/docsify@4/lib/themes/vue.css">
@@ -417,7 +417,7 @@ ${prerequisitesHtml ? `## 📋 前置要求\n\n${prerequisitesHtml}\n\n` : ''}
                                 .then(result => {
                                     if (result.success) {
                                         bookData = result.book;
-                                        document.title = bookData.title + ' - vibe-blog';
+                                        document.title = bookData.title + ' - knowflow';
                                     }
                                 })
                                 .catch(e => console.error('预加载书籍失败:', e));
@@ -458,7 +458,7 @@ ${prerequisitesHtml ? `## 📋 前置要求\n\n${prerequisitesHtml}\n\n` : ''}
                                     .then(result => {
                                         if (result.success) {
                                             bookData = result.book;
-                                            document.title = bookData.title + ' - vibe-blog';
+                                            document.title = bookData.title + ' - knowflow';
                                             next(generateBookHomeContent(bookData));
                                         } else {
                                             next('# 加载失败\n\n' + (result.error || '无法获取书籍信息'));

@@ -2,7 +2,7 @@
 """
 [需求点 57] 博客骨架设计完整方案 — 三层验证
 
-对齐方案文档：vibe-blog-plan-方案/57. vibe-blog博客骨架设计完整方案.md
+对齐方案文档：knowflow-plan-方案/57. knowflow博客骨架设计完整方案.md
 
 借鉴 OpenDraft 测试体系的三层验证模式：
   Layer 1: Prompt 静态检查（借鉴 test_ticket016_title_promise.py 等）
@@ -434,7 +434,7 @@ class ArticleAuditor:
 
 
 def generate_article(topic_config: dict) -> dict:
-    """调用 vibe-blog 同步 API 生成文章"""
+    """调用 knowflow 同步 API 生成文章"""
     logger.info(f"  🚀 开始生成: {topic_config['topic']}")
     start = time.time()
     resp = requests.post(

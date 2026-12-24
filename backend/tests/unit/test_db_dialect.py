@@ -415,12 +415,12 @@ class TestParamAndRowConversion:
         assert row["d"] == b"x"
 
     def test_parse_database_url(self):
-        dsn = parse_database_url("mysql+pymysql://vb:p%40ss@db.local:3307/vibe_blog?charset=utf8mb4")
+        dsn = parse_database_url("mysql+pymysql://vb:p%40ss@db.local:3307/knowflow?charset=utf8mb4")
         assert dsn.host == "db.local"
         assert dsn.port == 3307
         assert dsn.user == "vb"
         assert dsn.password == "p@ss"
-        assert dsn.database == "vibe_blog"
+        assert dsn.database == "knowflow"
         assert dsn.charset == "utf8mb4"
 
     def test_parse_database_url_rejects_other_schemes(self):

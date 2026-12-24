@@ -2,7 +2,7 @@
 WritingSkillManager — SKILL.md 声明式写作技能管理器（102.06）
 
 借鉴 DeerFlow 的 SKILL.md 格式和 loader.py 加载机制，
-为 VibeBlog 提供声明式写作方法论管理。
+为 KnowFlow 提供声明式写作方法论管理。
 
 与现有 SkillRegistry（装饰器注册的后处理技能）互补：
 - SkillRegistry: flashcard / mindmap / study_note 等后处理技能

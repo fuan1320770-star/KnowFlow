@@ -14,7 +14,7 @@ export interface AdapterConfig {
 export function adapterConfigFromEnv(): AdapterConfig {
   return {
     baseUrl: (process.env.PYTHON_BACKEND_URL || "http://127.0.0.1:5001").replace(/\/$/, ""),
-    hmacSecret: process.env.WORKFLOW_TS_HMAC_SECRET || process.env.SECRET_KEY || "vibe-blog-workflow-dev-secret",
+    hmacSecret: process.env.WORKFLOW_TS_HMAC_SECRET || process.env.SECRET_KEY || "knowflow-workflow-dev-secret",
     timeoutMs: Number(process.env.PYTHON_INTERNAL_TIMEOUT_MS || "60000"),
   };
 }

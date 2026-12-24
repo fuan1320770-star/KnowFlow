@@ -129,7 +129,7 @@ def generate_video():
             import uuid
             unique_id = uuid.uuid4().hex[:8]
             filename = os.path.basename(image_path)
-            remote_path = f"vibe-blog/covers/{unique_id}_{filename}"
+            remote_path = f"knowflow/covers/{unique_id}_{filename}"
 
             oss_result = oss_service.upload_file(
                 local_path=image_path,

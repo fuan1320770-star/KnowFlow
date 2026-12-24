@@ -1,5 +1,5 @@
 """
-vibe-blog 后端应用入口
+knowflow 后端应用入口
 技术科普绘本生成器
 """
 import os

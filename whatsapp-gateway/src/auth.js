@@ -40,7 +40,7 @@ async function authenticate() {
     },
     printQRInTerminal: false,
     logger,
-    browser: ['VibeBlog', 'Chrome', '1.0.0'],
+    browser: ['KnowFlow', 'Chrome', '1.0.0'],
   });
 
   sock.ev.on('connection.update', (update) => {

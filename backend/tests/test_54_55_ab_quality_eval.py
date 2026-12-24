@@ -3,8 +3,8 @@
 [需求点 54+55] 素材预分配 + 核心问题驱动 — LLM-as-Judge A/B 质量评估
 
 对齐方案文档：
-  - vibe-blog-plan-方案/54. 素材预分配到章节方案.md
-  - vibe-blog-plan-方案/55. 每章核心问题驱动写作方案.md
+  - knowflow-plan-方案/54. 素材预分配到章节方案.md
+  - knowflow-plan-方案/55. 每章核心问题驱动写作方案.md
 
 ⚠️ 同步警告：
   - 修改本测试文件时，必须同步更新方案文档 54/55 的验证方案部分
@@ -146,7 +146,7 @@ JUDGE_PROMPT = """你是一个严格的技术博客质量评审员。
 # ============================================================
 
 def generate_article(topic_config: dict) -> dict:
-    """调用 vibe-blog 同步 API 生成文章，返回完整结果"""
+    """调用 knowflow 同步 API 生成文章，返回完整结果"""
     logger.info(f"  🚀 开始生成: {topic_config['topic']}")
     start = time.time()
 
@@ -196,7 +196,7 @@ def load_baseline(topic_config: dict) -> dict | None:
 
 
 def call_judge(topic: str, article_a: str, article_b: str) -> dict:
-    """调用 LLM 做盲评（通过 vibe-blog 后端的 LLM 服务）"""
+    """调用 LLM 做盲评（通过 knowflow 后端的 LLM 服务）"""
     prompt = JUDGE_PROMPT.format(
         topic=topic,
         article_a=article_a[:15000],
@@ -205,7 +205,7 @@ def call_judge(topic: str, article_a: str, article_b: str) -> dict:
 
     logger.info("  🧑‍⚖️ LLM Judge 评估中...")
 
-    # 通过 vibe-blog 后端的 chat API 调用 LLM
+    # 通过 knowflow 后端的 chat API 调用 LLM
     resp = requests.post(
         f"{BACKEND_URL}/api/chat",
         json={

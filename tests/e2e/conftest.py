@@ -1,5 +1,5 @@
 """
-vibe-blog E2E 测试 — 共享 Playwright Fixtures
+knowflow E2E 测试 — 共享 Playwright Fixtures
 
 功能：
 - browser (session): 共享浏览器实例

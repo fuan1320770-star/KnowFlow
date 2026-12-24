@@ -135,9 +135,9 @@ async def run(args) -> int:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="vibe-blog compose 全栈冒烟")
+    parser = argparse.ArgumentParser(description="knowflow compose 全栈冒烟")
     parser.add_argument("--compose-file", default=os.path.join(REPO_DIR, "docker", "docker-compose.yml"))
-    parser.add_argument("--api", default=os.getenv("VIBE_BLOG_BASE_URL", "http://127.0.0.1:5000"))
+    parser.add_argument("--api", default=os.getenv("KNOWFLOW_BASE_URL", "http://127.0.0.1:5000"))
     parser.add_argument("--concurrency", type=int, default=10)
     parser.add_argument("--users", type=int, default=3)
     parser.add_argument("--task-timeout", type=float, default=900.0)
@@ -145,7 +145,7 @@ def main(argv=None) -> int:
     parser.add_argument("--restart-worker", action="store_true", default=True)
     parser.add_argument("--no-restart-worker", dest="restart_worker", action="store_false")
     parser.add_argument("--restart-after", type=float, default=8.0)
-    parser.add_argument("--admin-user", default=os.getenv("VIBE_BLOG_ADMIN_USER", ""))
+    parser.add_argument("--admin-user", default=os.getenv("KNOWFLOW_ADMIN_USER", ""))
     args = parser.parse_args(argv)
     try:
         return asyncio.run(run(args))

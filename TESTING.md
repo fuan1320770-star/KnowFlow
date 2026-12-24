@@ -1,14 +1,14 @@
-# VibeBlog Testing Guide
+# KnowFlow Testing Guide
 
 ## Overview
 
-VibeBlog has a comprehensive automated testing infrastructure covering both frontend and backend components.
+KnowFlow has a comprehensive automated testing infrastructure covering both frontend and backend components.
 
 ## Test Coverage Status
 
-[![Frontend Tests](https://github.com/YOUR_USERNAME/vibe-blog/actions/workflows/test-frontend.yml/badge.svg)](https://github.com/YOUR_USERNAME/vibe-blog/actions/workflows/test-frontend.yml)
-[![Backend Tests](https://github.com/YOUR_USERNAME/vibe-blog/actions/workflows/test-backend.yml/badge.svg)](https://github.com/YOUR_USERNAME/vibe-blog/actions/workflows/test-backend.yml)
-[![codecov](https://codecov.io/gh/YOUR_USERNAME/vibe-blog/branch/main/graph/badge.svg)](https://codecov.io/gh/YOUR_USERNAME/vibe-blog)
+[![Frontend Tests](https://github.com/fuan1320770-star/KnowFlow/actions/workflows/test-frontend.yml/badge.svg)](https://github.com/fuan1320770-star/KnowFlow/actions/workflows/test-frontend.yml)
+[![Backend Tests](https://github.com/fuan1320770-star/KnowFlow/actions/workflows/test-backend.yml/badge.svg)](https://github.com/fuan1320770-star/KnowFlow/actions/workflows/test-backend.yml)
+[![codecov](https://codecov.io/gh/fuan1320770-star/KnowFlow/branch/main/graph/badge.svg)](https://codecov.io/gh/fuan1320770-star/KnowFlow)
 
 **Current Coverage:**
 - **Frontend:** 98%+ (Target: 60%)
@@ -316,4 +316,4 @@ When adding new features:
 ---
 
 **Last Updated:** 2026-02-07
-**Maintained by:** VibeBlog Team
+**Maintained by:** KnowFlow Team

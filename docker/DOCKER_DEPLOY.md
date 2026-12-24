@@ -1,6 +1,6 @@
 # Docker 部署指南
 
-本文档说明如何使用 Docker 一键部署 vibe-blog 应用（前端 + 后端）。
+本文档说明如何使用 Docker 一键部署 knowflow 应用（前端 + 后端）。
 
 ## 架构说明
 
@@ -32,7 +32,7 @@
 ./docker/redeploy.sh frontend
 
 # 手动部署
-cd ~/vibe-blog
+cd ~/knowflow
 git pull
 docker compose -f docker/docker-compose.yml down
 docker compose -f docker/docker-compose.yml up -d --build
@@ -139,10 +139,10 @@ docker compose -f docker/docker-compose.yml build --no-cache
 
 ```bash
 # 进入后端容器
-docker exec -it vibe-blog-backend bash
+docker exec -it knowflow-backend bash
 
 # 运行 Python 命令
-docker exec -it vibe-blog-backend python -c "import sys; print(sys.version)"
+docker exec -it knowflow-backend python -c "import sys; print(sys.version)"
 ```
 
 ## 生产环境部署
@@ -246,7 +246,7 @@ Docker Compose 配置了以下数据卷：
 docker compose -f docker/docker-compose.yml down
 
 # 删除镜像
-docker rmi vibe-blog-backend
+docker rmi knowflow-backend
 
 # 删除未使用的资源
 docker system prune -a

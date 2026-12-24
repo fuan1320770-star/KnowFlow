@@ -286,7 +286,7 @@ def build_mysql_init_ddl() -> str:
     """生成 MySQL 初始化脚本内容（与 SQLite 方言脚本同源）。"""
     body = translate_sqlite_ddl_to_mysql(INFRA_SCHEMA_SQL)
     header = (
-        "-- vibe-blog MySQL 基础设施表初始化脚本（由 services/db/schema.py 生成，请勿手改）\n"
+        "-- knowflow MySQL 基础设施表初始化脚本（由 services/db/schema.py 生成，请勿手改）\n"
         "-- 生成方式: python -c \"from services.db.schema import build_mysql_init_ddl; print(build_mysql_init_ddl())\"\n"
         "-- 业务表由 DatabaseService / TaskDB / WritingSessionManager 启动时自建并迁移。\n\n"
     )

@@ -67,7 +67,7 @@ curl http://127.0.0.1:5000/health
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
 | `DB_BACKEND` | `sqlite` | `sqlite` / `mysql` |
-| `DATABASE_URL` | — | `mysql+pymysql://vb:vbpass@mysql:3306/vibe_blog?charset=utf8mb4` |
+| `DATABASE_URL` | — | `mysql+pymysql://vb:vbpass@mysql:3306/knowflow?charset=utf8mb4` |
 | `DB_POOL_SIZE` | `10` | MySQL 连接池上限 |
 | `QUEUE_BACKEND` | `local` | `local`（进程内）/ `redis`（Redis Streams + Worker） |
 | `REDIS_URL` | `redis://127.0.0.1:6379/0` | |
@@ -131,7 +131,7 @@ curl http://127.0.0.1:5000/health
 | --- | --- | --- |
 | `MODELGUARD_ENABLED` | `false` | 总开关；false 时全 no-op、无额外 HTTP |
 | `MODELGUARD_MODE` | `gateway` | `gateway`（模型请求过网关，每次请求注入 `X-ModelGuard-Session: vb_<task_id>` 等头）或 `callback`（LiteLLM 兼容旁路上报） |
-| `MODELGUARD_BASE_URL` / `MODELGUARD_API_KEY` / `MODELGUARD_APP` | `http://127.0.0.1:8000` / 空 / `vibe-blog` | |
+| `MODELGUARD_BASE_URL` / `MODELGUARD_API_KEY` / `MODELGUARD_APP` | `http://127.0.0.1:8000` / 空 / `knowflow` | |
 | `MODELGUARD_TOOL_GATE_MODE` | `observe` | `off` / `observe`（只记录）/ `enforce`（deny 阻断工具调用） |
 | `MODELGUARD_AUDIT_EVENTS` | `true` | 任务终态上报 `agent.task_completed/failed/cancelled` |
 | `MODELGUARD_TIMEOUT_SECONDS` / `MODELGUARD_FAIL_OPEN` | `3` / `true` | 所有外部调用带超时，失败不阻断生成 |
@@ -150,7 +150,7 @@ python scripts/load_test.py --base-url http://127.0.0.1:5000 --concurrency 10 --
 python scripts/load_test.py --base-url http://127.0.0.1:5000 --concurrency 5 --users 1 --expect-quota 3 --no-wait
 ```
 
-输出 JSON：提交延迟 p50/p95/max、429 数量与 `Retry-After`、SSE 终态完成数、每任务事件数、总耗时与全部断言；`--output` 可落盘。`--api-token` / `VIBE_BLOG_TOKEN` 支持 Bearer 模式。
+输出 JSON：提交延迟 p50/p95/max、429 数量与 `Retry-After`、SSE 终态完成数、每任务事件数、总耗时与全部断言；`--output` 可落盘。`--api-token` / `KNOWFLOW_TOKEN` 支持 Bearer 模式。
 
 本地自测（无真实服务）：`tests/test_deploy_config.py` 用 `httpx.MockTransport` 覆盖压测脚本的提交/配额/SSE 统计路径。
 
@@ -168,7 +168,7 @@ python scripts/compose_smoke.py --api http://127.0.0.1:5000 \
 
 ```bash
 # 需本地或 CI service 提供 MySQL/Redis；未设置环境变量时自动跳过
-TEST_MYSQL_URL="mysql+pymysql://vb:vbpass@127.0.0.1:3306/vibe_blog_it?charset=utf8mb4" \
+TEST_MYSQL_URL="mysql+pymysql://vb:vbpass@127.0.0.1:3306/knowflow_it?charset=utf8mb4" \
 TEST_REDIS_URL="redis://127.0.0.1:6379/0" \
 pytest tests/test_infra_integration.py tests/unit/test_db_dialect.py -q
 ```

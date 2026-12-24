@@ -6,8 +6,8 @@ const API_BASE = ''
 // 令牌由 SSO 回调（/api/auth/feishu|oidc/callback）通过 URL ?token= 下发后写入 localStorage；
 // 当前空间由空间切换器写入；新任务自动携带当前空间标识，后端按成员关系与权限校验。
 
-const TOKEN_KEY = 'vibe-blog-token'
-const WORKSPACE_KEY = 'vibe-blog-workspace'
+const TOKEN_KEY = 'knowflow-token'
+const WORKSPACE_KEY = 'knowflow-workspace'
 
 export function getAuthToken(): string {
   try {

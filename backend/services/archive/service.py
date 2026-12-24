@@ -251,7 +251,7 @@ class ArchiveService:
 
     def _build_archive_document(self, history_id: str, row: Dict[str, Any], is_cold: bool) -> Dict[str, Any]:
         doc: Dict[str, Any] = {
-            "schema": "vibe-blog.history-archive.v1",
+            "schema": "knowflow.history-archive.v1",
             "history_id": history_id,
             "archived_at": _now_iso(),
             "tier": COLD if is_cold else WARM,
@@ -501,7 +501,7 @@ class ArchiveService:
         archived = 0
         ids = [t["id"] for t in tasks]
         try:
-            payload = json.dumps({"schema": "vibe-blog.task-queue-archive.v1", "tasks": tasks}, ensure_ascii=False, default=str).encode("utf-8")
+            payload = json.dumps({"schema": "knowflow.task-queue-archive.v1", "tasks": tasks}, ensure_ascii=False, default=str).encode("utf-8")
             blob = gzip.compress(payload, compresslevel=6)
             key = f"tasks/{cutoff[:7].replace('-', '/')}/tasks-{uuid.uuid4().hex[:8]}.json.gz"
             self.store.put(key, blob)

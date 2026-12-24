@@ -62,8 +62,8 @@ describe('auth token & current workspace storage', () => {
 
 describe('task creation carries workspace and auth', () => {
   it('createBlogTask sends workspace_id from current workspace and Authorization header', async () => {
-    localStorage.setItem('vibe-blog-token', 'token-abc')
-    localStorage.setItem('vibe-blog-workspace', 'ws_team')
+    localStorage.setItem('knowflow-token', 'token-abc')
+    localStorage.setItem('knowflow-workspace', 'ws_team')
     let body: any = null
     let auth = ''
     server.use(
@@ -81,7 +81,7 @@ describe('task creation carries workspace and auth', () => {
   })
 
   it('explicit workspace_id overrides current workspace', async () => {
-    localStorage.setItem('vibe-blog-workspace', 'ws_team')
+    localStorage.setItem('knowflow-workspace', 'ws_team')
     let body: any = null
     server.use(
       http.post('/api/blog/generate/mini', async ({ request }) => {
@@ -118,13 +118,13 @@ describe('SSE stream connection', () => {
     const original = globalThis.EventSource
     ;(globalThis as any).EventSource = FakeEventSource
     try {
-      localStorage.setItem('vibe-blog-token', 'tok-sse')
+      localStorage.setItem('knowflow-token', 'tok-sse')
       const es = createTaskStream('task-1', '1700000-0') as unknown as FakeEventSource
       expect(es.url).toContain('/api/tasks/task-1/stream?')
       expect(es.url).toContain('token=tok-sse')
       expect(es.url).toContain('last_id=1700000-0')
       // 无 token 时只带 last_id
-      localStorage.removeItem('vibe-blog-token')
+      localStorage.removeItem('knowflow-token')
       const es2 = createTaskStream('task-2') as unknown as FakeEventSource
       expect(es2.url).toBe('/api/tasks/task-2/stream')
     } finally {
@@ -135,7 +135,7 @@ describe('SSE stream connection', () => {
 
 describe('timeline & approval round API', () => {
   it('getTaskTimeline returns timeline payload with auth header', async () => {
-    localStorage.setItem('vibe-blog-token', 'tok-tl')
+    localStorage.setItem('knowflow-token', 'tok-tl')
     let auth = ''
     server.use(
       http.get('/api/tasks/t-1/timeline', ({ request }) => {
@@ -188,7 +188,7 @@ describe('timeline & approval round API', () => {
 
 describe('workspace REST helpers', () => {
   it('auth me / list / tasks / approvals / usage / members', async () => {
-    localStorage.setItem('vibe-blog-token', 'tok-ws')
+    localStorage.setItem('knowflow-token', 'tok-ws')
     let seenAuth = ''
     server.use(
       http.get('/api/auth/me', ({ request }) => {
@@ -228,7 +228,7 @@ describe('useWorkspaceStore', () => {
   })
 
   it('loads workspaces and falls back when stored current id is inaccessible', async () => {
-    localStorage.setItem('vibe-blog-workspace', 'ws_removed')
+    localStorage.setItem('knowflow-workspace', 'ws_removed')
     server.use(
       http.get('/api/auth/me', () => HttpResponse.json({ success: true, user: { user_id: 'u1', display_name: 'A', roles: [], is_admin: false, authenticated: true } })),
       http.get('/api/workspaces', () => HttpResponse.json({
@@ -244,7 +244,7 @@ describe('useWorkspaceStore', () => {
     expect(store.workspaces).toHaveLength(2)
     // 被移出的空间自动回落到服务端令牌当前空间
     expect(store.currentId).toBe('ws_b')
-    expect(localStorage.getItem('vibe-blog-workspace')).toBe('ws_b')
+    expect(localStorage.getItem('knowflow-workspace')).toBe('ws_b')
     expect(store.canApprove).toBe(true)
     expect(store.canCreate).toBe(false) // approver 无 task:create
     expect(store.current?.name).toBe('B')
@@ -259,7 +259,7 @@ describe('useWorkspaceStore', () => {
       store.workspaces = [{ id: 'w1', name: '一', permissions: [] }, { id: 'w2', name: '二', permissions: ['task:create'] }]
       store.setCurrent('w2')
       expect(store.currentId).toBe('w2')
-      expect(localStorage.getItem('vibe-blog-workspace')).toBe('w2')
+      expect(localStorage.getItem('knowflow-workspace')).toBe('w2')
       expect(store.switchEpoch).toBe(1)
       expect(events).toEqual([{ workspaceId: 'w2' }])
       expect(store.canCreate).toBe(true)

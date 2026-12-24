@@ -1,7 +1,7 @@
 """
 搜索代理 - 多视角搜索
 
-复用 vibe-blog 的 search_service
+复用 knowflow 的 search_service
 """
 import logging
 from typing import List, Dict, Any, Optional
@@ -15,7 +15,7 @@ class SearchAgent:
     """
     搜索代理
     
-    复用 vibe-blog 的搜索服务，执行多视角搜索
+    复用 knowflow 的搜索服务，执行多视角搜索
     """
     
     def __init__(self, search_service=None):
@@ -23,7 +23,7 @@ class SearchAgent:
         初始化搜索代理
         
         Args:
-            search_service: 搜索服务实例 (复用 vibe-blog)
+            search_service: 搜索服务实例 (复用 knowflow)
         """
         self.search_service = search_service
     
@@ -76,7 +76,7 @@ class SearchAgent:
                 logger.warning("搜索服务没有 search 方法")
                 return []
             
-            # 处理返回格式 (vibe-blog 的搜索服务返回 {'success': True, 'results': [...]})
+            # 处理返回格式 (knowflow 的搜索服务返回 {'success': True, 'results': [...]})
             if isinstance(response, dict):
                 if not response.get('success'):
                     logger.warning(f"搜索失败: {response.get('error', '未知错误')}")

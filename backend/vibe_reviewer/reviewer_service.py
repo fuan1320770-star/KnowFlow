@@ -59,8 +59,8 @@ class ReviewerService:
         初始化 ReviewerService
         
         Args:
-            llm_service: LLM 服务实例 (复用 vibe-blog)
-            search_service: 搜索服务实例 (复用 vibe-blog)
+            llm_service: LLM 服务实例 (复用 knowflow)
+            search_service: 搜索服务实例 (复用 knowflow)
             repos_dir: Git 仓库本地存储目录
         """
         self.llm_service = llm_service

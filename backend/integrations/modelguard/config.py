@@ -30,7 +30,7 @@ class ModelGuardConfig:
     mode: str = "gateway"            # gateway | callback
     base_url: str = "http://127.0.0.1:8000"
     api_key: str = ""
-    app: str = "vibe-blog"
+    app: str = "knowflow"
     tool_gate_mode: str = "observe"  # off | observe | enforce
     audit_events: bool = True
     timeout_seconds: float = 3.0
@@ -44,7 +44,7 @@ class ModelGuardConfig:
             mode=(os.getenv("MODELGUARD_MODE", "gateway").strip().lower() or "gateway"),
             base_url=base_url,
             api_key=os.getenv("MODELGUARD_API_KEY", "").strip(),
-            app=(os.getenv("MODELGUARD_APP", "vibe-blog").strip() or "vibe-blog"),
+            app=(os.getenv("MODELGUARD_APP", "knowflow").strip() or "knowflow"),
             tool_gate_mode=(os.getenv("MODELGUARD_TOOL_GATE_MODE", "observe").strip().lower() or "observe"),
             audit_events=_env_bool("MODELGUARD_AUDIT_EVENTS", True),
             timeout_seconds=max(0.1, _env_float("MODELGUARD_TIMEOUT_SECONDS", 3.0)),

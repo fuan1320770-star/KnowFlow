@@ -31,7 +31,7 @@ describe('useConfigStore', () => {
         length: 'long',
         audience: 'advanced'
       }
-      localStorage.setItem('vibe-blog-config', JSON.stringify(savedConfig))
+      localStorage.setItem('knowflow-config', JSON.stringify(savedConfig))
 
       const store = useConfigStore()
 
@@ -43,7 +43,7 @@ describe('useConfigStore', () => {
     })
 
     it('should handle invalid localStorage data', () => {
-      localStorage.setItem('vibe-blog-config', 'invalid json')
+      localStorage.setItem('knowflow-config', 'invalid json')
 
       const store = useConfigStore()
 
@@ -72,7 +72,7 @@ describe('useConfigStore', () => {
       // Wait for watcher to run
       await new Promise(resolve => setTimeout(resolve, 0))
 
-      const saved = JSON.parse(localStorage.getItem('vibe-blog-config') || '{}')
+      const saved = JSON.parse(localStorage.getItem('knowflow-config') || '{}')
       expect(saved.type).toBe('guide')
     })
   })
@@ -221,7 +221,7 @@ describe('useConfigStore', () => {
       store.setArticleLength('comprehensive')
       await new Promise(resolve => setTimeout(resolve, 0))
 
-      const saved = JSON.parse(localStorage.getItem('vibe-blog-config') || '{}')
+      const saved = JSON.parse(localStorage.getItem('knowflow-config') || '{}')
       expect(saved.type).toBe('analysis')
       expect(saved.length).toBe('comprehensive')
     })

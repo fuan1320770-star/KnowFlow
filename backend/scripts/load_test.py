@@ -256,8 +256,8 @@ async def run_load(args) -> Dict[str, Any]:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="vibe-blog 并发压测")
-    parser.add_argument("--base-url", default=os.getenv("VIBE_BLOG_BASE_URL", "http://127.0.0.1:5000"))
+    parser = argparse.ArgumentParser(description="knowflow 并发压测")
+    parser.add_argument("--base-url", default=os.getenv("KNOWFLOW_BASE_URL", "http://127.0.0.1:5000"))
     parser.add_argument("--concurrency", type=int, default=10)
     parser.add_argument("--users", type=int, default=5, help="提交用户数（X-User-Id 轮转；1 = 单用户验证配额 429）")
     parser.add_argument("--target-length", default="mini")
@@ -265,7 +265,7 @@ def main(argv=None) -> int:
     parser.add_argument("--timeout", type=float, default=600.0, help="单条 SSE 等待终态超时（秒）")
     parser.add_argument("--no-wait", action="store_true", help="只提交，不订阅 SSE")
     parser.add_argument("--expect-quota", type=int, default=None, help="期望至少出现多少次 429（配额验证）")
-    parser.add_argument("--api-token", default=os.getenv("VIBE_BLOG_TOKEN", ""))
+    parser.add_argument("--api-token", default=os.getenv("KNOWFLOW_TOKEN", ""))
     parser.add_argument("--output", default="", help="结果 JSON 写入路径")
     args = parser.parse_args(argv)
 
