@@ -1,0 +1,487 @@
+{
+  "benchmark": "workflow_resilience_trials",
+  "note": "bench_workflow_resilience.py 在合并后快照上的 3 次独立复跑（次数分布）；主结果见 bench_workflow_resilience.json",
+  "trials": [
+    {
+      "generated_at": "2026-12-25T03:26:04+0800",
+      "duration_seconds": 14.33,
+      "T1_ms_p50": 143.43,
+      "T1_ms_p95": 192.44,
+      "T1_ms_mean": 148.35,
+      "T1_ms_samples": [
+        136.22,
+        121.98,
+        192.44,
+        147.66,
+        143.43
+      ],
+      "repeated_execution_count": 0,
+      "duplicate_submit": {
+        "succeeded": 19,
+        "reused_true": 17,
+        "exception_count": 1,
+        "exception_breakdown": {
+          "IntegrityError": 1
+        },
+        "map_rows": 1,
+        "dirty_write_count": 0
+      },
+      "duplicate_submit_race": {
+        "exception_counts": [
+          3,
+          7,
+          11,
+          3,
+          6
+        ],
+        "trials": 5,
+        "map_rows_per_trial": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "concurrent_approval": {
+        "same_request_id": {
+          "approval_rows": 1,
+          "signals_delivered": 1,
+          "dirty_writes": 0,
+          "response_status": {
+            "202": 1,
+            "200": 19
+          }
+        },
+        "distinct_request_ids_same_round": {
+          "accepted_202": 20,
+          "approval_rows": 20,
+          "signals_delivered": 20,
+          "dirty_writes": 0
+        },
+        "approval_latency_ms": {
+          "p50": 133.525,
+          "p95": 340.019,
+          "max": 465.2
+        },
+        "dirty_write_total": 0
+      },
+      "concurrent_settlement": {
+        "aligned": {
+          "trials": 10,
+          "settlement_rows_min": 1,
+          "settlement_rows_max": 1,
+          "settled_true_per_trial": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "record_finish_calls_per_trial": [
+            1,
+            1,
+            8,
+            18,
+            6,
+            1,
+            7,
+            1,
+            1,
+            1
+          ],
+          "duplicate_charge_per_trial": [
+            0,
+            0,
+            7,
+            17,
+            5,
+            0,
+            6,
+            0,
+            0,
+            0
+          ],
+          "trials_with_duplicate_charge": 4,
+          "duplicate_charge_total": 35,
+          "duplicate_charge_max": 17,
+          "dirty_writes": 35
+        },
+        "natural": {
+          "trials": 10,
+          "settlement_rows_min": 1,
+          "settlement_rows_max": 1,
+          "settled_true_per_trial": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "record_finish_calls_per_trial": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            1,
+            3
+          ],
+          "duplicate_charge_per_trial": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            2
+          ],
+          "trials_with_duplicate_charge": 2,
+          "duplicate_charge_total": 3,
+          "duplicate_charge_max": 2,
+          "dirty_writes": 3
+        },
+        "settlement_rows_max": 1
+      },
+      "dirty_write_total": 38,
+      "dirty_write_ok": false,
+      "duplicate_charge_ok": false
+    },
+    {
+      "generated_at": "2026-12-25T03:26:20+0800",
+      "duration_seconds": 14.69,
+      "T1_ms_p50": 90.07,
+      "T1_ms_p95": 154.13,
+      "T1_ms_mean": 108.72,
+      "T1_ms_samples": [
+        84.39,
+        125.01,
+        154.13,
+        90.07,
+        90.0
+      ],
+      "repeated_execution_count": 0,
+      "duplicate_submit": {
+        "succeeded": 20,
+        "reused_true": 19,
+        "exception_count": 0,
+        "exception_breakdown": {},
+        "map_rows": 1,
+        "dirty_write_count": 0
+      },
+      "duplicate_submit_race": {
+        "exception_counts": [
+          8,
+          0,
+          6,
+          0,
+          0
+        ],
+        "trials": 5,
+        "map_rows_per_trial": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "concurrent_approval": {
+        "same_request_id": {
+          "approval_rows": 1,
+          "signals_delivered": 1,
+          "dirty_writes": 0,
+          "response_status": {
+            "200": 19,
+            "202": 1
+          }
+        },
+        "distinct_request_ids_same_round": {
+          "accepted_202": 20,
+          "approval_rows": 20,
+          "signals_delivered": 20,
+          "dirty_writes": 0
+        },
+        "approval_latency_ms": {
+          "p50": 108.21,
+          "p95": 342.099,
+          "max": 467.698
+        },
+        "dirty_write_total": 0
+      },
+      "concurrent_settlement": {
+        "aligned": {
+          "trials": 10,
+          "settlement_rows_min": 1,
+          "settlement_rows_max": 1,
+          "settled_true_per_trial": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "record_finish_calls_per_trial": [
+            1,
+            5,
+            1,
+            1,
+            20,
+            1,
+            1,
+            1,
+            20,
+            2
+          ],
+          "duplicate_charge_per_trial": [
+            0,
+            4,
+            0,
+            0,
+            19,
+            0,
+            0,
+            0,
+            19,
+            1
+          ],
+          "trials_with_duplicate_charge": 4,
+          "duplicate_charge_total": 43,
+          "duplicate_charge_max": 19,
+          "dirty_writes": 43
+        },
+        "natural": {
+          "trials": 10,
+          "settlement_rows_min": 1,
+          "settlement_rows_max": 1,
+          "settled_true_per_trial": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "record_finish_calls_per_trial": [
+            1,
+            1,
+            1,
+            1,
+            11,
+            1,
+            1,
+            17,
+            1,
+            1
+          ],
+          "duplicate_charge_per_trial": [
+            0,
+            0,
+            0,
+            0,
+            10,
+            0,
+            0,
+            16,
+            0,
+            0
+          ],
+          "trials_with_duplicate_charge": 2,
+          "duplicate_charge_total": 26,
+          "duplicate_charge_max": 16,
+          "dirty_writes": 26
+        },
+        "settlement_rows_max": 1
+      },
+      "dirty_write_total": 69,
+      "dirty_write_ok": false,
+      "duplicate_charge_ok": false
+    },
+    {
+      "generated_at": "2026-12-25T03:26:37+0800",
+      "duration_seconds": 15.46,
+      "T1_ms_p50": 193.91,
+      "T1_ms_p95": 272.31,
+      "T1_ms_mean": 186.41,
+      "T1_ms_samples": [
+        105.5,
+        204.79,
+        193.91,
+        272.31,
+        155.55
+      ],
+      "repeated_execution_count": 0,
+      "duplicate_submit": {
+        "succeeded": 17,
+        "reused_true": 12,
+        "exception_count": 3,
+        "exception_breakdown": {
+          "IntegrityError": 3
+        },
+        "map_rows": 1,
+        "dirty_write_count": 0
+      },
+      "duplicate_submit_race": {
+        "exception_counts": [
+          14,
+          7,
+          8,
+          10,
+          0
+        ],
+        "trials": 5,
+        "map_rows_per_trial": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "concurrent_approval": {
+        "same_request_id": {
+          "approval_rows": 1,
+          "signals_delivered": 1,
+          "dirty_writes": 0,
+          "response_status": {
+            "200": 19,
+            "202": 1
+          }
+        },
+        "distinct_request_ids_same_round": {
+          "accepted_202": 20,
+          "approval_rows": 20,
+          "signals_delivered": 20,
+          "dirty_writes": 0
+        },
+        "approval_latency_ms": {
+          "p50": 108.07,
+          "p95": 304.683,
+          "max": 446.126
+        },
+        "dirty_write_total": 0
+      },
+      "concurrent_settlement": {
+        "aligned": {
+          "trials": 10,
+          "settlement_rows_min": 1,
+          "settlement_rows_max": 1,
+          "settled_true_per_trial": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "record_finish_calls_per_trial": [
+            1,
+            10,
+            10,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2
+          ],
+          "duplicate_charge_per_trial": [
+            0,
+            9,
+            9,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1
+          ],
+          "trials_with_duplicate_charge": 4,
+          "duplicate_charge_total": 20,
+          "duplicate_charge_max": 9,
+          "dirty_writes": 20
+        },
+        "natural": {
+          "trials": 10,
+          "settlement_rows_min": 1,
+          "settlement_rows_max": 1,
+          "settled_true_per_trial": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "record_finish_calls_per_trial": [
+            1,
+            2,
+            1,
+            1,
+            2,
+            1,
+            1,
+            1,
+            1,
+            2
+          ],
+          "duplicate_charge_per_trial": [
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1
+          ],
+          "trials_with_duplicate_charge": 3,
+          "duplicate_charge_total": 3,
+          "duplicate_charge_max": 1,
+          "dirty_writes": 3
+        },
+        "settlement_rows_max": 1
+      },
+      "dirty_write_total": 23,
+      "dirty_write_ok": false,
+      "duplicate_charge_ok": false
+    }
+  ]
+}

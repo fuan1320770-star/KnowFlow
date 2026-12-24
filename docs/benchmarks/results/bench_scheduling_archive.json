@@ -1,6 +1,6 @@
 {
   "benchmark": "scheduling_failover_archive",
-  "generated_at": "2026-12-25T00:07:03+0800",
+  "generated_at": "2026-12-25T03:25:11+0800",
   "environment": {
     "platform": "win32",
     "python": "3.11.9",
@@ -10,7 +10,7 @@
     "docker": "not used (Docker engine unavailable); 本地模拟隔离底座",
     "note": "A 复用 scripts/load_test.py run_load；B 真实子进程 Worker + Process.kill；C 复用 ArchiveService(ArchiveSettings) 与 scripts/archive_now.py 同路径"
   },
-  "duration_seconds": 68.89,
+  "duration_seconds": 69.24,
   "scheduling_load": {
     "scenario_1_concurrent_60_users_20": {
       "submit_accepted": 60,
@@ -18,12 +18,12 @@
       "other_status": 0,
       "errors": [],
       "submit_latency_ms_X": {
-        "p50": 1136.9,
-        "p95": 2064.0,
-        "max": 2222.4,
-        "mean": 1164.2
+        "p50": 1138.3,
+        "p95": 1547.6,
+        "max": 1615.7,
+        "mean": 1162.4
       },
-      "wall_ms": 2229.3,
+      "wall_ms": 1623.3,
       "five_xx_rate": 0.0,
       "error_rate_all_non_2xx_non_429": 0.0,
       "check_ok": true,
@@ -77,10 +77,10 @@
         "accepted": 3,
         "quota_429": 17,
         "latency_ms": {
-          "p50": 208.2,
-          "p95": 300.4,
-          "max": 334.6,
-          "mean": 210.7
+          "p50": 146.9,
+          "p95": 289.7,
+          "max": 332.3,
+          "mean": 161.3
         },
         "check_ok": true,
         "checks": [
@@ -122,7 +122,7 @@
     "original_workers": 2,
     "tasks_in_flight_at_kill": 8,
     "tasks_not_yet_claimed_at_kill": [],
-    "lease_remaining_at_kill_ms": 9939.9,
+    "lease_remaining_at_kill_ms": 9866.4,
     "takeover_claimed": 8,
     "takeover_claimed_ids": [
       "fo_00",
@@ -135,19 +135,19 @@
       "fo_07"
     ],
     "takeover_claim_latency_ms_Y_samples": [
-      10553.6,
-      10553.6,
-      10553.6,
-      10553.6,
-      10553.6,
-      10553.6,
-      10553.6,
-      10553.6
+      10564.2,
+      10564.2,
+      10564.2,
+      10564.2,
+      10564.2,
+      10564.2,
+      10564.2,
+      10564.2
     ],
-    "takeover_claim_latency_ms_Y_p50": 10553.6,
-    "takeover_claim_latency_ms_Y_p95": 10553.6,
-    "kill_to_all_completed_ms": 10930.9,
-    "kill_to_all_executed_ms": 10878.7,
+    "takeover_claim_latency_ms_Y_p50": 10564.2,
+    "takeover_claim_latency_ms_Y_p95": 10564.2,
+    "kill_to_all_completed_ms": 10928.1,
+    "kill_to_all_executed_ms": 10864.0,
     "final_completion_rate": 1.0,
     "completed_in_flight_ids": [
       "fo_00",
@@ -180,8 +180,8 @@
       "fo_07": 2
     },
     "worker_process_killed_pids": [
-      34800,
-      21556
+      37248,
+      51108
     ],
     "note": "Y = 强杀时刻 → 新 Worker 经 XAUTOCLAIM 重新认领在途任务（含 lease_seconds 租约到期等待，期望 ≈ lease+接管开销）"
   },
@@ -216,11 +216,11 @@
       "sqlite_file_bytes_after_vacuum": 12877824,
       "sqlite_file_reduction_rate_Z": 0.5919,
       "archive_objects": 600,
-      "archive_objects_total_bytes_gzip": 1106528,
-      "gzip_ratio_vs_archived_body": 0.0818
+      "archive_objects_total_bytes_gzip": 1106271,
+      "gzip_ratio_vs_archived_body": 0.0817
     },
     "archive_run": {
-      "wall_ms": 35915.9,
+      "wall_ms": 37697.0,
       "exported": 600,
       "archived_warm": 300,
       "archived_cold": 300,
@@ -235,17 +235,17 @@
       "sample_ids": 200,
       "cold_read": {
         "samples": 200,
-        "p50_ms": 9.42,
-        "p95_ms": 16.547,
-        "p99_ms": 29.914,
-        "mean_ms": 10.3582
+        "p50_ms": 8.582,
+        "p95_ms": 14.304,
+        "p99_ms": 17.674,
+        "mean_ms": 9.548
       },
       "cache_hit_read": {
         "samples": 1000,
-        "p50_ms": 0.369,
-        "p95_ms": 0.526,
-        "p99_ms": 0.643,
-        "mean_ms": 0.3856,
+        "p50_ms": 0.367,
+        "p95_ms": 0.684,
+        "p99_ms": 0.939,
+        "mean_ms": 0.4245,
         "cache_hit_ratio": 1.0
       },
       "store_get_calls_cold_phase": 200,

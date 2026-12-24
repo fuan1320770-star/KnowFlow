@@ -1,6 +1,6 @@
 {
   "benchmark": "workflow_resilience",
-  "generated_at": "2026-12-24T23:35:29+0800",
+  "generated_at": "2026-12-25T03:20:04+0800",
   "environment": {
     "platform": "win32",
     "python": "3.11.9",
@@ -9,15 +9,15 @@
     "llm": "deterministic fake LLM injected via services.llm_service.get_llm_service",
     "note": "本地模拟隔离环境；非 Docker 真机 MySQL/Redis/Temporal"
   },
-  "duration_seconds": 15.5,
+  "duration_seconds": 14.36,
   "rounds_detail": [
     {
       "round": 0,
-      "phase1_wall_ms": 156.16,
+      "phase1_wall_ms": 128.72,
       "phase1_completed_sections": 3,
       "phase1_interrupted_sections": 3,
       "phase1_llm_calls": 6,
-      "restart_wall_ms_T1": 141.39,
+      "restart_wall_ms_T1": 147.35,
       "restart_llm_calls_total": 3,
       "restart_llm_calls_for_completed_sections": 0,
       "repeated_executed_sections": [],
@@ -29,11 +29,11 @@
     },
     {
       "round": 1,
-      "phase1_wall_ms": 154.22,
+      "phase1_wall_ms": 164.5,
       "phase1_completed_sections": 3,
       "phase1_interrupted_sections": 3,
       "phase1_llm_calls": 6,
-      "restart_wall_ms_T1": 116.44,
+      "restart_wall_ms_T1": 144.06,
       "restart_llm_calls_total": 3,
       "restart_llm_calls_for_completed_sections": 0,
       "repeated_executed_sections": [],
@@ -45,11 +45,11 @@
     },
     {
       "round": 2,
-      "phase1_wall_ms": 98.85,
+      "phase1_wall_ms": 127.11,
       "phase1_completed_sections": 3,
       "phase1_interrupted_sections": 3,
       "phase1_llm_calls": 6,
-      "restart_wall_ms_T1": 102.69,
+      "restart_wall_ms_T1": 125.93,
       "restart_llm_calls_total": 3,
       "restart_llm_calls_for_completed_sections": 0,
       "repeated_executed_sections": [],
@@ -61,11 +61,11 @@
     },
     {
       "round": 3,
-      "phase1_wall_ms": 167.4,
+      "phase1_wall_ms": 128.23,
       "phase1_completed_sections": 3,
       "phase1_interrupted_sections": 3,
       "phase1_llm_calls": 6,
-      "restart_wall_ms_T1": 181.75,
+      "restart_wall_ms_T1": 104.2,
       "restart_llm_calls_total": 3,
       "restart_llm_calls_for_completed_sections": 0,
       "repeated_executed_sections": [],
@@ -77,11 +77,11 @@
     },
     {
       "round": 4,
-      "phase1_wall_ms": 129.5,
+      "phase1_wall_ms": 146.6,
       "phase1_completed_sections": 3,
       "phase1_interrupted_sections": 3,
       "phase1_llm_calls": 6,
-      "restart_wall_ms_T1": 128.71,
+      "restart_wall_ms_T1": 116.95,
       "restart_llm_calls_total": 3,
       "restart_llm_calls_for_completed_sections": 0,
       "repeated_executed_sections": [],
@@ -98,27 +98,29 @@
       "sections_per_round": 6,
       "interrupted_sections_per_round": 3,
       "T1_ms_samples": [
-        141.39,
-        116.44,
-        102.69,
-        181.75,
-        128.71
+        147.35,
+        144.06,
+        125.93,
+        104.2,
+        116.95
       ],
-      "T1_ms_p50": 128.71,
-      "T1_ms_p95": 181.75,
-      "T1_ms_mean": 134.2,
-      "T1_ms_max": 181.75,
+      "T1_ms_p50": 125.93,
+      "T1_ms_p95": 147.35,
+      "T1_ms_mean": 127.7,
+      "T1_ms_max": 147.35,
       "repeated_execution_count": 0,
       "completed_section_results_unchanged_all_rounds": true,
       "all_sections_present_all_rounds": true
     },
     "duplicate_submit": {
       "concurrency": 20,
-      "wall_ms": 164.21,
-      "succeeded": 20,
-      "reused_true": 17,
-      "exception_count": 0,
-      "exception_breakdown": {},
+      "wall_ms": 170.0,
+      "succeeded": 19,
+      "reused_true": 18,
+      "exception_count": 1,
+      "exception_breakdown": {
+        "IntegrityError": 1
+      },
       "map_rows": 1,
       "workflow_id_rows": 1,
       "param_rows": 1,
@@ -131,23 +133,23 @@
     "duplicate_submit_race_trials": {
       "trials": 5,
       "exception_counts": [
-        4,
-        3,
+        1,
         1,
         0,
+        5,
         0
       ],
       "exception_breakdown_per_trial": [
         {
-          "IntegrityError": 4
-        },
-        {
-          "IntegrityError": 3
+          "IntegrityError": 1
         },
         {
           "IntegrityError": 1
         },
         {},
+        {
+          "IntegrityError": 5
+        },
         {}
       ],
       "map_rows_per_trial": [
@@ -167,12 +169,12 @@
       "detail": [
         {
           "concurrency": 20,
-          "wall_ms": 237.83,
-          "succeeded": 16,
-          "reused_true": 5,
-          "exception_count": 4,
+          "wall_ms": 262.19,
+          "succeeded": 19,
+          "reused_true": 8,
+          "exception_count": 1,
           "exception_breakdown": {
-            "IntegrityError": 4
+            "IntegrityError": 1
           },
           "map_rows": 1,
           "workflow_id_rows": 1,
@@ -185,12 +187,12 @@
         },
         {
           "concurrency": 20,
-          "wall_ms": 272.11,
-          "succeeded": 17,
+          "wall_ms": 224.51,
+          "succeeded": 19,
           "reused_true": 15,
-          "exception_count": 3,
+          "exception_count": 1,
           "exception_breakdown": {
-            "IntegrityError": 3
+            "IntegrityError": 1
           },
           "map_rows": 1,
           "workflow_id_rows": 1,
@@ -203,13 +205,11 @@
         },
         {
           "concurrency": 20,
-          "wall_ms": 210.53,
-          "succeeded": 19,
-          "reused_true": 11,
-          "exception_count": 1,
-          "exception_breakdown": {
-            "IntegrityError": 1
-          },
+          "wall_ms": 196.17,
+          "succeeded": 20,
+          "reused_true": 15,
+          "exception_count": 0,
+          "exception_breakdown": {},
           "map_rows": 1,
           "workflow_id_rows": 1,
           "param_rows": 1,
@@ -221,11 +221,13 @@
         },
         {
           "concurrency": 20,
-          "wall_ms": 189.26,
-          "succeeded": 20,
-          "reused_true": 19,
-          "exception_count": 0,
-          "exception_breakdown": {},
+          "wall_ms": 280.63,
+          "succeeded": 15,
+          "reused_true": 4,
+          "exception_count": 5,
+          "exception_breakdown": {
+            "IntegrityError": 5
+          },
           "map_rows": 1,
           "workflow_id_rows": 1,
           "param_rows": 1,
@@ -237,9 +239,9 @@
         },
         {
           "concurrency": 20,
-          "wall_ms": 199.01,
+          "wall_ms": 211.41,
           "succeeded": 20,
-          "reused_true": 15,
+          "reused_true": 16,
           "exception_count": 0,
           "exception_breakdown": {},
           "map_rows": 1,
@@ -311,9 +313,9 @@
         "same_request_id_conflicting_action_duplicate": true
       },
       "approval_latency_ms": {
-        "p50": 121.964,
-        "p95": 272.416,
-        "max": 430.994
+        "p50": 109.875,
+        "p95": 318.325,
+        "max": 468.078
       },
       "dirty_write_total": 0
     },
@@ -337,33 +339,33 @@
         ],
         "record_finish_calls_per_trial": [
           1,
+          7,
+          7,
+          2,
+          3,
           1,
+          8,
           1,
-          1,
-          1,
-          1,
-          1,
-          1,
-          1,
+          20,
           1
         ],
         "duplicate_charge_per_trial": [
           0,
+          6,
+          6,
+          1,
+          2,
           0,
+          7,
           0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
+          19,
           0
         ],
-        "trials_with_duplicate_charge": 0,
-        "duplicate_charge_total": 0,
-        "duplicate_charge_max": 0,
+        "trials_with_duplicate_charge": 6,
+        "duplicate_charge_total": 41,
+        "duplicate_charge_max": 19,
         "dirty_settlement_rows_total": 0,
-        "dirty_writes": 0,
+        "dirty_writes": 41,
         "detail": [
           {
             "trial": 0,
@@ -386,10 +388,10 @@
             "settlement_rows": 1,
             "settlement_status": "failed",
             "quota_settled_flag": 1,
-            "record_finish_calls": 1,
-            "duplicate_charge_count": 0,
+            "record_finish_calls": 7,
+            "duplicate_charge_count": 6,
             "task_final_status": "failed",
-            "dirty_writes": 0
+            "dirty_writes": 6
           },
           {
             "trial": 2,
@@ -397,12 +399,12 @@
             "settled_true": 1,
             "duplicate_true": 19,
             "settlement_rows": 1,
-            "settlement_status": "completed",
+            "settlement_status": "failed",
             "quota_settled_flag": 1,
-            "record_finish_calls": 1,
-            "duplicate_charge_count": 0,
-            "task_final_status": "completed",
-            "dirty_writes": 0
+            "record_finish_calls": 7,
+            "duplicate_charge_count": 6,
+            "task_final_status": "failed",
+            "dirty_writes": 6
           },
           {
             "trial": 3,
@@ -410,12 +412,12 @@
             "settled_true": 1,
             "duplicate_true": 19,
             "settlement_rows": 1,
-            "settlement_status": "completed",
+            "settlement_status": "failed",
             "quota_settled_flag": 1,
-            "record_finish_calls": 1,
-            "duplicate_charge_count": 0,
-            "task_final_status": "completed",
-            "dirty_writes": 0
+            "record_finish_calls": 2,
+            "duplicate_charge_count": 1,
+            "task_final_status": "failed",
+            "dirty_writes": 1
           },
           {
             "trial": 4,
@@ -423,12 +425,12 @@
             "settled_true": 1,
             "duplicate_true": 19,
             "settlement_rows": 1,
-            "settlement_status": "completed",
+            "settlement_status": "failed",
             "quota_settled_flag": 1,
-            "record_finish_calls": 1,
-            "duplicate_charge_count": 0,
-            "task_final_status": "completed",
-            "dirty_writes": 0
+            "record_finish_calls": 3,
+            "duplicate_charge_count": 2,
+            "task_final_status": "failed",
+            "dirty_writes": 2
           },
           {
             "trial": 5,
@@ -436,11 +438,11 @@
             "settled_true": 1,
             "duplicate_true": 19,
             "settlement_rows": 1,
-            "settlement_status": "failed",
+            "settlement_status": "completed",
             "quota_settled_flag": 1,
             "record_finish_calls": 1,
             "duplicate_charge_count": 0,
-            "task_final_status": "failed",
+            "task_final_status": "completed",
             "dirty_writes": 0
           },
           {
@@ -451,26 +453,13 @@
             "settlement_rows": 1,
             "settlement_status": "failed",
             "quota_settled_flag": 1,
-            "record_finish_calls": 1,
-            "duplicate_charge_count": 0,
+            "record_finish_calls": 8,
+            "duplicate_charge_count": 7,
             "task_final_status": "failed",
-            "dirty_writes": 0
+            "dirty_writes": 7
           },
           {
             "trial": 7,
-            "concurrency": 20,
-            "settled_true": 1,
-            "duplicate_true": 19,
-            "settlement_rows": 1,
-            "settlement_status": "failed",
-            "quota_settled_flag": 1,
-            "record_finish_calls": 1,
-            "duplicate_charge_count": 0,
-            "task_final_status": "failed",
-            "dirty_writes": 0
-          },
-          {
-            "trial": 8,
             "concurrency": 20,
             "settled_true": 1,
             "duplicate_true": 19,
@@ -481,6 +470,19 @@
             "duplicate_charge_count": 0,
             "task_final_status": "completed",
             "dirty_writes": 0
+          },
+          {
+            "trial": 8,
+            "concurrency": 20,
+            "settled_true": 1,
+            "duplicate_true": 19,
+            "settlement_rows": 1,
+            "settlement_status": "failed",
+            "quota_settled_flag": 1,
+            "record_finish_calls": 20,
+            "duplicate_charge_count": 19,
+            "task_final_status": "failed",
+            "dirty_writes": 19
           },
           {
             "trial": 9,
@@ -514,34 +516,34 @@
           1
         ],
         "record_finish_calls_per_trial": [
+          1,
+          1,
+          1,
+          1,
+          1,
           3,
-          3,
           1,
-          1,
-          1,
-          1,
-          2,
           1,
           1,
           1
         ],
         "duplicate_charge_per_trial": [
+          0,
+          0,
+          0,
+          0,
+          0,
           2,
-          2,
           0,
-          0,
-          0,
-          0,
-          1,
           0,
           0,
           0
         ],
-        "trials_with_duplicate_charge": 3,
-        "duplicate_charge_total": 5,
+        "trials_with_duplicate_charge": 1,
+        "duplicate_charge_total": 2,
         "duplicate_charge_max": 2,
         "dirty_settlement_rows_total": 0,
-        "dirty_writes": 5,
+        "dirty_writes": 2,
         "detail": [
           {
             "trial": 100,
@@ -551,10 +553,10 @@
             "settlement_rows": 1,
             "settlement_status": "failed",
             "quota_settled_flag": 1,
-            "record_finish_calls": 3,
-            "duplicate_charge_count": 2,
+            "record_finish_calls": 1,
+            "duplicate_charge_count": 0,
             "task_final_status": "failed",
-            "dirty_writes": 2
+            "dirty_writes": 0
           },
           {
             "trial": 101,
@@ -564,10 +566,10 @@
             "settlement_rows": 1,
             "settlement_status": "failed",
             "quota_settled_flag": 1,
-            "record_finish_calls": 3,
-            "duplicate_charge_count": 2,
+            "record_finish_calls": 1,
+            "duplicate_charge_count": 0,
             "task_final_status": "failed",
-            "dirty_writes": 2
+            "dirty_writes": 0
           },
           {
             "trial": 102,
@@ -614,12 +616,12 @@
             "settled_true": 1,
             "duplicate_true": 19,
             "settlement_rows": 1,
-            "settlement_status": "completed",
+            "settlement_status": "failed",
             "quota_settled_flag": 1,
-            "record_finish_calls": 1,
-            "duplicate_charge_count": 0,
-            "task_final_status": "completed",
-            "dirty_writes": 0
+            "record_finish_calls": 3,
+            "duplicate_charge_count": 2,
+            "task_final_status": "failed",
+            "dirty_writes": 2
           },
           {
             "trial": 106,
@@ -629,10 +631,10 @@
             "settlement_rows": 1,
             "settlement_status": "completed",
             "quota_settled_flag": 1,
-            "record_finish_calls": 2,
-            "duplicate_charge_count": 1,
+            "record_finish_calls": 1,
+            "duplicate_charge_count": 0,
             "task_final_status": "completed",
-            "dirty_writes": 1
+            "dirty_writes": 0
           },
           {
             "trial": 107,
@@ -653,11 +655,11 @@
             "settled_true": 1,
             "duplicate_true": 19,
             "settlement_rows": 1,
-            "settlement_status": "completed",
+            "settlement_status": "failed",
             "quota_settled_flag": 1,
             "record_finish_calls": 1,
             "duplicate_charge_count": 0,
-            "task_final_status": "completed",
+            "task_final_status": "failed",
             "dirty_writes": 0
           },
           {
@@ -677,19 +679,19 @@
       },
       "settlement_rows_max": 1,
       "duplicate_charge_per_trial": [
+        0,
+        0,
+        0,
+        0,
+        0,
         2,
-        2,
         0,
-        0,
-        0,
-        0,
-        1,
         0,
         0,
         0
       ],
-      "duplicate_charge_max": 2,
-      "dirty_writes": 5,
+      "duplicate_charge_max": 19,
+      "dirty_writes": 43,
       "last": {
         "trial": 109,
         "concurrency": 20,
@@ -710,24 +712,24 @@
       "repeated_execution_ok": true,
       "dirty_write_expected_zero": true,
       "dirty_settlement_rows_total": 0,
-      "dirty_write_total": 5,
+      "dirty_write_total": 43,
       "dirty_write_ok": false,
       "duplicate_charge_expected_zero": true,
       "duplicate_charge_natural_per_trial": [
+        0,
+        0,
+        0,
+        0,
+        0,
         2,
-        2,
         0,
-        0,
-        0,
-        0,
-        1,
         0,
         0,
         0
       ],
-      "duplicate_charge_natural_trials_with_duplicate": 3,
-      "duplicate_charge_natural_total": 5,
-      "duplicate_charge_max": 2,
+      "duplicate_charge_natural_trials_with_duplicate": 1,
+      "duplicate_charge_natural_total": 2,
+      "duplicate_charge_max": 19,
       "duplicate_charge_ok": false
     }
   }

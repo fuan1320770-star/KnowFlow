@@ -1,6 +1,6 @@
 {
   "benchmark": "memory_eval",
-  "generated_at": "2026-12-24T23:56:03+0800",
+  "generated_at": "2026-12-25T03:23:18+0800",
   "environment": {
     "platform": "win32",
     "python": "3.11.9",
@@ -18,7 +18,7 @@
     "recall_cache_ttl_seconds": 60,
     "cache_enabled": true
   },
-  "duration_seconds": 64.78,
+  "duration_seconds": 66.57,
   "summary": {
     "dataset": {
       "users": 50,
@@ -151,17 +151,17 @@
       "cache_ttl_configured_seconds": 60,
       "cold_samples": 100,
       "cold_ms": {
-        "p50": 12.7632,
-        "p95": 21.8814,
-        "p99": 29.6382,
-        "mean": 13.7155
+        "p50": 15.4777,
+        "p95": 25.5967,
+        "p99": 35.1329,
+        "mean": 16.4242
       },
       "warm_hit_samples": 2000,
       "warm_hit_ms": {
-        "p50": 6.9295,
-        "p95": 11.8391,
-        "p99": 16.0547,
-        "mean": 7.6578
+        "p50": 7.014,
+        "p95": 12.5182,
+        "p99": 17.4944,
+        "mean": 7.8659
       },
       "warm_top1_matches_target": 1440,
       "vector_queries_cold_phase": 100,
