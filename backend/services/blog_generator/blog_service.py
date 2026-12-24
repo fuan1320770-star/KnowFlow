@@ -1,5 +1,5 @@
 """
-博客生成服务 - 封装 BlogGenerator，提供与 vibe-blog 集成的接口
+博客生成服务 - 封装 BlogGenerator，提供与 knowflow 集成的接口
 """
 
 import logging
@@ -45,7 +45,7 @@ def _payload_task_manager(payload: dict):
 
 class BlogService:
     """
-    博客生成服务 - 与 vibe-blog 任务管理系统集成
+    博客生成服务 - 与 knowflow 任务管理系统集成
     """
     
     def __init__(self, llm_client, search_service=None, knowledge_service=None):
@@ -2529,7 +2529,7 @@ def init_blog_service(llm_client, search_service=None, knowledge_service=None) -
     初始化博客生成服务
     
     Args:
-        llm_client: LLM 客户端 (vibe-blog 的 LLMService)
+        llm_client: LLM 客户端 (knowflow 的 LLMService)
         search_service: 搜索服务 (智谱搜索)
         knowledge_service: 知识服务 (可选，用于文档知识融合)
         
@@ -2548,7 +2548,7 @@ def init_blog_service(llm_client, search_service=None, knowledge_service=None) -
 
 class LLMClientAdapter:
     """
-    LLM 客户端适配器 - 将 vibe-blog 的 LLMService 适配为 BlogGenerator 需要的接口
+    LLM 客户端适配器 - 将 knowflow 的 LLMService 适配为 BlogGenerator 需要的接口
     """
     
     def __init__(self, llm_service):
@@ -2556,7 +2556,7 @@ class LLMClientAdapter:
         初始化适配器
 
         Args:
-            llm_service: vibe-blog 的 LLMService
+            llm_service: knowflow 的 LLMService
         """
         self.llm_service = llm_service
 

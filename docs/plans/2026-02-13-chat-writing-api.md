@@ -2,8 +2,8 @@
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** 为 vibe-blog 增加对话式写作 REST API，支持 NanoClaw 通过 MCP → Bridge → HTTP 驱动多轮协作式博客写作。
-**Architecture:** 三层架构 — WritingSession(数据层) + AgentDispatcher(分发层) + chat_routes(API层)。vibe-blog 只暴露 REST API，不引入 MCP 协议。
+**Goal:** 为 knowflow 增加对话式写作 REST API，支持 NanoClaw 通过 MCP → Bridge → HTTP 驱动多轮协作式博客写作。
+**Architecture:** 三层架构 — WritingSession(数据层) + AgentDispatcher(分发层) + chat_routes(API层)。knowflow 只暴露 REST API，不引入 MCP 协议。
 **Tech Stack:** Flask Blueprint + SQLite + 现有 Agent 底层方法
 
 ---
@@ -480,28 +480,28 @@ init_chat_service(chat_session_mgr, chat_dispatcher)
 
 ---
 
-## Task 10: NanoClaw VibeBlogBridge + 配置
+## Task 10: NanoClaw KnowFlowBridge + 配置
 
 **Files:**
-- Create: `nanoclaw/src/vibe-blog-bridge.ts`
+- Create: `nanoclaw/src/knowflow-bridge.ts`
 - Modify: `nanoclaw/src/config.ts`
 
-**Step 1: 添加 VIBE_BLOG_URL 配置**
+**Step 1: 添加 KNOWFLOW_URL 配置**
 
 ```typescript
 // src/config.ts
-export const VIBE_BLOG_URL = process.env.VIBE_BLOG_URL || 'http://localhost:5001';
+export const KNOWFLOW_URL = process.env.KNOWFLOW_URL || 'http://localhost:5001';
 ```
 
-**Step 2: 实现 VibeBlogBridge**
+**Step 2: 实现 KnowFlowBridge**
 
 19 个方法，每个对应一个 chat API 端点：
 ```typescript
-export class VibeBlogBridge {
+export class KnowFlowBridge {
     private baseUrl: string;
 
     constructor(baseUrl?: string) {
-        this.baseUrl = baseUrl || VIBE_BLOG_URL;
+        this.baseUrl = baseUrl || KNOWFLOW_URL;
     }
 
     async createSession(topic: string, options?: SessionOptions): Promise<Session> {}
@@ -538,7 +538,7 @@ export class VibeBlogBridge {
 
 **Step 1: 在 ipc-mcp.ts 注册 19 个 blog_* 工具**
 
-每个工具通过 IPC 文件传递到 Host，Host 调用 VibeBlogBridge：
+每个工具通过 IPC 文件传递到 Host，Host 调用 KnowFlowBridge：
 - blog_session_create, blog_session_list, blog_session_get
 - blog_search, blog_knowledge_gaps
 - blog_outline, blog_outline_edit
@@ -551,7 +551,7 @@ export class VibeBlogBridge {
 **Step 2: Host 进程 IPC 处理**
 
 在 `src/index.ts` 的 IPC watcher 中新增 blog 类型处理：
-- 读取 IPC 文件 → 解析 blog_* 工具调用 → 调用 VibeBlogBridge → 写回结果
+- 读取 IPC 文件 → 解析 blog_* 工具调用 → 调用 KnowFlowBridge → 写回结果
 
 **验收标准:** NanoClaw 编译通过，MCP 工具注册成功
 
@@ -582,6 +582,6 @@ Task 1 (WritingSession) → Task 2 (Dispatcher 基础+调研)
 ## 验证命令
 
 ```bash
-# vibe-blog 侧 — 运行全部 chat 测试
-cd /tmp/vibe-blog-chat-80/backend && pytest tests/test_writing_session.py tests/test_agent_dispatcher.py tests/test_chat_routes.py tests/test_chat_search.py tests/test_chat_write.py -v --cov=services/chat --cov=routes/chat_routes --cov-report=term-missing --cov-fail-under=80
+# knowflow 侧 — 运行全部 chat 测试
+cd /tmp/knowflow-chat-80/backend && pytest tests/test_writing_session.py tests/test_agent_dispatcher.py tests/test_chat_routes.py tests/test_chat_search.py tests/test_chat_write.py -v --cov=services/chat --cov=routes/chat_routes --cov-report=term-missing --cov-fail-under=80
 ```

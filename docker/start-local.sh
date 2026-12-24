@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # ============================================================
-# Vibe Blog 本地一键启动脚本
+# KnowFlow 本地一键启动脚本
 # 功能：同时启动前后端，自动检测并释放占用端口
 # ============================================================
 
@@ -33,7 +33,7 @@ LOG_DIR="$PROJECT_ROOT/logs"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
 
 echo -e "${BLUE}============================================================${NC}"
-echo -e "${BLUE}🚀 Vibe Blog 本地启动脚本${NC}"
+echo -e "${BLUE}🚀 KnowFlow 本地启动脚本${NC}"
 echo -e "${BLUE}============================================================${NC}"
 
 # 函数：检查并释放端口
@@ -195,7 +195,7 @@ if [ "$ENABLE_WHATSAPP" = "true" ] && [ -d "$WHATSAPP_DIR" ]; then
     else
         cd "$WHATSAPP_DIR"
         WHATSAPP_LOG="$LOG_DIR/whatsapp_${TIMESTAMP}.log"
-        VIBE_BLOG_URL="http://localhost:$BACKEND_PORT" node src/index.js > "$WHATSAPP_LOG" 2>&1 &
+        KNOWFLOW_URL="http://localhost:$BACKEND_PORT" node src/index.js > "$WHATSAPP_LOG" 2>&1 &
         WHATSAPP_PID=$!
         echo -e "   WhatsApp PID: $WHATSAPP_PID"
         echo -e "   日志: $WHATSAPP_LOG"
@@ -209,7 +209,7 @@ wait_for_service $FRONTEND_PORT "前端"
 
 # 完成
 echo -e "\n${GREEN}============================================================${NC}"
-echo -e "${GREEN}🎉 Vibe Blog 启动成功！${NC}"
+echo -e "${GREEN}🎉 KnowFlow 启动成功！${NC}"
 echo -e "${GREEN}============================================================${NC}"
 echo -e ""
 echo -e "   ${BLUE}前端地址:${NC} http://localhost:$FRONTEND_PORT"

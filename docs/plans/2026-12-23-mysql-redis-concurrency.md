@@ -1,4 +1,4 @@
-# vibe-blog 高并发改造方案：MySQL + Redis + 独立 Worker
+# knowflow 高并发改造方案：MySQL + Redis + 独立 Worker
 
 > 状态：已确认，已实施（阶段 A、B、C、G、H、E、F、D 全部完成）
 > 日期：2026-12-23
@@ -124,7 +124,7 @@ flowchart LR
 - **存储** `services/archive/store.py`：`ArchiveStore`（`put/get/delete/exists`）、`LocalArchiveStore`（`file://` URI，key 防目录穿越，临时文件原子替换）、`OSSArchiveStore`（`oss://<prefix>/<key>`，复用 `services.oss_service.OSSService`）、`build_archive_store()`（`auto` 时 OSS 可用优先，否则本地，失败回退）。
 - **服务** `services/archive/service.py`：`ArchiveService.run(dry_run, now, enable_cleanup)`：
   - 选候选：`SELECT * FROM history_records WHERE archived_at IS NULL AND created_at < now-HOT_DAYS ORDER BY created_at LIMIT ARCHIVE_BATCH_SIZE`（按 created_at 升序）；`created_at < now-COLD_DAYS` 记冷层，否则温层；
-  - 导出：`history/<yyyy>/<yyyy-mm>/<id>.json.gz`（`schema=vibe-blog.history-archive.v1`，含整行 history + `book_chapters` 引用 + `task_queue`/`execution_history`/`tool_calls`/`notification_outbox` 按 task_id）；写出后立即回读校验 sha256；
+  - 导出：`history/<yyyy>/<yyyy-mm>/<id>.json.gz`（`schema=knowflow.history-archive.v1`，含整行 history + `book_chapters` 引用 + `task_queue`/`execution_history`/`tool_calls`/`notification_outbox` 按 task_id）；写出后立即回读校验 sha256；
   - 两阶段置空：`UPDATE history_records SET markdown_content/outline/citations/xhs_image_urls/xhs_copy_text/xhs_hashtags = NULL, archived_at=?, archive_uri=?, storage_tier=? WHERE id=? AND archived_at IS NULL`（乐观锁可重入）；失败不删源数据；统计 `bytes_before → bytes_after`；
   - 审计：`archive_runs` 写 running → completed/partial/failed（`run_id`、窗口、`exported_count`、error、finished_at）；首次写失败时自动 `apply_infra_schema` 后重试；
   - 清理：`tool_calls`（`ARCHIVE_TOOL_CALLS_DAYS`）、`execution_history`（在 task_queue.db 或主库）、`task_queue` 终态行先打包归档 `tasks/.../*.json.gz` 再删、`documents` 长期未检索（`COALESCE(last_retrieved_at, updated_at, created_at)`）清 `embedding`/`knowledge_chunks.embedding`/`document_images.image_embedding` 并置 `vector_archived=1`、本地 `outputs/{images,covers,videos}` 按 mtime 清理旧文件；
@@ -138,7 +138,7 @@ flowchart LR
 
 #### 阶段 F 实现落点（已完成）
 
-- **配置** `backend/integrations/modelguard/config.py`：`ModelGuardConfig.from_env()`（`MODELGUARD_ENABLED=false` 默认、`MODE=gateway|callback`、`BASE_URL`、`API_KEY`、`APP=vibe-blog`、`TOOL_GATE_MODE=off|observe|enforce`、`AUDIT_EVENTS=true`、`TIMEOUT_SECONDS=3`、`FAIL_OPEN=true`）；`gateway_base_url=<base>/v1`、`auth_headers()`（Bearer + X-API-Key）、`headers_for_session()`（`X-ModelGuard-Session/App/User`）。
+- **配置** `backend/integrations/modelguard/config.py`：`ModelGuardConfig.from_env()`（`MODELGUARD_ENABLED=false` 默认、`MODE=gateway|callback`、`BASE_URL`、`API_KEY`、`APP=knowflow`、`TOOL_GATE_MODE=off|observe|enforce`、`AUDIT_EVENTS=true`、`TIMEOUT_SECONDS=3`、`FAIL_OPEN=true`）；`gateway_base_url=<base>/v1`、`auth_headers()`（Bearer + X-API-Key）、`headers_for_session()`（`X-ModelGuard-Session/App/User`）。
 - **插件** `backend/integrations/modelguard/plugin.py`：`ModelGuardPlugin`（默认 no-op 单例 `get_modelguard_plugin()`）：
   - 会话关联 `session_id_for(task_id)` → `vb_<task_id>`；contextvar `set_task_context/reset_task_context/current_task_id/current_user_id`；
   - 模型调用：`llm_client_kwargs()`（gateway 模式返回网关 base_url/api_key）、`apply_gateway_to_llm(llm_service)`、`build_http_client()`（httpx event hook 每次请求动态注入 `X-ModelGuard-Session: vb_<task_id>`/`App`/`User`）；callback 模式 `report_llm_call()` 走 LiteLLM 兼容 `POST /api/integrations/litellm/logs`；
@@ -161,7 +161,7 @@ flowchart LR
 - **测试**：
   - `backend/tests/test_deploy_config.py`（9 项，全部通过）：MockTransport 驱动 `load_test.py` 主流程（健康检查、并发提交、SSE 聚合、p50/p95、quota 断言失败路径）＋ compose/Dockerfile/entrypoint/env 静态一致性断言（mysql/redis/worker 服务存在、`depends_on` healthy、默认 DB_BACKEND=mysql、QUEUE_BACKEND=redis、`entrypoint-worker.sh` 用 `cd /app`、`.env.example` 关键块存在）。
   - `backend/tests/test_infra_integration.py`（6 项；无 `TEST_REDIS_URL`/`TEST_MYSQL_URL` 时自动 skip）：真实 Redis token bucket Lua、`RedisCronLock` renew、Streams enqueue/claim/ack/事件流、`WorkerRuntime.run_once`（真实 Redis + 临时 SQLite）、MySQL `DatabaseService` 归属过滤、MySQL `NotificationOutbox`。
-- **CI** `.github/workflows/test-backend.yml`：测试 job 增加 `services: mysql:8.0` + `redis:7-alpine`（健康检查）并注入 `TEST_MYSQL_URL=mysql+pymysql://vb:vbpass@127.0.0.1:3306/vibe_blog_it?charset=utf8mb4`、`TEST_REDIS_URL=redis://127.0.0.1:6379/0`，使集成测试在 CI 跑真库真 Redis。
+- **CI** `.github/workflows/test-backend.yml`：测试 job 增加 `services: mysql:8.0` + `redis:7-alpine`（健康检查）并注入 `TEST_MYSQL_URL=mysql+pymysql://vb:vbpass@127.0.0.1:3306/knowflow_it?charset=utf8mb4`、`TEST_REDIS_URL=redis://127.0.0.1:6379/0`，使集成测试在 CI 跑真库真 Redis。
 - **部署文档** `docs/high-concurrency-deploy.md`：架构图、compose 服务表、A–H 各阶段环境变量表、压测/冒烟/集成测试命令、迁移与回填脚本、14 条验收对照表、运维速查；`README.md` 与 `docker/DOCKER_DEPLOY.md` 加引用与新增环境变量说明。
 - **已知边界**：本机 Docker Desktop daemon 未运行（`docker ps` 失败），compose 端到端冒烟（mysql/redis 拉起 + worker 重启接管 + SSE 跨进程）未在本机执行，仅做了 `docker compose config` 静态校验、MockTransport 单测与 CI service container 编排；上线前需在有 Docker 的环境跑一遍 `backend/scripts/compose_smoke.py`。
 
@@ -430,7 +430,7 @@ COMMIT
 
 ### 结论
 
-可以直接接入，且 **不需要改 Agent/工作流代码**。ModelGuard 已对外提供 OpenAI 兼容网关 `/v1`（`Authorization: Bearer mg_...`）、`X-ModelGuard-Session` / `X-ModelGuard-App` / `X-ModelGuard-User` 请求头、ToolGate `/api/tool-gate/check` 与 `/api/tool-gate/executions`、审计事件 `/api/audit/events`、以及 LiteLLM 回调上报 `/api/integrations/litellm/logs`。vibe-blog 的 `LLMService` 本来就是用 `OPENAI_API_BASE` + `OPENAI_API_KEY` 构造 `ChatOpenAI`（`services/llm_service.py:141-190`），所以「插件」= 一个**自包含的适配层**，把 ①模型调用 ②工具调用 ③任务事件 三类出口接到 ModelGuard，默认关闭（不配环境变量时零行为变化）。
+可以直接接入，且 **不需要改 Agent/工作流代码**。ModelGuard 已对外提供 OpenAI 兼容网关 `/v1`（`Authorization: Bearer mg_...`）、`X-ModelGuard-Session` / `X-ModelGuard-App` / `X-ModelGuard-User` 请求头、ToolGate `/api/tool-gate/check` 与 `/api/tool-gate/executions`、审计事件 `/api/audit/events`、以及 LiteLLM 回调上报 `/api/integrations/litellm/logs`。knowflow 的 `LLMService` 本来就是用 `OPENAI_API_BASE` + `OPENAI_API_KEY` 构造 `ChatOpenAI`（`services/llm_service.py:141-190`），所以「插件」= 一个**自包含的适配层**，把 ①模型调用 ②工具调用 ③任务事件 三类出口接到 ModelGuard，默认关闭（不配环境变量时零行为变化）。
 
 ### 插件形态（`backend/integrations/modelguard/`）
 
@@ -446,7 +446,7 @@ backend/integrations/modelguard/
 
 ```python
 class ModelGuardPlugin:
-    """vibe-blog 的 ModelGuard 插件（默认 no-op；MODELGUARD_ENABLED=true 时启用）。
+    """knowflow 的 ModelGuard 插件（默认 no-op；MODELGUARD_ENABLED=true 时启用）。
 
     钩子点（都走 try/except + 超时，失败 fail-open，不阻断生成）：
       - llm_client_kwargs(model_name) -> {base_url, api_key, default_headers_factory}
@@ -461,12 +461,12 @@ class ModelGuardPlugin:
 
 | 出口 | 现有位置 | 插件做法 |
 | --- | --- | --- |
-| 模型调用 | `services/llm_service.py::_create_chat_model`、`invoke`（`chat/chat_stream/chat_with_image`） | 插件启用时把 `base_url` 换成 `MODELGUARD_BASE_URL`（如 `http://<mg>:8000/v1`）、`api_key` 换成 `mg_` 网关密钥；用 `httpx.Client(event_hooks={"request": ...})` 在**每次请求时**从 `contextvars` 取当前 `task_id` 注入 `X-ModelGuard-Session: vb_<task_id>`、`X-ModelGuard-App: vibe-blog`、`X-ModelGuard-User`（来自任务/用户）；无需每任务新建客户端，线程池/流式都兼容。 |
+| 模型调用 | `services/llm_service.py::_create_chat_model`、`invoke`（`chat/chat_stream/chat_with_image`） | 插件启用时把 `base_url` 换成 `MODELGUARD_BASE_URL`（如 `http://<mg>:8000/v1`）、`api_key` 换成 `mg_` 网关密钥；用 `httpx.Client(event_hooks={"request": ...})` 在**每次请求时**从 `contextvars` 取当前 `task_id` 注入 `X-ModelGuard-Session: vb_<task_id>`、`X-ModelGuard-App: knowflow`、`X-ModelGuard-User`（来自任务/用户）；无需每任务新建客户端，线程池/流式都兼容。 |
 | 非网关直连（可选） | 若用户坚持不把请求过网关（例如只想「旁路观测」） | 插件走 `callback` 模式：在 `resilient_chat` 前后采集 `messages/response/usage/latency/error`，以 LiteLLM `StandardLoggingPayload` 兼容格式 POST `/api/integrations/litellm/logs`（`source=litellm` Trace）；推荐仍用 `gateway` 模式（有 DLP、ToolGate 网关侧预评估、统一计费/成本、Prompt/Skill 注入能力） |
-| 工具调用 | `services/blog_generator/tools/*`（搜索/爬取）与 `agents/researcher.py` 的 `search_service.search`、`tool_enhanced_llm.chat_with_tools` 的工具 handler | `ToolRegistry` 统一在 `execute()` 外包一层 `plugin.before_tool_call/after_tool_call`：`tool` 名用 `search:zhipu`、`crawl:jina` 等；`session_id=vb_<task_id>`，`agent=vibe-blog/<node>`；`MODELGUARD_TOOL_GATE_MODE=observe`（只记录）或 `enforce`（deny 时直接返回失败/跳过该工具并写审计） |
-| 任务事件 | `TaskManager.send_event`（阶段/完成/失败）与 `BlogService._run_generation` 收尾 | 插件在 `complete`/`error`/`cancelled` 时上报 `POST /api/audit/events`（`type=agent.task_completed/failed/cancelled`，`session_id=vb_<task_id>`，`agent="vibe-blog"`，`detail={topic, word_count, duration_ms, error}`），ModelGuard 审计会话即可看到任务时间线 |
+| 工具调用 | `services/blog_generator/tools/*`（搜索/爬取）与 `agents/researcher.py` 的 `search_service.search`、`tool_enhanced_llm.chat_with_tools` 的工具 handler | `ToolRegistry` 统一在 `execute()` 外包一层 `plugin.before_tool_call/after_tool_call`：`tool` 名用 `search:zhipu`、`crawl:jina` 等；`session_id=vb_<task_id>`，`agent=knowflow/<node>`；`MODELGUARD_TOOL_GATE_MODE=observe`（只记录）或 `enforce`（deny 时直接返回失败/跳过该工具并写审计） |
+| 任务事件 | `TaskManager.send_event`（阶段/完成/失败）与 `BlogService._run_generation` 收尾 | 插件在 `complete`/`error`/`cancelled` 时上报 `POST /api/audit/events`（`type=agent.task_completed/failed/cancelled`，`session_id=vb_<task_id>`，`agent="knowflow"`，`detail={topic, word_count, duration_ms, error}`），ModelGuard 审计会话即可看到任务时间线 |
 | 沙箱（可选） | Worker 容器 | 容器加标签 `modelguard.session=vb_<task_id>` 或运行 `sandbox_inventory.py` 的 `--session-id`；不是必选 |
-| 调用链导出（可选） | `TRACE_ENABLED=true` 现有 Langfuse 装饰器 | 若 ModelGuard 已配置 Langfuse/OTLP 导出，网关 Trace 自带导出，无需 vibe-blog 再挂 Langfuse；两者可并存 |
+| 调用链导出（可选） | `TRACE_ENABLED=true` 现有 Langfuse 装饰器 | 若 ModelGuard 已配置 Langfuse/OTLP 导出，网关 Trace 自带导出，无需 knowflow 再挂 Langfuse；两者可并存 |
 
 **会话关联**：统一 `session_id = "vb_" + task_id`。这样 ModelGuard 控制台的 **Runtime audit → 会话页**能看到：该任务的模型调用 Trace（`source=gateway`，`session_id` 命中）、ToolGate 决策与执行回执（`session_id` 命中）、审计事件（任务完成/失败/工具调用）、以及可选的沙箱快照。即「直接进行我们平台的监控」——用户侧只需在 ModelGuard 里打开会话 `vb_<task_id>`，或 `GET /api/audit/sessions/vb_<task_id>` / `/api/tool-gate/decisions?session_id=...`。
 
@@ -477,7 +477,7 @@ MODELGUARD_ENABLED=false              # 总开关；false 时插件全 no-op
 MODELGUARD_MODE=gateway               # gateway | callback
 MODELGUARD_BASE_URL=http://127.0.0.1:8000
 MODELGUARD_API_KEY=mg_xxx
-MODELGUARD_APP=vibe-blog
+MODELGUARD_APP=knowflow
 MODELGUARD_TOOL_GATE_MODE=observe     # off | observe | enforce
 MODELGUARD_AUDIT_EVENTS=true
 MODELGUARD_TIMEOUT_SECONDS=3
@@ -486,7 +486,7 @@ MODELGUARD_FAIL_OPEN=true             # ModelGuard 不可达时不阻断生成
 
 - **不启用**（默认）：`LLMService` 行为完全不变，所有现有测试零影响。
 - **启用**：模型调用走 ModelGuard 网关；每个任务在 ModelGuard 有独立 session；工具调用与任务事件经 ToolGate/审计接口上报。插件所有外部调用都带 `MODELGUARD_TIMEOUT_SECONDS` 超时，失败按 `FAIL_OPEN` 降级并记录警告，不让监控链路拖垮生成。
-- 额外收益：ModelGuard 已有 Prompt/Skill 版本治理，网关支持 `X-ModelGuard-Prompt` / `X-ModelGuard-Skill` 请求头——vibe-blog 的 Jinja prompt 可逐步迁移到 ModelGuard 做灰度与 A/B（本期只预留接缝，不实施）。
+- 额外收益：ModelGuard 已有 Prompt/Skill 版本治理，网关支持 `X-ModelGuard-Prompt` / `X-ModelGuard-Skill` 请求头——knowflow 的 Jinja prompt 可逐步迁移到 ModelGuard 做灰度与 A/B（本期只预留接缝，不实施）。
 - **验证方式**：本地已可用 ModelGuard（`D:\Project\ModelGuard`）的 mock 模型或 `zyuncs` Provider 跑 `POST /api/integrations/checks/openhands` 同款冒烟；启用插件后提交一个 `target_length=mini` 任务，断言 ModelGuard `GET /api/audit/sessions/vb_<task_id>` 出现 Traces + ToolGate 决策 + 任务完成事件。
 
 ---
@@ -589,7 +589,7 @@ MODELGUARD_FAIL_OPEN=true             # ModelGuard 不可达时不阻断生成
 ```dotenv
 # 存储
 DB_BACKEND=sqlite                 # sqlite | mysql
-DATABASE_URL=mysql+pymysql://vb:vbpass@127.0.0.1:3306/vibe_blog?charset=utf8mb4
+DATABASE_URL=mysql+pymysql://vb:vbpass@127.0.0.1:3306/knowflow?charset=utf8mb4
 DB_POOL_SIZE=10
 
 # 队列
@@ -622,7 +622,7 @@ MODELGUARD_ENABLED=false          # 总开关；false 时全 no-op
 MODELGUARD_MODE=gateway           # gateway | callback
 MODELGUARD_BASE_URL=http://127.0.0.1:8000
 MODELGUARD_API_KEY=mg_xxx
-MODELGUARD_APP=vibe-blog
+MODELGUARD_APP=knowflow
 MODELGUARD_TOOL_GATE_MODE=observe # off | observe | enforce
 MODELGUARD_AUDIT_EVENTS=true
 MODELGUARD_TIMEOUT_SECONDS=3

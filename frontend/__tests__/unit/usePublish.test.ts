@@ -10,8 +10,8 @@ describe('usePublish (phase 4 explicit confirmation + reconcile)', () => {
 
   beforeEach(() => {
     localStorage.clear()
-    localStorage.setItem('vibe-blog-token', 'tok-1')
-    localStorage.setItem('vibe-blog-workspace', 'ws_1')
+    localStorage.setItem('knowflow-token', 'tok-1')
+    localStorage.setItem('knowflow-workspace', 'ws_1')
   })
 
   afterEach(() => {

@@ -51,7 +51,7 @@ ngrok http 5001                  # 需注册
 
 ```bash
 # 1. 克隆代码
-git clone <repo> && cd vibe-blog
+git clone <repo> && cd knowflow
 
 # 2. 配置环境变量
 cp backend/.env.example backend/.env
@@ -167,5 +167,5 @@ curl -X POST https://your-domain/api/feishu/webhook \
 # 应返回: {"challenge": "test123"}
 
 # 查看后端日志
-docker logs vibe-blog-backend -f --tail 50
+docker logs knowflow-backend -f --tail 50
 ```

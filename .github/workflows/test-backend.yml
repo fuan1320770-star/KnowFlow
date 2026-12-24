@@ -26,7 +26,7 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: rootpass
-          MYSQL_DATABASE: vibe_blog_it
+          MYSQL_DATABASE: knowflow_it
           MYSQL_USER: vb
           MYSQL_PASSWORD: vbpass
         ports:
@@ -69,7 +69,7 @@ jobs:
           pytest -v --cov --cov-report=xml --cov-report=term-missing -m "not llm"
         env:
           PYTHONPATH: ${{ github.workspace }}/backend
-          TEST_MYSQL_URL: mysql+pymysql://vb:vbpass@127.0.0.1:3306/vibe_blog_it?charset=utf8mb4
+          TEST_MYSQL_URL: mysql+pymysql://vb:vbpass@127.0.0.1:3306/knowflow_it?charset=utf8mb4
           TEST_REDIS_URL: redis://127.0.0.1:6379/0
 
       - name: Upload coverage to Codecov

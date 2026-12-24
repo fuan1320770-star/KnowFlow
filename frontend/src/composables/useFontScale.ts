@@ -5,7 +5,7 @@ const FONT_SCALE_DEFAULT = 1
 const FONT_SCALE_MIN = 0.8
 const FONT_SCALE_MAX = 1.5
 const FONT_SCALE_STEP = 0.05
-const STORAGE_KEY = 'vibe-blog-font-scale'
+const STORAGE_KEY = 'knowflow-font-scale'
 
 export interface UseFontScaleReturn {
   fontScale: Ref<number>

@@ -134,7 +134,7 @@ async def main():
             await page.goto(url, wait_until="networkidle", timeout=30000)
             await page.wait_for_timeout(3000)
             # Screenshot
-            screenshot_path = f"/Users/coyote-ll/Documents/git/AiSlide/vibe-blog/backend/outputs/e2e_mini_blog.png"
+            screenshot_path = f"/Users/coyote-ll/Documents/git/AiSlide/knowflow/backend/outputs/e2e_mini_blog.png"
             await page.screenshot(path=screenshot_path, full_page=True)
             print(f"  Screenshot saved: {screenshot_path}")
             await browser.close()

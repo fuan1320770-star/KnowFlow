@@ -2,7 +2,7 @@
 真实 Redis / MySQL 集成测试（阶段 D，验收 1–4 / 14 的 CI service container 路径）。
 
 默认跳过；设置环境变量后运行：
-    TEST_REDIS_URL=redis://127.0.0.1:6379/0 TEST_MYSQL_URL=mysql+pymysql://vb:vbpass@127.0.0.1:3306/vibe_blog?charset=utf8mb4 \
+    TEST_REDIS_URL=redis://127.0.0.1:6379/0 TEST_MYSQL_URL=mysql+pymysql://vb:vbpass@127.0.0.1:3306/knowflow?charset=utf8mb4 \
         pytest tests/test_infra_integration.py -q
 
 覆盖 fakeredis 无法验证的部分：

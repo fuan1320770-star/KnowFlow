@@ -1,13 +1,13 @@
 # 🐴 马年快乐！Happy Year of the Horse 2026
 
-## 致 vibe-blog 的每一位伙伴 🧧
+## 致 knowflow 的每一位伙伴 🧧
 
 嘿，屏幕前的你——
 
 不管是深夜还在 debug 的贡献者，
 又或者只是默默点了个 star 的小伙伴，
 
-**谢谢你，让 vibe-blog 走到了今天。**
+**谢谢你，让 knowflow 走到了今天。**
 
 ---
 
@@ -43,4 +43,4 @@
 
 **🐴 马年吉祥！马上有财！马到成功！马上加薪！**
 
-*From vibe-blog team with ❤️ — February 2026*
+*From knowflow team with ❤️ — February 2026*

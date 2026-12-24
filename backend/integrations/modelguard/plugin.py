@@ -82,7 +82,7 @@ class ToolDecision:
 
 
 class ModelGuardPlugin:
-    """vibe-blog 的 ModelGuard 插件。启用与否由 `config.enabled` 决定。"""
+    """knowflow 的 ModelGuard 插件。启用与否由 `config.enabled` 决定。"""
 
     def __init__(self, config: Optional[ModelGuardConfig] = None, transport: Optional[httpx.BaseTransport] = None):
         self.config = config or ModelGuardConfig.from_env()
@@ -235,7 +235,7 @@ class ModelGuardPlugin:
             "metadata": {
                 "session_id": sid,
                 "user_id": user_id or current_user_id() or None,
-                "agent": caller or "vibe-blog",
+                "agent": caller or "knowflow",
                 "app": self.config.app,
             },
         }
@@ -328,7 +328,7 @@ class ModelGuardPlugin:
             "duration_ms": latency_ms,
             "result_summary": _summarize(result),
             "error": (error or None) and str(error)[:2000],
-            "source": "vibe-blog",
+            "source": "knowflow",
             "phase": "report",
         }
         return self._post("/api/tool-gate/executions", payload)

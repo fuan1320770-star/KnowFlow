@@ -184,7 +184,7 @@ class TestHotWarmCold:
 
         blob = svc.store.get(after["archive_uri"])
         doc = json.loads(gzip.decompress(blob).decode("utf-8"))
-        assert doc["schema"] == "vibe-blog.history-archive.v1"
+        assert doc["schema"] == "knowflow.history-archive.v1"
         assert doc["tier"] == "cold"
         assert doc["record"]["markdown_content"].startswith("# 冷记录")
         assert doc["task_queue"]["id"] == "h_cold"

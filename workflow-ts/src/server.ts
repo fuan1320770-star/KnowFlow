@@ -99,7 +99,7 @@ function requireGatewayMethod<K extends keyof TemporalGateway>(gateway: GatewayL
 
 export function createServer(deps: ServerDeps = {}): http.Server {
   const gateway = deps.gateway || new TemporalGateway();
-  const secret = deps.hmacSecret || process.env.WORKFLOW_TS_HMAC_SECRET || process.env.SECRET_KEY || "vibe-blog-workflow-dev-secret";
+  const secret = deps.hmacSecret || process.env.WORKFLOW_TS_HMAC_SECRET || process.env.SECRET_KEY || "knowflow-workflow-dev-secret";
   const windowSeconds = deps.timestampWindowSeconds ?? 300;
 
   return http.createServer(async (req, res) => {

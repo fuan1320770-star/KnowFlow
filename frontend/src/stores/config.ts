@@ -43,7 +43,7 @@ export const useConfigStore = defineStore('config', () => {
   // Load from localStorage or use defaults
   const loadConfig = (): ArticleConfig => {
     try {
-      const stored = localStorage.getItem('vibe-blog-config')
+      const stored = localStorage.getItem('knowflow-config')
       if (stored) {
         const parsed = JSON.parse(stored)
         return { ...DEFAULT_CONFIG, ...parsed }
@@ -62,7 +62,7 @@ export const useConfigStore = defineStore('config', () => {
     config,
     (newConfig) => {
       try {
-        localStorage.setItem('vibe-blog-config', JSON.stringify(newConfig))
+        localStorage.setItem('knowflow-config', JSON.stringify(newConfig))
       } catch (error) {
         console.error('Failed to save config to localStorage:', error)
       }

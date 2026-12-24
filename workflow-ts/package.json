@@ -1,9 +1,9 @@
 {
-  "name": "vibe-blog-workflow-ts",
+  "name": "knowflow-workflow-ts",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "TypeScript Temporal workflow service for vibe-blog blog generation (Phase 1 pilot)",
+  "description": "TypeScript Temporal workflow service for knowflow blog generation (Phase 1 pilot)",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",

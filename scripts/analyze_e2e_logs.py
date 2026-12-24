@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-E2E 日志分析器 — vibe-blog-browser-test 日志监控子代理的核心脚本
+E2E 日志分析器 — knowflow-browser-test 日志监控子代理的核心脚本
 
 数据源：
   1. logs/blog_tasks/{task_id}.json  — 结构化任务日志（agent 步骤、token、耗时）

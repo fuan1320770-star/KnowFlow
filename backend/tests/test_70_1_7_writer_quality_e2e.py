@@ -1,7 +1,7 @@
 """
 [需求点 70.1.7] Step 1.7 writer.j2 完整重构 — 模板渲染 + Playwright E2E 验证
 
-对齐方案文档：vibe-blog-plan-方案/70.1.7. Step1.7-writer.j2完整重构.md
+对齐方案文档：knowflow-plan-方案/70.1.7. Step1.7-writer.j2完整重构.md
 
 ⚠️ 同步警告：
   - 修改本测试文件时，必须同步更新方案文档 70.1.7 的验证方案部分

@@ -1,4 +1,4 @@
-# VibeBlog 自动化测试实施总结
+# KnowFlow 自动化测试实施总结
 
 ## 📊 实施概览
 
@@ -457,11 +457,11 @@ open htmlcov/index.html
 ## 📞 联系方式
 
 如有问题或建议，请联系:
-- **GitHub Issues:** https://github.com/YOUR_USERNAME/vibe-blog/issues
+- **GitHub Issues:** https://github.com/fuan1320770-star/knowflow/issues
 - **Email:** your-email@example.com
 
 ---
 
 **文档版本:** 1.0
 **最后更新:** 2026-02-07
-**维护者:** VibeBlog Team
+**维护者:** KnowFlow Team

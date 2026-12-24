@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the KnowFlow (formerly Vibe Blog) project will be documented in this file.
+All notable changes to the KnowFlow project will be documented in this file.
 
 ---
 
@@ -87,7 +87,7 @@ Thanks @qjymary for the excellent bug fixes!
 ### Added
 - ✨ **按任务分离日志** — 每个生成任务独立日志文件 `logs/blog_tasks/{task_id}/task.log`，通过 `TaskIdMatchFilter` 只记录该任务的日志，与结构化 JSON (`task.json`) 放在同一子文件夹
 - ✨ **RotatingFileHandler** — 全局 `app.log` 从无限增长的 `FileHandler` 改为 `RotatingFileHandler`（10MB × 5 备份），防止日志膨胀
-- ✨ **统一日志目录** — 所有日志统一到 `vibe-blog/logs/`，消除 `backend/logs/` 和 `vibe-blog/logs/` 双目录混乱
+- ✨ **统一日志目录** — 所有日志统一到 `knowflow/logs/`，消除 `backend/logs/` 和 `knowflow/logs/` 双目录混乱
 
 ### Improved
 - 🔧 **E2E 测试弹性选择器** — `fill_input`/`clear_input` 工具函数兼容 TipTap 富文本编辑器和普通 input，多选择器降级策略
@@ -183,10 +183,10 @@ Thanks @qjymary for the excellent bug fixes!
 ## 2026-02-16
 
 ### Added
-- 📋 **101.11 DeerFlow 前端交互全面对齐方案** — 系统梳理 DeerFlow vs vibe-blog 前端差异
+- 📋 **101.11 DeerFlow 前端交互全面对齐方案** — 系统梳理 DeerFlow vs knowflow 前端差异
   - 宏观交互差异 8 维度对比（InputBox / ConversationStarter / 工具栏 / 多轮对话 / Settings / Replay / 主题 / 微交互）
   - 深度研究推送样式差异 11 项（搜索骨架屏 / 搜索卡片 / 爬取卡片 / ThoughtBlock / PlanCard / ResearchCard / 活动排版 / 日志行 / 右栏工具栏 / QualityDialog / Tab）
-  - vibe-blog 优势特性 9 项保留清单（终端任务头 / 时间戳 / 最小化栏 / 章节颜色标记 / 引用悬浮 / 移动端响应 / prose 排版 / 6 维评估 / 前端导出）
+  - knowflow 优势特性 9 项保留清单（终端任务头 / 时间戳 / 最小化栏 / 章节颜色标记 / 引用悬浮 / 移动端响应 / prose 排版 / 6 维评估 / 前端导出）
   - 可复用组件盘点（shadcn-vue 对照表 / 自定义组件 / Magic UI / lucide 图标 / Zustand→Pinia 映射）
   - P0/P1/P2 实施清单（9 + 6 + 4 = 19 项）
 - 📋 **103.00 Vue → Next.js 改造成本评估** — 评估前端框架迁移成本（~19,766 行业务代码，6-10 天工时）
@@ -315,7 +315,7 @@ Thanks @qjymary for the excellent bug fixes!
 - ✨ **Crawl4AI 主动爬取** (#75.06) — LocalMaterialStore + BlogCrawler
 - ✅ Playwright E2E 测试套件 — 12 个测试用例覆盖 TC-1~TC-12
 - ✨ **飞书机器人集成** — 对话式写作入口，私聊/群聊 @bot 触发
-  - `feishu_routes.py`：Webhook 事件订阅、意图解析、vibe-blog API 调用、卡片消息回复
+  - `feishu_routes.py`：Webhook 事件订阅、意图解析、knowflow API 调用、卡片消息回复
   - 富文本卡片消息：帮助/任务启动/进度/完成/失败 5 种卡片，lark_md 格式
   - 进度轮询推送：后台线程轮询 SSE 任务状态，自动推送进度到飞书
   - 模板优先降级：支持 template_id + variables，无模板时降级为代码构建卡片
@@ -431,7 +431,7 @@ Thanks @qjymary for the excellent bug fixes!
 - ♻️ 后端 `app.py` 拆分为 Blueprint 模块化架构（2729 行 → ~175 行）
   - 新增 `routes/` 包，含 8 个 Blueprint：static、transform、task、blog、history、book、xhs、publish
   - 新增 `logging_config.py`：日志配置抽取
-  - 新增 `exceptions.py`：自定义异常层级（VibeBlogError / ValidationError / NotFoundError / ServiceUnavailableError）
+  - 新增 `exceptions.py`：自定义异常层级（KnowFlowError / ValidationError / NotFoundError / ServiceUnavailableError）
   - 更新 `conftest.py` 和测试文件的 monkeypatch 路径适配 Blueprint 模块
   - `pytest.ini` 新增 `--cov=routes` 覆盖范围
   - 零功能变更，全部 110 个测试通过
@@ -617,7 +617,7 @@ Thanks @qjymary for the excellent bug fixes!
 ## 2025-12-30 (v0.1.0)
 
 ### Added
-- 🚀 vibe-blog 首次发布
+- 🚀 knowflow 首次发布
 - ✨ 多 Agent 协作架构（10 个 Agent）
 - ✨ 联网搜索 + 多轮深度调研
 - ✨ Mermaid 图表 + AI 封面图生成

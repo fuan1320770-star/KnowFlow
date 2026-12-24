@@ -1,7 +1,7 @@
 """
 TDD 测试：特性 A — 中间件管道引擎 + 特性 E — 分布式追踪
 基于 102.10.1 细化实现方案，测试先于实现编写。
-所有函数签名基于 VibeBlog 真实代码扫描。
+所有函数签名基于 KnowFlow 真实代码扫描。
 """
 import pytest
 from unittest.mock import MagicMock, patch

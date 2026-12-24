@@ -1,4 +1,4 @@
--- vibe-blog MySQL 基础设施表初始化脚本（由 services/db/schema.py 生成，请勿手改）
+-- knowflow MySQL 基础设施表初始化脚本（由 services/db/schema.py 生成，请勿手改）
 -- 生成方式: python -c "from services.db.schema import build_mysql_init_ddl; print(build_mysql_init_ddl())"
 -- 业务表由 DatabaseService / TaskDB / WritingSessionManager 启动时自建并迁移。
 

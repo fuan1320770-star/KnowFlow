@@ -26,7 +26,7 @@ def _cfg(**overrides):
         mode="gateway",
         base_url="http://mg.local:8000",
         api_key="mg_test_key",
-        app="vibe-blog",
+        app="knowflow",
         tool_gate_mode="observe",
         audit_events=True,
         timeout_seconds=2.0,
@@ -147,7 +147,7 @@ class TestGatewayMode:
         try:
             headers = plugin.dynamic_model_headers()
             assert headers["X-ModelGuard-Session"] == "vb_task_abc"
-            assert headers["X-ModelGuard-App"] == "vibe-blog"
+            assert headers["X-ModelGuard-App"] == "knowflow"
             assert headers["X-ModelGuard-User"] == "alice"
 
             # 真正发一个请求，验证 event hook 注入 header（上下文仍在任务线程内）
@@ -155,7 +155,7 @@ class TestGatewayMode:
             client.post("http://mg.local:8000/v1/chat/completions", json={"model": "m"})
             sent = rec.requests[-1]
             assert sent.headers["x-modelguard-session"] == "vb_task_abc"
-            assert sent.headers["x-modelguard-app"] == "vibe-blog"
+            assert sent.headers["x-modelguard-app"] == "knowflow"
             assert sent.headers["x-modelguard-user"] == "alice"
         finally:
             reset_task_context(tokens)
@@ -209,7 +209,7 @@ class TestToolGate:
         check_body = json.loads(rec.requests[0].content)
         assert check_body["tool"] == "search:zhipu"
         assert check_body["session_id"] == "vb_task_tool"
-        assert check_body["agent"] == "vibe-blog/researcher"
+        assert check_body["agent"] == "knowflow/researcher"
         assert rec.requests[0].headers["authorization"] == "Bearer mg_test_key"
         exec_body = json.loads(rec.requests[1].content)
         assert exec_body["status"] == "succeeded"
@@ -303,7 +303,7 @@ class TestAuditEvents:
         event = body["events"][0]
         assert event["session_id"] == "vb_task_evt"
         assert event["type"] == "agent.task_completed"
-        assert event["agent"] == "vibe-blog"
+        assert event["agent"] == "knowflow"
         assert event["detail"]["topic"] == "AI"
         assert event["idempotency_key"] == "vb_task_evt:agent.task_completed"
 

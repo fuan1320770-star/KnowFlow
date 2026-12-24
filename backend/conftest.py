@@ -1,5 +1,5 @@
 """
-Shared pytest fixtures for VibeBlog backend tests.
+Shared pytest fixtures for KnowFlow backend tests.
 """
 import os
 import sys

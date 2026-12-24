@@ -87,13 +87,13 @@ class Publisher:
         platform_name = config['platform']['name']
         editor_url = config['platform']['editor_url']
         
-        # 可选：在文章开头添加 Vibe-Blog 宣传语。默认关闭，避免发布时污染正文。
+        # 可选：在文章开头添加 KnowFlow 宣传语。默认关闭，避免发布时污染正文。
         header = config.get('header', {})
         if header.get('enabled', False):
             header_text = header.get('text', '''---
-> 注 : 本文纯由长文技术博客助手[Vibe-Blog](https://github.com/datawhalechina/vibe-blog)生成, 如果对你有帮助,你也想创作同样风格的技术博客, 欢迎关注开源项目: [Vibe-Blog](https://github.com/datawhalechina/vibe-blog). 
+> 注 : 本文纯由长文技术博客助手KnowFlow生成, 如果对你有帮助,你也想创作同样风格的技术博客, 欢迎关注开源项目: KnowFlow. 
 > 
-> [Vibe-Blog](https://github.com/datawhalechina/vibe-blog)是一个基于多 Agent 架构的 AI 长文博客生成助手，具备深度调研、智能配图、Mermaid 图表、代码集成、智能专业排版等专业写作能力，旨在将晦涩的技术知识转化为通俗易懂的科普文章，让每个人都能轻松理解复杂技术，在 AI 时代扬帆起航.
+> KnowFlow是一个基于多 Agent 架构的 AI 长文博客生成助手，具备深度调研、智能配图、Mermaid 图表、代码集成、智能专业排版等专业写作能力，旨在将晦涩的技术知识转化为通俗易懂的科普文章，让每个人都能轻松理解复杂技术，在 AI 时代扬帆起航.
 ---
 
 ''')

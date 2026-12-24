@@ -1,4 +1,4 @@
-"""悬挂工具调用修复 — 适配 VibeBlog LangGraph 工作流"""
+"""悬挂工具调用修复 — 适配 KnowFlow LangGraph 工作流"""
 from langchain_core.messages import AIMessage, ToolMessage
 
 

@@ -8,7 +8,7 @@
 4. 验证 ArtistAgent 日志中包含指定风格信息
 
 使用方法：
-    # 需要先启动 vibe-blog 后端服务
+    # 需要先启动 knowflow 后端服务
     python -m pytest tests/test_image_style_e2e.py -v -s
 
     # 或直接运行
@@ -425,7 +425,7 @@ class ImageStyleE2ETest:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="vibe-blog 配图风格 E2E 测试",
+        description="knowflow 配图风格 E2E 测试",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 示例:
@@ -456,7 +456,7 @@ def main():
     # 检查服务器
     if not tester.check_server():
         print(f"❌ 服务器不可用: {args.base_url}")
-        print(f"   请先启动 vibe-blog 后端: cd backend && python app.py")
+        print(f"   请先启动 knowflow 后端: cd backend && python app.py")
         sys.exit(1)
 
     if args.all_styles:

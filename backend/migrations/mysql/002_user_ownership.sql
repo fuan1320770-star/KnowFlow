@@ -1,4 +1,4 @@
--- vibe-blog MySQL 多用户归属/配额迁移（阶段 H，§2.13）
+-- knowflow MySQL 多用户归属/配额迁移（阶段 H，§2.13）
 -- 内容：user_quotas / user_roles / user_channels 表；业务表 user_id 列由 DatabaseService / TaskDB 启动时 ensure_columns 补齐。
 -- 注意：历史数据归属回填 legacy；执行 scripts/backfill_user_legacy.py 可把无主数据显式标为 legacy。
 

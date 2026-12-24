@@ -1,7 +1,7 @@
 """
 [需求点 70.1.8] Step 1.8 writer.py 接收新字段 — 字段传递 + Playwright E2E 验证
 
-对齐方案文档：vibe-blog-plan-方案/70.1.8. Step1.8-writer.py接收新字段.md
+对齐方案文档：knowflow-plan-方案/70.1.8. Step1.8-writer.py接收新字段.md
 
 ⚠️ 同步警告：
   - 修改本测试文件时，必须同步更新方案文档 70.1.8 的验证方案部分

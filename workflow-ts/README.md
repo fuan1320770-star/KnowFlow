@@ -36,7 +36,7 @@ WORKFLOW_TS_HMAC_SECRET=dev-secret PYTHON_BACKEND_URL=http://127.0.0.1:5001 npm 
 | `WORKFLOW_TS_HMAC_SECRET` | `SECRET_KEY` 或 dev 值 | 与 Python `WORKFLOW_TS_HMAC_SECRET` 一致 |
 | `TEMPORAL_ADDRESS` | `127.0.0.1:7233` | Temporal Server 地址 |
 | `TEMPORAL_NAMESPACE` | `default` | 隔离环境使用独立 Namespace |
-| `TEMPORAL_TASK_QUEUE` | `vibe-blog-workflows` | Task Queue |
+| `TEMPORAL_TASK_QUEUE` | `knowflow-workflows` | Task Queue |
 | `PYTHON_BACKEND_URL` | `http://127.0.0.1:5001` | Python 后端内部接口地址（compose 内 `http://backend:5000`） |
 | `PYTHON_INTERNAL_TIMEOUT_MS` | `60000` | 调 Python 内部接口超时 |
 | `WORKFLOW_TS_ACTIVITY_CONCURRENCY` | `8` | Activity 并发 |

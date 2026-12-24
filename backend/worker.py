@@ -1,5 +1,5 @@
 """
-vibe-blog 独立 Worker 进程入口（方案 §2.3）
+knowflow 独立 Worker 进程入口（方案 §2.3）
 
 用法：
     python worker.py                 # 按环境变量启动（WORKER_CONCURRENCY 等）
@@ -154,14 +154,14 @@ def build_runtime(args):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="vibe-blog Worker 进程")
+    parser = argparse.ArgumentParser(description="knowflow Worker 进程")
     parser.add_argument("--concurrency", type=int, default=None)
     parser.add_argument("--worker-id", default=None)
     parser.add_argument("--once", action="store_true", help="处理一轮后退出（测试）")
     args = parser.parse_args(argv)
 
     setup_logging(os.getenv("LOG_LEVEL", "INFO"))
-    logger.info("启动 vibe-blog Worker (pid=%s)", os.getpid())
+    logger.info("启动 knowflow Worker (pid=%s)", os.getpid())
 
     runtime = build_runtime(args)
 

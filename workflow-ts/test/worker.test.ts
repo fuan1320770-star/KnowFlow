@@ -27,7 +27,7 @@ describe("worker entry (ESM)", () => {
   it("workerConfigFromEnv falls back to local Temporal defaults", async () => {
     const { workerConfigFromEnv } = await import("../src/worker.js");
     const cfg = workerConfigFromEnv();
-    expect(cfg.taskQueue).toBe(process.env.TEMPORAL_TASK_QUEUE || "vibe-blog-workflows");
+    expect(cfg.taskQueue).toBe(process.env.TEMPORAL_TASK_QUEUE || "knowflow-workflows");
     expect(cfg.namespace).toBe(process.env.TEMPORAL_NAMESPACE || "default");
     expect(cfg.address).toBe(process.env.TEMPORAL_ADDRESS || "127.0.0.1:7233");
   });

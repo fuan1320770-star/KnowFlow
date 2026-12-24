@@ -2,7 +2,7 @@
 Playwright 浏览器端到端测试：自动打开浏览器 → 输入主题 → 选择风格 → 生成博客 → 验证配图
 
 测试流程：
-1. 启动浏览器，打开 vibe-blog 首页
+1. 启动浏览器，打开 knowflow 首页
 2. 在输入框中输入博客主题
 3. 展开高级选项，选择指定的配图风格
 4. 点击生成按钮
@@ -595,7 +595,7 @@ def test_browser_e2e_academic():
 
 def main():
     parser = argparse.ArgumentParser(
-        description="vibe-blog Playwright 浏览器 E2E 测试",
+        description="knowflow Playwright 浏览器 E2E 测试",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 示例:

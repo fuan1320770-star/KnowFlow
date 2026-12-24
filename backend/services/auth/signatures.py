@@ -20,7 +20,7 @@ def _secret() -> bytes:
     return (
         os.getenv("OUTPUTS_SIGN_SECRET")
         or os.getenv("SECRET_KEY")
-        or "vibe-blog-dev-secret"
+        or "knowflow-dev-secret"
     ).encode("utf-8")
 
 

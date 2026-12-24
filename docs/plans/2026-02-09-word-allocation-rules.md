@@ -142,7 +142,7 @@ git commit -m "feat(planner): add word allocation rules based on narrative_role
 """
 [需求点 70.1.2] Step 1.2 Planner 字数分配规则 — E2E 验证
 
-对齐方案文档：vibe-blog-plan-方案/70.1.2. Step1.2-字数分配规则.md
+对齐方案文档：knowflow-plan-方案/70.1.2. Step1.2-字数分配规则.md
 
 ⚠️ 同步警告：
   - 修改本测试文件时，必须同步更新方案文档 70.1.2 的验证方案部分

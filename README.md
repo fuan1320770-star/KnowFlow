@@ -26,7 +26,7 @@
 
 ---
 
-**KnowFlow**（原 `vibe-blog`）将多 Agent 长文内容生产与企业级知识库检索融为一体，打通 **「文档入库与混合检索 → 持久化工作流编排与人工审批 → 飞书 SSO 与组织权限隔离 → 受控发布与回执对账」** 全链路。
+**KnowFlow** 将多 Agent 长文内容生产与企业级知识库检索融为一体，打通 **「文档入库与混合检索 → 持久化工作流编排与人工审批 → 飞书 SSO 与组织权限隔离 → 受控发布与回执对账」** 全链路。
 
 ## 核心能力
 
@@ -49,7 +49,7 @@ flowchart LR
   TMP --> WKR["workflow-worker-ts<br/>Durable Workflows & Activities"]
   WKR -->|"内部 HTTP (先落库后报完成)"| API
 
-  API --> MYSQL["MySQL 8.0 (vibe_blog)<br/>本地开发可选 SQLite"]
+  API --> MYSQL["MySQL 8.0 (knowflow)<br/>本地开发可选 SQLite"]
   API --> REDIS["Redis 7 (Streams / 限流)"]
   API --> OBJ["对象存储<br/>本地目录 / OSS"]
   API --> IDX["Chroma + Elasticsearch<br/>向量 / BM25 / 图片索引"]
@@ -105,7 +105,7 @@ Compose 默认编排：`mysql`、`redis`、`chroma`、`elasticsearch`、`backend
 ```bash
 # 1. 克隆仓库
 git clone https://github.com/fuan1320770-star/vibe-blog.git
-cd vibe-blog
+cd knowflow
 
 # 2. 安装 Python 与前端依赖
 python -m venv .venv

@@ -35,7 +35,7 @@ def _env(name: str, default: str = "") -> str:
 
 
 def _state_secret() -> str:
-    return _env("SSO_STATE_SECRET") or _env("USER_TOKEN_SECRET") or _env("SECRET_KEY") or "vibe-blog-sso-dev-secret"
+    return _env("SSO_STATE_SECRET") or _env("USER_TOKEN_SECRET") or _env("SECRET_KEY") or "knowflow-sso-dev-secret"
 
 
 def create_state(payload: Dict[str, Any], ttl_seconds: int = 600) -> str:

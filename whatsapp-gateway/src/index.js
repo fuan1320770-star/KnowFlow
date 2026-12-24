@@ -1,10 +1,10 @@
 /**
- * vibe-blog WhatsApp Gateway
+ * knowflow WhatsApp Gateway
  *
- * 轻量级 WhatsApp 网关，直接将消息路由到 vibe-blog 对话式写作 API。
+ * 轻量级 WhatsApp 网关，直接将消息路由到 knowflow 对话式写作 API。
  * 不依赖 NanoClaw，不需要 Container/Agent/IPC。
  *
- * 架构：WhatsApp ←→ Gateway ←→ vibe-blog /api/chat/*
+ * 架构：WhatsApp ←→ Gateway ←→ knowflow /api/chat/*
  */
 import fs from 'fs';
 import path from 'path';
@@ -21,7 +21,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const AUTH_DIR = path.resolve(__dirname, '..', 'store', 'auth');
 const SESSIONS_FILE = path.resolve(__dirname, '..', 'store', 'sessions.json');
 
-const VIBE_BLOG_URL = process.env.VIBE_BLOG_URL || 'http://localhost:5001';
+const KNOWFLOW_URL = process.env.KNOWFLOW_URL || 'http://localhost:5001';
 const LOG_LEVEL = process.env.LOG_LEVEL || 'info';
 
 const logger = pino({
@@ -51,10 +51,10 @@ function saveSessions() {
   fs.writeFileSync(SESSIONS_FILE, JSON.stringify(chatSessions, null, 2));
 }
 
-// ========== vibe-blog API 调用 ==========
+// ========== knowflow API 调用 ==========
 
 async function callApi(method, apiPath, userId, body) {
-  const url = `${VIBE_BLOG_URL}${apiPath}`;
+  const url = `${KNOWFLOW_URL}${apiPath}`;
   const headers = { 'Content-Type': 'application/json' };
   if (userId) headers['X-User-Id'] = userId;
 
@@ -124,7 +124,7 @@ function parseIntent(text) {
   return { action: 'auto', text: t };
 }
 
-const HELP_TEXT = `📝 *vibe-blog 对话式写作*
+const HELP_TEXT = `📝 *knowflow 对话式写作*
 
 指令：
 • *写 <主题>* — 一键生成完整博客
@@ -415,7 +415,7 @@ async function connectWhatsApp() {
     },
     printQRInTerminal: false,
     logger: waLogger,
-    browser: ['VibeBlog', 'Chrome', '1.0.0'],
+    browser: ['KnowFlow', 'Chrome', '1.0.0'],
   });
 
   sock.ev.on('connection.update', (update) => {
@@ -490,7 +490,7 @@ async function connectWhatsApp() {
 // ========== 启动 ==========
 
 async function main() {
-  logger.info({ vibeBlogUrl: VIBE_BLOG_URL }, 'vibe-blog WhatsApp Gateway 启动');
+  logger.info({ knowFlowUrl: KNOWFLOW_URL }, 'knowflow WhatsApp Gateway 启动');
   loadSessions();
   await connectWhatsApp();
 }

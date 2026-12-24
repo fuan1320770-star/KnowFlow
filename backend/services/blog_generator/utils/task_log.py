@@ -138,8 +138,8 @@ class BlogTaskLog:
         elif os.environ.get("BLOG_LOGS_DIR"):
             base_logs_dir = os.environ["BLOG_LOGS_DIR"]
         else:
-            # 统一使用 vibe-blog/logs/blog_tasks 目录（与 logging_config.py / 启动脚本一致）
-            # task_log.py → utils/ → blog_generator/ → services/ → backend/ → vibe-blog/
+            # 统一使用 knowflow/logs/blog_tasks 目录（与 logging_config.py / 启动脚本一致）
+            # task_log.py → utils/ → blog_generator/ → services/ → backend/ → knowflow/
             project_root = Path(__file__).resolve().parent.parent.parent.parent.parent
             base_logs_dir = str(project_root / "logs" / "blog_tasks")
         task_dir = Path(base_logs_dir) / self.task_id

@@ -61,7 +61,7 @@ Insert it after `"narrative_role"` and before `"target_words"`.
 
 **Step 3: Verify template renders**
 
-Run: `cd /Users/coyote-ll/Documents/git/AiSlide/vibe-blog/backend && python -c "from infrastructure.prompts import get_prompt_manager; pm = get_prompt_manager(); print(len(pm.render_planner(topic='test', article_type='tutorial')))"`
+Run: `cd /Users/coyote-ll/Documents/git/AiSlide/knowflow/backend && python -c "from infrastructure.prompts import get_prompt_manager; pm = get_prompt_manager(); print(len(pm.render_planner(topic='test', article_type='tutorial')))"`
 
 Expected: A number (no errors).
 
@@ -385,14 +385,14 @@ Pass it to `self.assemble(..., search_results=search_results)`.
 **Step 1: Start backend**
 
 ```bash
-cd /Users/coyote-ll/Documents/git/AiSlide/vibe-blog/backend
+cd /Users/coyote-ll/Documents/git/AiSlide/knowflow/backend
 # Start the backend server (if not already running)
 ```
 
 **Step 2: Save baseline (before changes)**
 
 ```bash
-cd /Users/coyote-ll/Documents/git/AiSlide/vibe-blog/backend
+cd /Users/coyote-ll/Documents/git/AiSlide/knowflow/backend
 python tests/test_54_55_ab_quality_eval.py --save-baseline
 ```
 

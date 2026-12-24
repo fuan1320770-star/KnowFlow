@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 
 export const useThemeStore = defineStore('theme', () => {
   // 从 localStorage 读取初始值
-  const savedTheme = localStorage.getItem('vibe-blog-theme')
+  const savedTheme = localStorage.getItem('knowflow-theme')
   const isDark = ref(savedTheme === 'dark')
 
   // 同步 dark-mode class 到 <html> 元素
@@ -14,7 +14,7 @@ export const useThemeStore = defineStore('theme', () => {
     } else {
       root.classList.remove('dark-mode', 'dark')
     }
-    localStorage.setItem('vibe-blog-theme', dark ? 'dark' : 'light')
+    localStorage.setItem('knowflow-theme', dark ? 'dark' : 'light')
   }
 
   // 初始化时同步一次

@@ -3,7 +3,7 @@ SQLite -> MySQL 一次性数据迁移脚本。
 
 用法（在 backend 目录）：
     # 1) 迁移全部 SQLite 库到 MySQL（数据库需预先建好，库内表由应用启动时自动创建）
-    python scripts/migrate_sqlite_to_mysql.py --mysql-url mysql+pymysql://vb:vbpass@127.0.0.1:3306/vibe_blog
+    python scripts/migrate_sqlite_to_mysql.py --mysql-url mysql+pymysql://vb:vbpass@127.0.0.1:3306/knowflow
 
     # 2) 只迁移单个库文件（可重复执行：幂等 upsert，按主键覆盖）
     python scripts/migrate_sqlite_to_mysql.py --mysql-url ... --sqlite backend/data/banana_blog.db

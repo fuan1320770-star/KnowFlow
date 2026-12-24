@@ -62,7 +62,7 @@ class ToolRegistry:
         """从 YAML 文件加载工具配置"""
         if config_path is None:
             config_path = self._config_path or os.environ.get(
-                "VIBE_BLOG_TOOL_CONFIG",
+                "KNOWFLOW_TOOL_CONFIG",
                 os.path.join(
                     os.path.dirname(__file__), "..", "..", "..", "tool_config.yaml"
                 ),

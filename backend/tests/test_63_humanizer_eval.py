@@ -2,7 +2,7 @@
 """
 [需求点 63] Humanizer Agent 去 AI 味 — LLM-as-Judge 特性验收
 
-对齐方案文档：vibe-blog-plan-方案/63.02.需求文档.md
+对齐方案文档：knowflow-plan-方案/63.02.需求文档.md
 
 验证逻辑：
   1. 准备一段典型的 AI 味文本（含已知 AI 写作痕迹）

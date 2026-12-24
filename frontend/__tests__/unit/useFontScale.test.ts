@@ -15,7 +15,7 @@ describe('useFontScale', () => {
   })
 
   it('restores scale from localStorage', () => {
-    localStorage.setItem('vibe-blog-font-scale', '1.2')
+    localStorage.setItem('knowflow-font-scale', '1.2')
     const { fontScale } = useFontScale()
     expect(fontScale.value).toBe(1.2)
   })
@@ -97,6 +97,6 @@ describe('useFontScale', () => {
   it('persists to localStorage', () => {
     const { setFontScale } = useFontScale()
     setFontScale(1.15)
-    expect(localStorage.getItem('vibe-blog-font-scale')).toBe('1.15')
+    expect(localStorage.getItem('knowflow-font-scale')).toBe('1.15')
   })
 })

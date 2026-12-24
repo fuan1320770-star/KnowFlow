@@ -1,7 +1,7 @@
 {
-  "name": "vibe-blog-whatsapp-gateway",
+  "name": "knowflow-whatsapp-gateway",
   "version": "1.0.0",
-  "description": "Lightweight WhatsApp gateway for vibe-blog conversational writing",
+  "description": "Lightweight WhatsApp gateway for knowflow conversational writing",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
