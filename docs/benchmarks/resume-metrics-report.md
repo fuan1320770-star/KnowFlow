@@ -408,7 +408,7 @@
 
 ## 8. 简历最终措辞（按 2026-12-25 再审结果精简）
 
-原则：只保留**有直接实测数字支撑**的占位符；弱项（并发提交规模/延迟）、无实测支撑项（恢复后「Token 成本降 `[T2]%`」——基准只测了 LLM 调用次数 6→3 即 50%，未计量 token）、已被证伪项（「无答案拒答准确率 100%」——`no_answer_label_accuracy=1.0` 只是检查负样本标注为空（5 条 0 字段），未把负样本送入问答拒答链路）从简历句子里删去，面试时作为「已发现待修项」口述。数字均来自 §2–§5 的同名 JSON 字段，并在句尾带环境口径。
+原则：只保留**有直接实测数字支撑**的占位符；弱项（并发提交规模/延迟）、无实测支撑项（恢复后「Token 成本降 `[T2]%`」——基准只测了 LLM 调用次数 6→3 即 50%，未计量 token）、已被证伪项（「无答案拒答准确率 100%」——原 `no_answer_label_accuracy=1.0` 只是检查负样本标注为空（5 条 0 字段），未把负样本送入问答拒答链路；2026-12-25 补 `backend/eval/run_refusal_eval.py` 实跑 5 条负样本：默认阈值 `RAG_NO_ANSWER_THRESHOLD=0.008` 下拒答 **0/5**（负样本 max RRF 0.0164–0.0386，正例 0/115 误拒），阈值升到拒全 5 条负样本需 0.038617，此时正例误拒 93/115，单阈值 RRF 无法区分正负样本，见 §9）从简历句子里删去，面试时作为「已发现待修项」口述。数字均来自 §2–§5 的同名 JSON 字段，并在句尾带环境口径。
 
 **1. 持久化多 Agent 编排与记忆**
 > 针对长文档协作在审批等待或重启时易丢状态、重试易重复写入及跨会话丢偏好的问题，设计长周期审批编排，业务产物先落库再推进工作流状态并配合幂等防重；构建跨会话长短期记忆与时间衰减召回（`eviction_score=confidence×0.5^(age/half_life_days)`，默认 half-life 90 天）。6 章节并发写作中途 3 章节中断，重启续跑恢复 P95 **147.35 ms**（P50 125.93 ms；本地 SQLite + 假 LLM 隔离基准，3 次独立复跑 P95 154.13–272.31 ms），已完成章节重复执行 **0 次**；20 并发审批零脏写、同 request_id Signal 恰好 1 次；跨会话记忆召回评测 **Recall@5 98%**（50 用户 / 700 条 active 事实 / 100 查询，本地哈希 embedding），事实去重合并率 66.67%，热缓存命中 P95 12.52 ms。
@@ -417,10 +417,30 @@
 > 针对长耗时任务阻塞在线接口、单用户挤占资源及历史正文拖慢主库的问题，将 API 与独立 Worker 解耦，通过 Redis Streams 队列租约接管、单用户令牌桶限流与跨进程 SSE 续传保障高可用，并落地热/温/冷分层归档与无感回读。短租约（10 s）Worker 进程被强杀后新 Worker 经 XAUTOCLAIM 自动接管，接管耗时 P95 **10.56 s**（8/8 在途任务完成，attempts=2）；单用户超限 429 拦截率 50%–75%（均带 Retry-After）；1,000 条约 22 KB 长文归档 600 条后热表体积缩减 **60.42%**（VACUUM 后文件 59.19%），归档回读缓存命中 P95 0.684 ms、冷读 P95 14.30 ms、回读完整率 100%。（原并发提交 `[N]`/`[X]` 为 60 并发 / 20 用户本地回环基准，量级偏小，不作为简历主指标。）
 
 **3. 混合检索调优与幻觉控制**
-> 针对纯向量检索在代码、表格与专有名词上漏召回的问题，构建关键词（BM25）+ 向量混合召回、查询扩展（QE）、RRF 融合、Cross-Encoder 重排与父子上下文扩展链路，证据不足时强制拒答（`RAG_NO_ANSWER_THRESHOLD` + `NOT_FOUND` 校验）。仓库内置 120 条 Gold Query（15 文档 / 197 分块，115 正例 + 5 负例）离线评测：混合召回 + 查询扩展（RRF，bm25:vector=2.5:1）**Chunk Hit@5 97.4% / Document Hit@5 100% / MRR 0.886**（`backend/eval/gold_eval_qwen37_chroma.json`）；开启 Cross-Encoder 重排为 91.3% / 100% / 0.811（`backend/eval/gold_eval_qwen37_chroma_rerank.json`）；README 默认基线 59.1% / 52.3%，对照可见混合链路带来约 +38 pt 的 Chunk Hit@5 提升。注：线上重排版本 MRR 低于纯 RRF，面试若追问，需说明系该评测集上重排未带来增益所致。
+> 针对纯向量检索在代码、表格与专有名词上漏召回的问题，构建关键词（BM25）+ 向量混合召回、查询扩展（QE）、RRF 融合、Cross-Encoder 重排与父子上下文扩展链路；拒答路径含 `RAG_NO_ANSWER_THRESHOLD` 与 `NOT_FOUND` 引用校验，但离线实跑 5 条负样本在默认阈值下拒答 0/5（见 §9），故不在简历主句宣称拒答能力。仓库内置 120 条 Gold Query（15 文档 / 197 分块，115 正例 + 5 负例）离线评测：混合召回 + 查询扩展（RRF，bm25:vector=2.5:1）**Chunk Hit@5 97.4% / Document Hit@5 100% / MRR 0.886**（`backend/eval/gold_eval_qwen37_chroma.json`）；开启 Cross-Encoder 重排为 91.3% / 100% / 0.811（`backend/eval/gold_eval_qwen37_chroma_rerank.json`）；README 默认基线 59.1% / 52.3%，对照可见混合链路带来约 +38 pt 的 Chunk Hit@5 提升。注：线上重排版本 MRR 低于纯 RRF，面试若追问，需说明系该评测集上重排未带来增益所致。
 
 **4. 多租户权限隔离与组织联动**
 > 针对多用户文件缺少隔离、共享知识库权限治理及跨部门防越权问题，基于对象存储实现租户/用户/文档目录物理隔离，在检索前强制执行权限过滤（`list_accessible_documents` + metadata filter），打通企业 OIDC / 飞书 SSO 与组织架构增量同步，并在长任务恢复时动态复核成员身份。10 类入口 × 5 类越权（跨租户 / 跨部门 / 离职 / 调岗 / 角色权限不足）共 100 组对抗用例拦截率 **100%**；通讯录变更事件（如离职/调岗）触发撤权生效延迟 P95 **103.5 ms**（P50 65.8 ms，事件落库后下一次校验即拒绝；不含飞书事件投递网络时间）。注：另发现「未绑定空间（个人）任务跨租户可读 / 审批不校验空间 / 旧版 Python 发布引擎共享遗留登录态」等发现项，见 §5.4。
 
 **5. Agent 工具治理与网关防护（ToolGate）**
 > 针对 Agent 调用外部工具存在参数越权、凭据泄露及高危副作用失控的风险，建立统一工具契约与副作用分级审批，实现敏感身份与登录态的服务端静默隔离注入（`SilentInputResolver`），接入 ToolGate 工具网关按隔离 Session 执行策略阻断与全链路审计，并结合配置驱动的发布执行器实现低成本发布。100 组工具对抗用例拦截率 **99%**（未确认发布触发 25/25、enforce 模式高危调用阻断 25/25、跨用户登录态 25/25、伪造身份参数 24/25）；带 canary 凭据的请求经真实 TS 内容链路后**凭据进入 LLM Prompt 0 次**（7 条 Prompt 扫描）；ToolGate enforce 校验附加延迟 P95 **17.26 ms**（P50 3.53 ms，本地回环桩）；配置驱动发布 80/80 次全部成功且 **0 次 LLM 调用 = 100% 0-Token 发布**。注：仓库未实现 Stagehand/LLM 选择器缓存（`PUBLISH_STAGEHAND_ENABLED` 仅预留开关），故「选择器缓存沉淀/常态发布 0 Token」按配置驱动发布替代口径表述。
+
+---
+
+## 9. 拒答评测实跑（真正把 5 条负样本送入拒答链路，2026-12-25 补）
+
+脚本：`backend/eval/run_refusal_eval.py`；结果：`backend/eval/refusal_eval_results.json`；单测：`backend/tests/test_refusal_eval.py`（5 条）。
+背景：`run_gold_retrieval_eval.py` 的 `no_answer_label_accuracy=1.0` 只检查负样本 `relevant_document_ids` / `relevant_chunk_ids` 为空，从未把负样本送进问答链路。本脚本调用生产入口 `RetrievalPipelineService.retrieve()`（`/api/knowledge-base/query` 同一函数），读取 `gold_queries_aligned.jsonl` 的 5 条 `negative_case`（eval_111–115）与 115 条正例对照，记录每条 `no_answer` / `answer == "NOT_FOUND"` / `max_rrf_score`。
+
+**环境与语料口径**：离线确定性子集——`DB_BACKEND=sqlite`、`DOCUMENT_EMBEDDING_PROVIDER=local_hash`、`DOCUMENT_VECTOR_STORE=sqlite`（无 Chroma / 无 Elasticsearch / Cross-Encoder 关闭 / `RAG_GENERATION_DEFAULT_ENABLED=false` / 多模态与 HyDE 关闭 / 查询缓存关闭），`top_k=5`，查询重写保持默认开启。原始 15 文档语料 zip 不在仓库，脚本默认用 `chunk_manifest.csv`（334 块的布局与 id）+ `ragas_eval*.json` 中保存的 chunk 全文（`retrieved_contexts` / `reference_contexts`，184/334 块，冲突 0）重建临时 SQLite fixture：197 个可检索块中 184 块为全文、13 块退回 manifest 的 180 字符预览（137 个 parent 块不在检索范围，仅影响 `parent_content` 扩展），table/image 共 30 块的 `search_text` 用 parser 自带构造器重建；`--db-path` 可直接指向已用 `import_eval_corpus.py` 导入的库（只读复制，不改源文件，已验证两次运行结果一致）。嵌入是本地哈希、无 QE 标签扩展，正例对照的 Chunk Hit@5 在 fixture 上只有 25.2%（非 §8 的 97.4%，不可与 `gold_eval_qwen37_chroma.json` 的绝对分数对比），但 15 文档 / 197 块 / 正负例均在正常召回，足以检验拒答判定。
+
+| 项 | 实测 | 说明 |
+|---|---|---|
+| 5 条负样本拒答率（默认 `RAG_NO_ANSWER_THRESHOLD=0.008`） | **0/5 = 0%** | 5 条均返回 5 条 citations 且 `no_answer=false`、`answer != NOT_FOUND` |
+| 负样本最高 RRF 分数 | eval_111 **0.038206**、eval_112 **0.038351**、eval_113 **0.038616**、eval_114 **0.036244**、eval_115 **0.016393** | eval_115 仅向量路召回（无 BM25 命中），仍高于 0.008 |
+| 正例误拒率（对照） | **0/115** | 正例 115 条均返回答案 |
+| 正例最高 RRF 分数分布 | min **0.022951**、P5 0.03726、P10 0.037374、median 0.038095、P95 = max 0.039344 | 与负样本区间 0.0164–0.0386 大面积重叠 |
+| 阈值扫描（按记录的 `max_rrf_score` 解析重算） | 0.008–0.016：拒 0/5、误拒 0/115；0.02–0.036：拒 1/5、误拒 0→5/115；0.039：拒 5/5、误拒 97/115；0.04：拒 5/5、误拒 115/115 | 「零误拒下最多拒 1/5」（阈值 0.022951）；「拒全 5 条负样本需 0.038617，此时误拒 93/115」 |
+| 耗时 / 复现 | 单次约 18–34 s（含 fixture 构建）；连续两次复跑数字完全一致 | `.venv/Scripts/python.exe eval/run_refusal_eval.py`（默认输出 `backend/eval/refusal_eval_results.json`） |
+
+结论（如实）：在当前 RRF 分数口径下，**单一全局阈值无法区分负样本与正样本**——负样本最高 RRF 0.0386 与正例中位数 0.0381 重叠，默认阈值 0.008 实际上不会拒答任何一条；因此「无答案拒答准确率 100%」不成立（与 §8 删去该项一致）。若要在简历/面试中讲拒答，只能表述为「已实现基于阈值与 `NOT_FOUND` 校验的拒答开关，并已补齐真实评测脚本，实测发现该阈值默认值对 5 条负样本无效（0/5），根因是 RRF 分数区分度不足，待改进（如引入绝对相关度分数/重排置信度/LLM 证据判定）」。可改进方向（未实施，按「只完善测试、不修产品 bug」口径不改产品代码）：以向量余弦/重排分数作为拒答信号、在生成开启时用 LLM 回答 `NOT_FOUND` 作为第二道拒答、或在评测口径里把负样本的检索结果与 gold 证据无关作为结构化判据。

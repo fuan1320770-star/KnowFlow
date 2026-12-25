@@ -49,6 +49,28 @@ retrieval stack against the 15-document corpus.
    .\backend\.venv\Scripts\python.exe backend/eval/run_multimodal_eval.py
    ```
 
+8. Run the no-answer refusal evaluation (drives `RetrievalPipelineService.retrieve()`
+   with the 5 `negative_case` gold queries plus the 115 positive control queries):
+
+   ```powershell
+   .\backend\.venv\Scripts\python.exe backend/eval/run_refusal_eval.py
+   ```
+
+   - The original 15-document corpus zip is not in the repository, so by default the
+     script rebuilds a temp SQLite fixture from `chunk_manifest.csv` (layout) plus the
+     full chunk texts saved in `ragas_eval*.json` (`retrieved_contexts` /
+     `reference_contexts`); chunks missing there fall back to the manifest preview
+     (see `fixture` in the output JSON). Pass `--db-path <sqlite>` to use a DB where
+     the corpus was imported with `import_eval_corpus.py` instead (the file is copied
+     first, never written).
+   - It forces the offline stack (`local_hash` embeddings, SQLite vector scan, no
+     Elasticsearch / rerank / LLM generation, query cache off), records
+     `no_answer` / `NOT_FOUND` per query at `RAG_NO_ANSWER_THRESHOLD` (`--threshold`
+     overrides), and emits a threshold sweep recomputed from the recorded max RRF
+     scores. Output: `backend/eval/refusal_eval_results.json`.
+   - `no_answer_label_accuracy` from `run_gold_retrieval_eval.py` only checks that
+     negative rows have empty labels; this script is the actual refusal-path check.
+
 ## Notes
 
 - The original bundle contains image metadata placeholders. `generate_eval_images.py`
