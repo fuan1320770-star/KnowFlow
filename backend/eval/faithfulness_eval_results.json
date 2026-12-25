@@ -1,0 +1,3845 @@
+{
+  "summary": {
+    "top_k": 5,
+    "queries": 120,
+    "answers_evaluated": 115,
+    "refused": 5,
+    "skipped_negatives": 0,
+    "answers_with_sources_suffix": 115,
+    "answers_missing_sources_suffix": 0,
+    "claims_total": 2461,
+    "claims_supported_by_cited_chunk": 2461,
+    "claims_supported_by_any_result": 2461,
+    "claims_token_recall_ge_08": 2461,
+    "faithfulness_substring": 1.0,
+    "faithfulness_substring_any_result": 1.0,
+    "faithfulness_token_overlap_proxy": 1.0,
+    "citation_ids_total": 345,
+    "citation_ids_legal": 345,
+    "citation_ids_illegal": 0,
+    "citation_id_accuracy": 1.0,
+    "cited_content_aligned": 345,
+    "citation_content_alignment": 1.0,
+    "elapsed_seconds": 16.91,
+    "generation": "extractive",
+    "answerability_option": null
+  },
+  "answers": [
+    {
+      "id": "eval_001",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_002",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_003",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_004",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_005",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_006",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_007",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_008",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_009",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_010",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_011",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_012",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_013",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_014",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_015",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_016",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_017",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_018",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_019",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_020",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_021",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_022",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_023",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_024",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_025",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_026",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_027",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_028",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1405,
+      "claims": 31,
+      "claims_supported_by_cited": 31,
+      "claims_supported_by_any_result": 31,
+      "claims_token_recall_ge_08": 31,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_chroma_vector_store_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_029",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 716,
+      "claims": 17,
+      "claims_supported_by_cited": 17,
+      "claims_supported_by_any_result": 17,
+      "claims_token_recall_ge_08": 17,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_multimodal_retrieval_1"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_030",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 716,
+      "claims": 17,
+      "claims_supported_by_cited": 17,
+      "claims_supported_by_any_result": 17,
+      "claims_token_recall_ge_08": 17,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_multimodal_retrieval_1"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_031",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 716,
+      "claims": 17,
+      "claims_supported_by_cited": 17,
+      "claims_supported_by_any_result": 17,
+      "claims_token_recall_ge_08": 17,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_multimodal_retrieval_1"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_032",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 716,
+      "claims": 17,
+      "claims_supported_by_cited": 17,
+      "claims_supported_by_any_result": 17,
+      "claims_token_recall_ge_08": 17,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_multimodal_retrieval_1"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_033",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 716,
+      "claims": 17,
+      "claims_supported_by_cited": 17,
+      "claims_supported_by_any_result": 17,
+      "claims_token_recall_ge_08": 17,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_multimodal_retrieval_1"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_034",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 716,
+      "claims": 17,
+      "claims_supported_by_cited": 17,
+      "claims_supported_by_any_result": 17,
+      "claims_token_recall_ge_08": 17,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_multimodal_retrieval_1"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_035",
+      "category": "text",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 716,
+      "claims": 17,
+      "claims_supported_by_cited": 17,
+      "claims_supported_by_any_result": 17,
+      "claims_token_recall_ge_08": 17,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_multimodal_retrieval_1"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_036",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_037",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_038",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_039",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_040",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_041",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_042",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_043",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_044",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_045",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_046",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_047",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_048",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 774,
+      "claims": 20,
+      "claims_supported_by_cited": 20,
+      "claims_supported_by_any_result": 20,
+      "claims_token_recall_ge_08": 20,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_rag_retrieval_pipeline_17"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_049",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 774,
+      "claims": 20,
+      "claims_supported_by_cited": 20,
+      "claims_supported_by_any_result": 20,
+      "claims_token_recall_ge_08": 20,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_rag_retrieval_pipeline_17"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_050",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_051",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_052",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_053",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_054",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_055",
+      "category": "code",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_056",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_057",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_058",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_059",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_060",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_061",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_062",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_rag_evaluation_metrics_18"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_063",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 865,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_rag_evaluation_metrics_14"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_064",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_065",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_066",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_067",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_068",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_069",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_070",
+      "category": "table",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 758,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_071",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1352,
+      "claims": 33,
+      "claims_supported_by_cited": 33,
+      "claims_supported_by_any_result": 33,
+      "claims_token_recall_ge_08": 33,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_bm25_sparse_retrieval_15"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_072",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1142,
+      "claims": 27,
+      "claims_supported_by_cited": 27,
+      "claims_supported_by_any_result": 27,
+      "claims_token_recall_ge_08": 27,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_multimodal_retrieval_12"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_073",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1142,
+      "claims": 27,
+      "claims_supported_by_cited": 27,
+      "claims_supported_by_any_result": 27,
+      "claims_token_recall_ge_08": 27,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_multimodal_retrieval_12"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_074",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1337,
+      "claims": 35,
+      "claims_supported_by_cited": 35,
+      "claims_supported_by_any_result": 35,
+      "claims_token_recall_ge_08": 35,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_table_chunking_qa_15",
+        "chunk_doc_table_chunking_qa_16"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_075",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1142,
+      "claims": 27,
+      "claims_supported_by_cited": 27,
+      "claims_supported_by_any_result": 27,
+      "claims_token_recall_ge_08": 27,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_multimodal_retrieval_12"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_076",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1117,
+      "claims": 25,
+      "claims_supported_by_cited": 25,
+      "claims_supported_by_any_result": 25,
+      "claims_token_recall_ge_08": 25,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_multimodal_retrieval_5",
+        "chunk_doc_multimodal_retrieval_12"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_077",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1117,
+      "claims": 25,
+      "claims_supported_by_cited": 25,
+      "claims_supported_by_any_result": 25,
+      "claims_token_recall_ge_08": 25,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_multimodal_retrieval_12",
+        "chunk_doc_multimodal_retrieval_5"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_078",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1028,
+      "claims": 28,
+      "claims_supported_by_cited": 28,
+      "claims_supported_by_any_result": 28,
+      "claims_token_recall_ge_08": 28,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_rag_evaluation_metrics_18"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_079",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1098,
+      "claims": 27,
+      "claims_supported_by_cited": 27,
+      "claims_supported_by_any_result": 27,
+      "claims_token_recall_ge_08": 27,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_embedding_retrieval_16",
+        "chunk_doc_rag_evaluation_metrics_17"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_080",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1142,
+      "claims": 27,
+      "claims_supported_by_cited": 27,
+      "claims_supported_by_any_result": 27,
+      "claims_token_recall_ge_08": 27,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_multimodal_retrieval_12"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_081",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1142,
+      "claims": 27,
+      "claims_supported_by_cited": 27,
+      "claims_supported_by_any_result": 27,
+      "claims_token_recall_ge_08": 27,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_multimodal_retrieval_12"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_082",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1161,
+      "claims": 28,
+      "claims_supported_by_cited": 28,
+      "claims_supported_by_any_result": 28,
+      "claims_token_recall_ge_08": 28,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_table_chunking_qa_16",
+        "chunk_doc_rag_evaluation_metrics_17"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_083",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1142,
+      "claims": 27,
+      "claims_supported_by_cited": 27,
+      "claims_supported_by_any_result": 27,
+      "claims_token_recall_ge_08": 27,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_multimodal_retrieval_12"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_084",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1142,
+      "claims": 27,
+      "claims_supported_by_cited": 27,
+      "claims_supported_by_any_result": 27,
+      "claims_token_recall_ge_08": 27,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_multimodal_retrieval_12"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_085",
+      "category": "image",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1352,
+      "claims": 33,
+      "claims_supported_by_cited": 33,
+      "claims_supported_by_any_result": 33,
+      "claims_token_recall_ge_08": 33,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_15",
+        "chunk_doc_rag_evaluation_metrics_17",
+        "chunk_doc_bm25_sparse_retrieval_15"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_086",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 563,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_1",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_087",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 563,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_1",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_088",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 563,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_1",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_089",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 563,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_1",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_090",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 563,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_1",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_091",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 563,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_1",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_092",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 563,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_1",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_093",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 563,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_1",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_094",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 563,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_1",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_095",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 563,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_1",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_markdown_chunking_strategy_20"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_096",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 520,
+      "claims": 12,
+      "claims_supported_by_cited": 12,
+      "claims_supported_by_any_result": 12,
+      "claims_token_recall_ge_08": 12,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_5",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_chroma_vector_store_1"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_097",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 520,
+      "claims": 12,
+      "claims_supported_by_cited": 12,
+      "claims_supported_by_any_result": 12,
+      "claims_token_recall_ge_08": 12,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_5",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_chroma_vector_store_1"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_098",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 520,
+      "claims": 12,
+      "claims_supported_by_cited": 12,
+      "claims_supported_by_any_result": 12,
+      "claims_token_recall_ge_08": 12,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_5",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_chroma_vector_store_1"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_099",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 520,
+      "claims": 12,
+      "claims_supported_by_cited": 12,
+      "claims_supported_by_any_result": 12,
+      "claims_token_recall_ge_08": 12,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_5",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_chroma_vector_store_1"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_100",
+      "category": "parent_child",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 520,
+      "claims": 12,
+      "claims_supported_by_cited": 12,
+      "claims_supported_by_any_result": 12,
+      "claims_token_recall_ge_08": 12,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_5",
+        "chunk_doc_markdown_chunking_strategy_17",
+        "chunk_doc_chroma_vector_store_1"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_101",
+      "category": "document_recall",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 712,
+      "claims": 10,
+      "claims_supported_by_cited": 10,
+      "claims_supported_by_any_result": 10,
+      "claims_token_recall_ge_08": 10,
+      "cited_ids": [
+        "chunk_doc_rag_evaluation_metrics_24",
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_rag_evaluation_metrics_21"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_102",
+      "category": "document_recall",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1435,
+      "claims": 27,
+      "claims_supported_by_cited": 27,
+      "claims_supported_by_any_result": 27,
+      "claims_token_recall_ge_08": 27,
+      "cited_ids": [
+        "chunk_doc_rag_retrieval_pipeline_23",
+        "chunk_doc_rag_retrieval_pipeline_20",
+        "chunk_doc_chroma_vector_store_15"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_103",
+      "category": "document_recall",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 684,
+      "claims": 9,
+      "claims_supported_by_cited": 9,
+      "claims_supported_by_any_result": 9,
+      "claims_token_recall_ge_08": 9,
+      "cited_ids": [
+        "chunk_doc_sqlite_chunk_storage_12",
+        "chunk_doc_sqlite_chunk_storage_3",
+        "chunk_doc_sqlite_chunk_storage_5"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_104",
+      "category": "document_recall",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 940,
+      "claims": 15,
+      "claims_supported_by_cited": 15,
+      "claims_supported_by_any_result": 15,
+      "claims_token_recall_ge_08": 15,
+      "cited_ids": [
+        "chunk_doc_multimodal_retrieval_21",
+        "chunk_doc_langgraph_blog_agent_12",
+        "chunk_doc_pdf_markdown_parser_12"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_105",
+      "category": "document_recall",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 504,
+      "claims": 8,
+      "claims_supported_by_cited": 8,
+      "claims_supported_by_any_result": 8,
+      "claims_token_recall_ge_08": 8,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_18",
+        "chunk_doc_pdf_markdown_parser_3",
+        "chunk_doc_pdf_markdown_parser_21"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_106",
+      "category": "document_recall",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 998,
+      "claims": 18,
+      "claims_supported_by_cited": 18,
+      "claims_supported_by_any_result": 18,
+      "claims_token_recall_ge_08": 18,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_12",
+        "chunk_doc_multimodal_retrieval_12",
+        "chunk_doc_chroma_vector_store_12"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_107",
+      "category": "document_recall",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 1025,
+      "claims": 26,
+      "claims_supported_by_cited": 26,
+      "claims_supported_by_any_result": 26,
+      "claims_token_recall_ge_08": 26,
+      "cited_ids": [
+        "chunk_doc_sse_flask_streaming_15",
+        "chunk_doc_sse_flask_streaming_16",
+        "chunk_doc_python_ast_chunking_12"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_108",
+      "category": "document_recall",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 445,
+      "claims": 8,
+      "claims_supported_by_cited": 8,
+      "claims_supported_by_any_result": 8,
+      "claims_token_recall_ge_08": 8,
+      "cited_ids": [
+        "chunk_doc_python_ast_chunking_21",
+        "chunk_doc_python_ast_chunking_18",
+        "chunk_doc_python_ast_chunking_3"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_109",
+      "category": "document_recall",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 933,
+      "claims": 24,
+      "claims_supported_by_cited": 24,
+      "claims_supported_by_any_result": 24,
+      "claims_token_recall_ge_08": 24,
+      "cited_ids": [
+        "chunk_doc_sse_flask_streaming_16",
+        "chunk_doc_sse_flask_streaming_15",
+        "chunk_doc_sse_flask_streaming_21"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_110",
+      "category": "document_recall",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 875,
+      "claims": 15,
+      "claims_supported_by_cited": 15,
+      "claims_supported_by_any_result": 15,
+      "claims_token_recall_ge_08": 15,
+      "cited_ids": [
+        "chunk_doc_langgraph_blog_agent_12",
+        "chunk_doc_langgraph_blog_agent_24",
+        "chunk_doc_langgraph_blog_agent_18"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_111",
+      "category": "no_answer",
+      "negative_case": true,
+      "refused": true,
+      "answer_length": 9,
+      "claims": 0,
+      "claims_supported_by_cited": 0,
+      "claims_supported_by_any_result": 0,
+      "claims_token_recall_ge_08": 0,
+      "cited_ids": [],
+      "legal_ids": 0,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 0,
+      "has_sources_suffix": false
+    },
+    {
+      "id": "eval_112",
+      "category": "no_answer",
+      "negative_case": true,
+      "refused": true,
+      "answer_length": 9,
+      "claims": 0,
+      "claims_supported_by_cited": 0,
+      "claims_supported_by_any_result": 0,
+      "claims_token_recall_ge_08": 0,
+      "cited_ids": [],
+      "legal_ids": 0,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 0,
+      "has_sources_suffix": false
+    },
+    {
+      "id": "eval_113",
+      "category": "no_answer",
+      "negative_case": true,
+      "refused": true,
+      "answer_length": 9,
+      "claims": 0,
+      "claims_supported_by_cited": 0,
+      "claims_supported_by_any_result": 0,
+      "claims_token_recall_ge_08": 0,
+      "cited_ids": [],
+      "legal_ids": 0,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 0,
+      "has_sources_suffix": false
+    },
+    {
+      "id": "eval_114",
+      "category": "no_answer",
+      "negative_case": true,
+      "refused": true,
+      "answer_length": 9,
+      "claims": 0,
+      "claims_supported_by_cited": 0,
+      "claims_supported_by_any_result": 0,
+      "claims_token_recall_ge_08": 0,
+      "cited_ids": [],
+      "legal_ids": 0,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 0,
+      "has_sources_suffix": false
+    },
+    {
+      "id": "eval_115",
+      "category": "no_answer",
+      "negative_case": true,
+      "refused": true,
+      "answer_length": 9,
+      "claims": 0,
+      "claims_supported_by_cited": 0,
+      "claims_supported_by_any_result": 0,
+      "claims_token_recall_ge_08": 0,
+      "cited_ids": [],
+      "legal_ids": 0,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 0,
+      "has_sources_suffix": false
+    },
+    {
+      "id": "eval_116",
+      "category": "generation_topic",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 534,
+      "claims": 15,
+      "claims_supported_by_cited": 15,
+      "claims_supported_by_any_result": 15,
+      "claims_token_recall_ge_08": 15,
+      "cited_ids": [
+        "chunk_doc_embedding_retrieval_1",
+        "chunk_doc_bm25_sparse_retrieval_1",
+        "chunk_doc_pdf_markdown_parser_21"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_117",
+      "category": "generation_topic",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 450,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_pdf_markdown_parser_1",
+        "chunk_doc_markdown_chunking_strategy_1",
+        "chunk_doc_pdf_markdown_parser_3"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_118",
+      "category": "generation_topic",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 614,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_langgraph_blog_agent_1",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_pdf_markdown_parser_18"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_119",
+      "category": "generation_topic",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 616,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_multimodal_retrieval_1",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_pdf_markdown_parser_18"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    },
+    {
+      "id": "eval_120",
+      "category": "generation_topic",
+      "negative_case": false,
+      "refused": false,
+      "answer_length": 628,
+      "claims": 13,
+      "claims_supported_by_cited": 13,
+      "claims_supported_by_any_result": 13,
+      "claims_token_recall_ge_08": 13,
+      "cited_ids": [
+        "chunk_doc_sqlite_chunk_storage_1",
+        "chunk_doc_pdf_markdown_parser_21",
+        "chunk_doc_pdf_markdown_parser_18"
+      ],
+      "legal_ids": 3,
+      "illegal_ids": [],
+      "cited_content_aligned_with_body": 3,
+      "has_sources_suffix": true
+    }
+  ],
+  "claims": [
+    {
+      "id": "eval_001",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "def hit_at_k(ranked_ids, relevant_ids, k):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "return int(any(item in relevant_ids for item in ranked_ids[:k]))",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "class VectorStoreClient:",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "def __init__(self, chroma_client, collection_name, embedding_fn):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "self.client = chroma_client",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "self.collection = chroma_client.get_or_create_collection(collection_name)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "self.embedding_fn = embedding_fn",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "def add_documents(self, chunks):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "self.collection.add(",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "ids=[c[\"chunk_id\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "documents=[c[\"text\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "metadatas=[{",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "\"document_id\": c[\"document_id\"],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "\"chunk_id\": c[\"chunk_id\"],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "\"content_type\": c[\"content_type\"]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "} for c in chunks]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": ")",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "def search(self, query, top_k=10, where=None):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "embedding = self.embedding_fn(query)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "return self.collection.query(query_embeddings=[embedding], n_results=top_k, where=where)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "def normalize_table_chunk(markdown_table):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "lines = [line for line in markdown_table.splitlines() if line.strip()]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "header = [c.strip() for c in lines[0].strip(\"|\").split(\"|\")]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "rows = [[c.strip() for c in line.strip(\"|\").split(\"|\")] for line in lines[2:]]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "return attach_table_header(rows, header)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_001",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "def hit_at_k(ranked_ids, relevant_ids, k):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "return int(any(item in relevant_ids for item in ranked_ids[:k]))",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "class VectorStoreClient:",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "def __init__(self, chroma_client, collection_name, embedding_fn):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "self.client = chroma_client",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "self.collection = chroma_client.get_or_create_collection(collection_name)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "self.embedding_fn = embedding_fn",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "def add_documents(self, chunks):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "self.collection.add(",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "ids=[c[\"chunk_id\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "documents=[c[\"text\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "metadatas=[{",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "\"document_id\": c[\"document_id\"],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "\"chunk_id\": c[\"chunk_id\"],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "\"content_type\": c[\"content_type\"]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "} for c in chunks]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": ")",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "def search(self, query, top_k=10, where=None):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "embedding = self.embedding_fn(query)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "return self.collection.query(query_embeddings=[embedding], n_results=top_k, where=where)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "def normalize_table_chunk(markdown_table):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "lines = [line for line in markdown_table.splitlines() if line.strip()]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "header = [c.strip() for c in lines[0].strip(\"|\").split(\"|\")]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "rows = [[c.strip() for c in line.strip(\"|\").split(\"|\")] for line in lines[2:]]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "return attach_table_header(rows, header)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_002",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "def hit_at_k(ranked_ids, relevant_ids, k):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "return int(any(item in relevant_ids for item in ranked_ids[:k]))",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "class VectorStoreClient:",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "def __init__(self, chroma_client, collection_name, embedding_fn):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "self.client = chroma_client",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "self.collection = chroma_client.get_or_create_collection(collection_name)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "self.embedding_fn = embedding_fn",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "def add_documents(self, chunks):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "self.collection.add(",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "ids=[c[\"chunk_id\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "documents=[c[\"text\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "metadatas=[{",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "\"document_id\": c[\"document_id\"],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "\"chunk_id\": c[\"chunk_id\"],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "\"content_type\": c[\"content_type\"]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "} for c in chunks]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": ")",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "def search(self, query, top_k=10, where=None):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "embedding = self.embedding_fn(query)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "return self.collection.query(query_embeddings=[embedding], n_results=top_k, where=where)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "def normalize_table_chunk(markdown_table):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "lines = [line for line in markdown_table.splitlines() if line.strip()]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "header = [c.strip() for c in lines[0].strip(\"|\").split(\"|\")]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "rows = [[c.strip() for c in line.strip(\"|\").split(\"|\")] for line in lines[2:]]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "return attach_table_header(rows, header)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_003",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "def hit_at_k(ranked_ids, relevant_ids, k):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "return int(any(item in relevant_ids for item in ranked_ids[:k]))",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "class VectorStoreClient:",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "def __init__(self, chroma_client, collection_name, embedding_fn):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "self.client = chroma_client",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "self.collection = chroma_client.get_or_create_collection(collection_name)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "self.embedding_fn = embedding_fn",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "def add_documents(self, chunks):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "self.collection.add(",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "ids=[c[\"chunk_id\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "documents=[c[\"text\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "metadatas=[{",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "\"document_id\": c[\"document_id\"],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "\"chunk_id\": c[\"chunk_id\"],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "\"content_type\": c[\"content_type\"]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "} for c in chunks]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": ")",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "def search(self, query, top_k=10, where=None):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "embedding = self.embedding_fn(query)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "return self.collection.query(query_embeddings=[embedding], n_results=top_k, where=where)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "def normalize_table_chunk(markdown_table):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "lines = [line for line in markdown_table.splitlines() if line.strip()]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "header = [c.strip() for c in lines[0].strip(\"|\").split(\"|\")]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "rows = [[c.strip() for c in line.strip(\"|\").split(\"|\")] for line in lines[2:]]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "return attach_table_header(rows, header)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_004",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "def hit_at_k(ranked_ids, relevant_ids, k):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "return int(any(item in relevant_ids for item in ranked_ids[:k]))",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "class VectorStoreClient:",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "def __init__(self, chroma_client, collection_name, embedding_fn):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "self.client = chroma_client",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "self.collection = chroma_client.get_or_create_collection(collection_name)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "self.embedding_fn = embedding_fn",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "def add_documents(self, chunks):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "self.collection.add(",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "ids=[c[\"chunk_id\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "documents=[c[\"text\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "metadatas=[{",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "\"document_id\": c[\"document_id\"],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "\"chunk_id\": c[\"chunk_id\"],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "\"content_type\": c[\"content_type\"]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "} for c in chunks]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": ")",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "def search(self, query, top_k=10, where=None):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "embedding = self.embedding_fn(query)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "return self.collection.query(query_embeddings=[embedding], n_results=top_k, where=where)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "def normalize_table_chunk(markdown_table):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "lines = [line for line in markdown_table.splitlines() if line.strip()]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "header = [c.strip() for c in lines[0].strip(\"|\").split(\"|\")]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "rows = [[c.strip() for c in line.strip(\"|\").split(\"|\")] for line in lines[2:]]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "return attach_table_header(rows, header)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_005",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "def hit_at_k(ranked_ids, relevant_ids, k):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "return int(any(item in relevant_ids for item in ranked_ids[:k]))",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "class VectorStoreClient:",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "def __init__(self, chroma_client, collection_name, embedding_fn):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "self.client = chroma_client",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "self.collection = chroma_client.get_or_create_collection(collection_name)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "self.embedding_fn = embedding_fn",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "def add_documents(self, chunks):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "self.collection.add(",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "ids=[c[\"chunk_id\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "documents=[c[\"text\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "metadatas=[{",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "\"document_id\": c[\"document_id\"],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "\"chunk_id\": c[\"chunk_id\"],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "\"content_type\": c[\"content_type\"]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "} for c in chunks]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": ")",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "def search(self, query, top_k=10, where=None):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "embedding = self.embedding_fn(query)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "return self.collection.query(query_embeddings=[embedding], n_results=top_k, where=where)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "def normalize_table_chunk(markdown_table):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "lines = [line for line in markdown_table.splitlines() if line.strip()]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "header = [c.strip() for c in lines[0].strip(\"|\").split(\"|\")]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "rows = [[c.strip() for c in line.strip(\"|\").split(\"|\")] for line in lines[2:]]",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "return attach_table_header(rows, header)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_006",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "def hit_at_k(ranked_ids, relevant_ids, k):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "return int(any(item in relevant_ids for item in ranked_ids[:k]))",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "```",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "```python",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "class VectorStoreClient:",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "def __init__(self, chroma_client, collection_name, embedding_fn):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "self.client = chroma_client",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "self.collection = chroma_client.get_or_create_collection(collection_name)",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "self.embedding_fn = embedding_fn",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "def add_documents(self, chunks):",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "self.collection.add(",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "ids=[c[\"chunk_id\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    },
+    {
+      "id": "eval_007",
+      "claim": "documents=[c[\"text\"] for c in chunks],",
+      "supported_by_cited": true,
+      "supported_by_any_result": true,
+      "cited_token_recall": 1.0
+    }
+  ],
+  "nli_judge": {
+    "status": "SKIP",
+    "reasons": [
+      "no LLM available (OPENAI_API_KEY / GOOGLE_API_KEY not configured)",
+      "ragas not installed",
+      "transformers/torch not installed (no local NLI model)"
+    ],
+    "note": "Faithfulness reported here is deterministic substring/token-overlap against cited chunks; RAGAS-style LLM/NLI entailment judge did not run."
+  },
+  "generation_backend": {
+    "mode": "extractive",
+    "llm_available": false
+  },
+  "environment": {
+    "db_backend": "sqlite",
+    "embedding_provider": "local_hash",
+    "vector_store": "sqlite",
+    "generation_default_enabled": "false",
+    "answerability_default": "true"
+  },
+  "fixture": {
+    "source": "manifest+ragas_contexts",
+    "documents": 15,
+    "chunks_total": 334,
+    "retrievable_chunks": 197,
+    "content_from_ragas_contexts": 184,
+    "content_from_manifest_preview": 150,
+    "manifest_preview_truncated_chunks": 56,
+    "search_text_rebuilt": 30,
+    "ragas_context_conflicts": 0,
+    "ready_documents": 15,
+    "retrievable_chunks_in_db": 197
+  },
+  "queries_path": "D:\\Project\\knowflow\\backend\\eval\\gold_queries_aligned.jsonl"
+}

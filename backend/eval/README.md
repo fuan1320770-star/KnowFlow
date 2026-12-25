@@ -70,6 +70,28 @@ retrieval stack against the 15-document corpus.
      scores. Output: `backend/eval/refusal_eval_results.json`.
    - `no_answer_label_accuracy` from `run_gold_retrieval_eval.py` only checks that
      negative rows have empty labels; this script is the actual refusal-path check.
+   - `--mode threshold_only` (or `--no-answerability`) disables the pre-output
+     answerability gate to reproduce the pre-gate baseline (0/5 refused at
+     `RAG_NO_ANSWER_THRESHOLD=0.008`); the default `full` mode runs the pipeline
+     with the gate on (`RAG_ANSWERABILITY_DEFAULT_ENABLED=true`). The output JSON
+     records per-query `answerability.reasons` (missing entities / qualifiers /
+     term coverage), `requery_attempts` and latency stats.
+
+9. Run the faithfulness / citation-accuracy evaluation:
+
+   ```powershell
+   .\backend\.venv\Scripts\python.exe backend/eval/run_faithfulness_eval.py
+   ```
+
+   - Default `--generation extractive` evaluates the pipeline's default answer
+     (top-3 cited chunk text): every claim line is checked by normalized
+     substring match against its cited chunk, plus citation-id legality and
+     cited-content alignment. Output: `backend/eval/faithfulness_eval_results.json`.
+   - `--generation llm` enables `generate_answer` (needs a configured LLM) and
+     `--no-answerability` disables the gate to also answer the negative queries.
+   - An LLM/NLI entailment judge (RAGAS `Faithfulness` semantics) is reported as
+     `nli_judge.status = SKIP` with reasons when `ragas` / `transformers` / an
+     LLM key is unavailable — SKIP is not a pass.
 
 ## Notes
 

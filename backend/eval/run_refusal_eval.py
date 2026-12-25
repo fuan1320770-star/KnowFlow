@@ -12,6 +12,12 @@ read-only), the script rebuilds an isolated SQLite fixture from `chunk_manifest.
 (`retrieved_contexts` / `reference_contexts`); chunks missing from those files fall back to
 the manifest preview, and table/image `search_text` is rebuilt with the parser's own
 builders. Embeddings use the deterministic `local_hash` provider and no Chroma/ES/reranker.
+
+Modes:
+- `full` (default): the pipeline runs with its default settings (answerability gate on).
+  Records `no_answer` / `NOT_FOUND`, the gate's decision & reasons, requery attempts and latency.
+- `threshold_only`: disables the answerability gate (experiment A baseline) to measure
+  what the pure `RAG_NO_ANSWER_THRESHOLD` gate does on the same queries.
 """
 
 from __future__ import annotations
@@ -233,11 +239,18 @@ def _copy_sqlite_db(source: Path, target: Path) -> None:
         source_conn.close()
 
 
-def _score_query(pipeline: Any, item: Dict[str, Any], top_k: int) -> Dict[str, Any]:
+def _score_query(pipeline: Any, item: Dict[str, Any], top_k: int, options: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     principal = item.get("principal") if isinstance(item.get("principal"), dict) else {}
-    response = pipeline.retrieve(item["query"], principal, top_k=top_k, options={})
+    response = pipeline.retrieve(item["query"], principal, top_k=top_k, options=dict(options or {}))
     results = response.get("results") or []
-    max_rrf = max((float(result.get("rrf_score") or 0.0) for result in results), default=0.0)
+    trace = response.get("trace") or {}
+    gate = trace.get("answerability") if isinstance(trace.get("answerability"), dict) else None
+    if gate is not None and gate.get("enabled"):
+        max_rrf = float(gate.get("max_rrf_score") or 0.0)
+        candidate_count = gate.get("candidate_count", len(results))
+    else:
+        max_rrf = max((float(result.get("rrf_score") or 0.0) for result in results), default=0.0)
+        candidate_count = len(results)
     answer = (response.get("answer") or "").strip()
     answer_is_not_found = answer.upper() == "NOT_FOUND"
     refused = bool(response.get("no_answer")) or answer_is_not_found
@@ -262,13 +275,27 @@ def _score_query(pipeline: Any, item: Dict[str, Any], top_k: int) -> Dict[str, A
         "no_answer": bool(response.get("no_answer")),
         "answer_is_not_found": answer_is_not_found,
         "refused": refused,
+        "refused_by_answerability": bool(gate and gate.get("enabled") and gate.get("refused")),
+        "answerability": {
+            "answerable": gate.get("answerable"),
+            "reasons": gate.get("reasons", []),
+            "term_coverage": gate.get("term_coverage"),
+            "missing_entities": gate.get("missing_entities", []),
+            "missing_terms": gate.get("missing_terms", []) if "missing_terms" in gate else [],
+            "missing_qualifiers": gate.get("missing_qualifiers", []),
+            "requery_attempts": gate.get("requery_attempts", 0),
+            "requery_log": gate.get("requery_log", []),
+        } if gate is not None and gate.get("enabled") else None,
+        "requery_attempts": int(gate.get("requery_attempts", 0)) if gate is not None and gate.get("enabled") else 0,
         "result_count": len(results),
+        "candidate_count": candidate_count,
         "has_results": bool(results),
+        "has_candidates": candidate_count > 0,
         "max_rrf_score": round(max_rrf, 6),
         "documents_considered": response.get("documents_considered", 0),
         "answer_excerpt": answer[:160],
         "top_results": top_results,
-        "latency_ms": response.get("trace", {}).get("latency_ms"),
+        "latency_ms": trace.get("latency_ms"),
     }
 
 
@@ -280,13 +307,14 @@ def _percentile(sorted_values: List[float], fraction: float) -> float:
 
 
 def _threshold_sweep(negatives: List[Dict[str, Any]], positives: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """Recompute refusal analytically from recorded max RRF scores for each candidate threshold.
+    """Recompute the pure-RRF threshold gate analytically from recorded candidate scores.
 
-    Refusal is `not results or max_rrf_score < threshold`; with results present the pipeline
-    always attaches citations, so the threshold is the only refusal gate in this stack.
+    Refusal is `not candidates or max_rrf_score < threshold`. Candidate scores are recorded
+    even when the answerability gate later refuses the query, so this sweep isolates the
+    `RAG_NO_ANSWER_THRESHOLD` gate from the answerability gate.
     """
     def refused(entry: Dict[str, Any], threshold: float) -> bool:
-        return (not entry["has_results"]) or entry["max_rrf_score"] < threshold
+        return (not entry.get("has_candidates")) or entry["max_rrf_score"] < threshold
 
     grid = [
         {
@@ -325,45 +353,55 @@ def _threshold_sweep(negatives: List[Dict[str, Any]], positives: List[Dict[str, 
     }
 
 
-def evaluate_refusal(
-    queries: List[Dict[str, Any]],
-    pipeline: Any,
-    *,
-    top_k: int = 5,
-    include_positives: bool = True,
-    threshold: float = DEFAULT_THRESHOLD,
-) -> Dict[str, Any]:
-    previous = os.environ.get("RAG_NO_ANSWER_THRESHOLD")
-    os.environ["RAG_NO_ANSWER_THRESHOLD"] = str(threshold)
-    try:
-        negative_results = [_score_query(pipeline, item, top_k) for item in queries if item.get("negative_case")]
-        positive_results: List[Dict[str, Any]] = []
-        if include_positives:
-            for item in queries:
-                if item.get("negative_case"):
-                    continue
-                result = _score_query(pipeline, item, top_k)
-                result["top_chunk_ids"] = [entry["chunk_id"] for entry in result.pop("top_results")]
-                relevant = set(item.get("relevant_chunk_ids") or [])
-                result["gold_chunk_hit"] = bool(relevant.intersection(result["top_chunk_ids"]))
-                positive_results.append(result)
-    finally:
-        if previous is None:
-            os.environ.pop("RAG_NO_ANSWER_THRESHOLD", None)
-        else:
-            os.environ["RAG_NO_ANSWER_THRESHOLD"] = previous
+def _latency_stats(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    values = sorted(float(result.get("latency_ms") or 0.0) for result in results)
+    if not values:
+        return {"samples": 0, "p50_ms": 0.0, "p95_ms": 0.0, "max_ms": 0.0}
+    return {
+        "samples": len(values),
+        "p50_ms": round(_percentile(values, 0.50), 1),
+        "p95_ms": round(_percentile(values, 0.95), 1),
+        "max_ms": round(values[-1], 1),
+    }
 
+
+def _summarize(negative_results: List[Dict[str, Any]], positive_results: List[Dict[str, Any]]) -> Dict[str, Any]:
     positive_scores = sorted(result["max_rrf_score"] for result in positive_results)
+    requery_attempts = [result.get("requery_attempts", 0) for result in negative_results + positive_results]
+    requery_recovered = sum(
+        1 for result in negative_results
+        if result.get("requery_attempts") and not result["refused"]
+    )
     summary: Dict[str, Any] = {
-        "threshold": threshold,
-        "top_k": top_k,
         "negative_queries": len(negative_results),
         "negative_refused": sum(1 for result in negative_results if result["refused"]),
         "negative_refusal_rate": round(sum(1 for result in negative_results if result["refused"]) / len(negative_results), 4) if negative_results else None,
+        "negative_refused_by_answerability": sum(1 for result in negative_results if result.get("refused_by_answerability")),
         "negative_max_rrf_scores": {result["id"]: result["max_rrf_score"] for result in negative_results},
+        "negative_answerability": {
+            result["id"]: {
+                "answerable": (result.get("answerability") or {}).get("answerable"),
+                "reasons": (result.get("answerability") or {}).get("reasons", []),
+                "term_coverage": (result.get("answerability") or {}).get("term_coverage"),
+                "missing_entities": (result.get("answerability") or {}).get("missing_entities", []),
+                "missing_qualifiers": (result.get("answerability") or {}).get("missing_qualifiers", []),
+                "requery_attempts": result.get("requery_attempts", 0),
+                "requery_log": (result.get("answerability") or {}).get("requery_log", []),
+            }
+            for result in negative_results
+        },
         "positive_queries": len(positive_results),
         "positive_refused": sum(1 for result in positive_results if result["refused"]),
         "positive_false_refusal_rate": round(sum(1 for result in positive_results if result["refused"]) / len(positive_results), 4) if positive_results else None,
+        "positive_refused_by_answerability": sum(1 for result in positive_results if result.get("refused_by_answerability")),
+        "requery_attempts": {
+            "total": sum(requery_attempts),
+            "mean": round(sum(requery_attempts) / len(requery_attempts), 3) if requery_attempts else 0.0,
+            "max": max(requery_attempts, default=0),
+            "recovered_negatives": requery_recovered,
+        },
+        "negative_latency": _latency_stats(negative_results),
+        "positive_latency": _latency_stats(positive_results),
     }
     if positive_scores:
         summary["positive_max_rrf"] = {
@@ -376,6 +414,39 @@ def evaluate_refusal(
         }
         summary["positive_fixture_chunk_hit_rate"] = round(sum(1 for result in positive_results if result["gold_chunk_hit"]) / len(positive_results), 4)
     summary["threshold_sweep"] = _threshold_sweep(negative_results, positive_results)
+    return summary
+
+
+def evaluate_refusal(
+    queries: List[Dict[str, Any]],
+    pipeline: Any,
+    *,
+    top_k: int = 5,
+    include_positives: bool = True,
+    threshold: float = DEFAULT_THRESHOLD,
+    options: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    previous = os.environ.get("RAG_NO_ANSWER_THRESHOLD")
+    os.environ["RAG_NO_ANSWER_THRESHOLD"] = str(threshold)
+    try:
+        negative_results = [_score_query(pipeline, item, top_k, options) for item in queries if item.get("negative_case")]
+        positive_results: List[Dict[str, Any]] = []
+        if include_positives:
+            for item in queries:
+                if item.get("negative_case"):
+                    continue
+                result = _score_query(pipeline, item, top_k, options)
+                result["top_chunk_ids"] = [entry["chunk_id"] for entry in result.pop("top_results")]
+                relevant = set(item.get("relevant_chunk_ids") or [])
+                result["gold_chunk_hit"] = bool(relevant.intersection(result["top_chunk_ids"]))
+                positive_results.append(result)
+    finally:
+        if previous is None:
+            os.environ.pop("RAG_NO_ANSWER_THRESHOLD", None)
+        else:
+            os.environ["RAG_NO_ANSWER_THRESHOLD"] = previous
+
+    summary = {"threshold": threshold, "top_k": top_k, **_summarize(negative_results, positive_results)}
     return {"summary": summary, "negative_results": negative_results, "positive_results": positive_results}
 
 
@@ -388,12 +459,30 @@ def run_refusal_eval(
     top_k: int = 5,
     include_positives: bool = True,
     threshold: Optional[float] = None,
+    answerability: Optional[bool] = None,
+    requery_attempts: Optional[int] = None,
+    mode: str = "full",
 ) -> Dict[str, Any]:
+    """Run the refusal evaluation against the real pipeline.
+
+    `mode`: `full` evaluates with the pipeline's default gate settings (answerability gate
+    on unless `answerability=False` is passed); `threshold_only` disables the answerability
+    gate to measure the pure `RAG_NO_ANSWER_THRESHOLD` behavior (experiment A baseline).
+    `answerability` / `requery_attempts` map to the `answerability` / `answerability_requery_attempts`
+    retrieve() options when not None.
+    """
     from services import database_service as database_module
     from services.retrieval_pipeline_service import RetrievalPipelineService
 
     with offline_environment():
         effective_threshold = float(threshold) if threshold is not None else float(os.getenv("RAG_NO_ANSWER_THRESHOLD", str(DEFAULT_THRESHOLD)))
+        if mode == "threshold_only":
+            answerability = False
+        retrieve_options: Dict[str, Any] = {}
+        if answerability is not None:
+            retrieve_options["answerability"] = bool(answerability)
+        if requery_attempts is not None:
+            retrieve_options["answerability_requery_attempts"] = int(requery_attempts)
         temp_dir = Path(tempfile.mkdtemp(prefix="rag_refusal_eval_"))
         previous_db_service = database_module._db_service
         try:
@@ -416,8 +505,13 @@ def run_refusal_eval(
             queries = _load_queries(query_path)
             pipeline = RetrievalPipelineService()
             started = time.perf_counter()
-            report = evaluate_refusal(queries, pipeline, top_k=top_k, include_positives=include_positives, threshold=effective_threshold)
+            report = evaluate_refusal(
+                queries, pipeline, top_k=top_k, include_positives=include_positives,
+                threshold=effective_threshold, options=retrieve_options,
+            )
             report["summary"]["elapsed_seconds"] = round(time.perf_counter() - started, 2)
+            report["summary"]["mode"] = mode
+            report["summary"]["retrieve_options"] = retrieve_options
             report["environment"] = {
                 "db_backend": os.getenv("DB_BACKEND"),
                 "embedding_provider": os.getenv("DOCUMENT_EMBEDDING_PROVIDER"),
@@ -427,6 +521,9 @@ def run_refusal_eval(
                 "generation_default_enabled": os.getenv("RAG_GENERATION_DEFAULT_ENABLED"),
                 "query_rewrite_enabled": os.getenv("RAG_QUERY_REWRITE_ENABLED", "true"),
                 "no_answer_threshold": effective_threshold,
+                "answerability_default": os.getenv("RAG_ANSWERABILITY_DEFAULT_ENABLED", "true"),
+                "answerability_min_coverage": os.getenv("RAG_ANSWERABILITY_MIN_COVERAGE", "0.5"),
+                "answerability_requery_attempts": os.getenv("RAG_ANSWERABILITY_REQUERY_ATTEMPTS", "1"),
             }
             report["fixture"] = fixture_provenance
             report["queries_path"] = str(query_path)
@@ -443,6 +540,9 @@ def main() -> None:
     parser.add_argument("--db-path", type=Path, default=None, help="Use an already imported eval corpus SQLite DB (copied to a temp file) instead of rebuilding the fixture")
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--threshold", type=float, default=None, help="Override RAG_NO_ANSWER_THRESHOLD (default: env or 0.008)")
+    parser.add_argument("--mode", choices=["full", "threshold_only"], default="full", help="full: default gate settings (answerability on); threshold_only: disable the answerability gate (experiment A baseline)")
+    parser.add_argument("--no-answerability", action="store_true", help="Shortcut for --mode threshold_only")
+    parser.add_argument("--requery-attempts", type=int, default=None, help="Override RAG_ANSWERABILITY_REQUERY_ATTEMPTS for this run")
     parser.add_argument("--negatives-only", action="store_true", help="Skip the positive control queries")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = parser.parse_args()
@@ -450,9 +550,11 @@ def main() -> None:
     report = run_refusal_eval(
         args.queries, manifest_path=args.manifest, eval_dir=args.ragas_dir, db_path=args.db_path,
         top_k=args.top_k, include_positives=not args.negatives_only, threshold=args.threshold,
+        requery_attempts=args.requery_attempts, mode="threshold_only" if args.no_answerability else args.mode,
     )
     args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps(report["summary"], ensure_ascii=False))
+    summary = {key: value for key, value in report["summary"].items() if key not in {"threshold_sweep", "negative_answerability"}}
+    print(json.dumps(summary, ensure_ascii=False))
     print(args.output)
 
 

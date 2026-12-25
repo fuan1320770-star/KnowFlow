@@ -57,28 +57,31 @@ class AgentDispatcher:
                     "role_ids": [],
                     "group_ids": [],
                 },
-                document_ids=document_ids or None,
                 top_k=top_k,
-                generate_answer=False,
+                options={"generate_answer": False},
             )
             if response.get("no_answer"):
                 return {"results": [], "citations": []}
+            allowed_docs = set(document_ids or [])
             kb_results = []
             for item in response.get("results", []):
+                if allowed_docs and item.get("document_id") not in allowed_docs:
+                    continue
+                chunk_id = item.get("citation_chunk_id") or item.get("citation_image_id") or item.get("chunk_id") or ""
                 kb_results.append({
-                    "title": item.get("title") or item.get("filename") or "企业知识库文档",
+                    "title": item.get("title") or item.get("document_name") or item.get("filename") or "企业知识库文档",
                     "content": item.get("parent_content") or item.get("content") or "",
-                    "url": f"kb://{item.get('document_id', '')}#{item.get('chunk_id', '')}",
+                    "url": f"kb://{item.get('document_id', '')}#{chunk_id}",
                     "source": "knowledge_base",
                     "document_id": item.get("document_id"),
-                    "chunk_id": item.get("chunk_id"),
-                    "filename": item.get("filename"),
+                    "chunk_id": chunk_id,
+                    "filename": item.get("filename") or item.get("document_name") or "",
                     "heading_path": item.get("heading_path") or [],
-                    "score": item.get("score", 0.0),
+                    "score": item.get("rrf_score", item.get("score", 0.0)),
                 })
             return {
                 "results": kb_results,
-                "citations": response.get("citations", []),
+                "citations": response.get("citations") or [item["citation_chunk_id"] for item in response.get("results", []) if item.get("citation_chunk_id")],
             }
         except Exception as exc:
             logger.debug("混合 RAG 知识库检索降级跳过: %s", exc)

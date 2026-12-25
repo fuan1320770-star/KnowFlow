@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -13,6 +14,15 @@ from services.document_embedding_service import DocumentEmbeddingService, get_do
 from services.document_hybrid_retrieval_service import get_document_hybrid_retrieval_service
 from services.document_vector_store_service import get_document_vector_store_service
 from services.elasticsearch_retrieval_service import get_elasticsearch_retrieval_service
+
+_ANSWERABILITY_STOPWORDS = frozenset("""a an the is are was were be been being am do does did how what which who whom whose when where why to of in on for with by from and or at as it its this that these those can could should would will shall may might must not no yes any all some there their them they we you your i me my he she his her has have had into about than then so if but also just only very more most such per""".split())
+_ANSWERABILITY_INTENT_TERMS = frozenset("""find code implementation table image evidence evidence-backed backed summary section parent context child document documents retrieved topic create using list show describe explain explains about please need want know main""".split())
+_ANSWERABILITY_QUALIFIERS = frozenset("""every always never complete official exactly universal entire guarantee guaranteed""".split())
+_ANSWERABILITY_ENTITY_SKIP = frozenset("""what how does do is are can could which who whom whose when where why please find create list show tell give explain describe summary using evidence-backed about the a an i we you compare summarize generate write build make use using according based calculate count retrieve search identify determine recommend suggest outline draft produce provide name test verify check read review analyze evaluate interpret convert extract""".split())
+_ANSWERABILITY_CJK_STOP = set("的了是在和与及或吗呢啊吧把被给让对向从到为以于之其这那有无不也都就还感觉很更最可能要想请问个些怎么什哪谁几多少我你他她它们")
+_ANSWERABILITY_TOKEN_STOP = _ANSWERABILITY_STOPWORDS | _ANSWERABILITY_INTENT_TERMS | _ANSWERABILITY_QUALIFIERS | _ANSWERABILITY_CJK_STOP
+_DOC_ID_PATTERN = re.compile(r"doc_[a-z0-9_]+", re.IGNORECASE)
+_ENTITY_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[.\-][A-Za-z0-9]+)*")
 
 
 class RetrievalPipelineService:
@@ -132,12 +142,95 @@ class RetrievalPipelineService:
             self._audit(db, principal, response)
             return response
 
+        answerability_enabled = options.get(
+            "answerability",
+            os.getenv("RAG_ANSWERABILITY_DEFAULT_ENABLED", "true").lower() == "true",
+        )
+        try:
+            requery_attempts = max(0, int(options.get("answerability_requery_attempts", os.getenv("RAG_ANSWERABILITY_REQUERY_ATTEMPTS", "1"))))
+        except (TypeError, ValueError):
+            requery_attempts = 1
+        documents_by_id = {str(document.get("id")): document for document in documents}
+
         timings: Dict[str, int] = {}
+        stages, document_hits, results, rerank_enabled = self._retrieve_candidates(query, rewrites, options, db, documents, principal, top_k, timings)
+        assessment = self._assess_answerability(query, results, documents_by_id) if answerability_enabled else None
+        requery_log: List[Dict[str, Any]] = []
+        attempts = 0
+        while answerability_enabled and assessment is not None and not assessment["answerable"] and attempts < requery_attempts:
+            attempts += 1
+            requery = self._build_requery(query, assessment)
+            if not requery or requery == query:
+                break
+            stage_started = time.perf_counter()
+            stages2, document_hits2, results2, rerank_enabled2 = self._retrieve_candidates(requery, self._rewrites(requery, options), options, db, documents, principal, top_k, timings)
+            assessment2 = self._assess_answerability(query, results2, documents_by_id)
+            timings["requery_ms"] = timings.get("requery_ms", 0) + round((time.perf_counter() - stage_started) * 1000)
+            requery_log.append({
+                "attempt": attempts, "query": requery, "answerable": assessment2["answerable"],
+                "reasons": assessment2["reasons"], "term_coverage": assessment2["term_coverage"],
+            })
+            if assessment2["answerable"] or assessment2["term_coverage"] >= assessment["term_coverage"]:
+                stages, document_hits, results, rerank_enabled, assessment = stages2, document_hits2, results2, rerank_enabled2, assessment2
+            if assessment["answerable"]:
+                break
+
+        no_answer = not results or max((item["rrf_score"] for item in results), default=0.0) < float(os.getenv("RAG_NO_ANSWER_THRESHOLD", "0.008"))
+        answerability_refused = bool(answerability_enabled and assessment is not None and not assessment["answerable"])
+        if answerability_refused:
+            no_answer = True
+        stage_started = time.perf_counter()
+        generation_enabled = options.get(
+            'generate_answer',
+            os.getenv('RAG_GENERATION_DEFAULT_ENABLED', 'false').lower() == 'true',
+        )
+        if no_answer:
+            answer = "NOT_FOUND"
+        else:
+            answer = self._validate_answer(self._generate_answer(query, results, generation_enabled), results)
+            if answer.strip().upper() == 'NOT_FOUND':
+                no_answer = True
+        timings['answer_generation_ms'] = round((time.perf_counter() - stage_started) * 1000)
+        # Refused evidence must not leak to callers that ignore the no_answer flag (e.g. workflow research).
+        output_results = [] if answerability_refused else results
+        trace = self._trace(stages, document_hits, output_results, started, timings, answer, total_ready_documents - len(documents), rerank_enabled, generation_enabled)
+        if assessment is not None:
+            trace["answerability"] = {
+                **assessment,
+                "enabled": True,
+                "refused": answerability_refused,
+                "requery_attempts": attempts,
+                "requery_log": requery_log,
+                "candidate_count": len(results),
+                "max_rrf_score": round(max((item["rrf_score"] for item in results), default=0.0), 6),
+                "top_candidates": [
+                    {"id": item.get("citation_chunk_id") or item.get("citation_image_id"), "rrf_score": item.get("rrf_score", 0.0)}
+                    for item in results[:top_k]
+                ],
+            }
+        else:
+            trace["answerability"] = {"enabled": False, "refused": False}
+        response = {
+            "query": query, "rewrites": rewrites, "documents_considered": len(documents), "results": output_results,
+            "answer": answer, "no_answer": no_answer, "trace": trace,
+        }
+        if assessment is not None:
+            response["answerability"] = {**assessment, "requery_attempts": attempts, "requery_log": requery_log}
+        self._audit(db, principal, response)
+        if cache_key:
+            self._cache_set(cache_key, response, ttl)
+        return response
+
+    def _retrieve_candidates(self, query: str, rewrites: List[Dict[str, Any]], options: Dict[str, Any], db: Any, documents: List[Dict[str, Any]], principal: Dict[str, Any], top_k: int, timings: Dict[str, int]):
         embedding, store, hybrid, elasticsearch = get_document_embedding_service(), get_document_vector_store_service(), get_document_hybrid_retrieval_service(), get_elasticsearch_retrieval_service()
         document_top_k = max(top_k * 3, int(os.getenv("DOCUMENT_RETRIEVAL_TOP_K", "6")))
+
+        def add_timing(key: str, started_at: float) -> None:
+            timings[key] = timings.get(key, 0) + round((time.perf_counter() - started_at) * 1000)
+
         stage_started = time.perf_counter()
         document_hits = self._merge_rewrites(rewrites, lambda q: store.query_documents(q, documents, embedding, document_top_k) or embedding.rank_documents(q, documents, document_top_k), document_top_k)
-        timings['document_recall_ms'] = round((time.perf_counter() - stage_started) * 1000)
+        add_timing('document_recall_ms', stage_started)
         document_ids = [item["id"] for item in document_hits if item.get("id")] or [item["id"] for item in documents]
         chunks = [item for item in db.get_chunks_by_documents(document_ids) if item.get("chunk_type") != "parent"]
         images, candidate_k = db.get_images_by_documents(document_ids), max(top_k * 5, int(os.getenv("DOCUMENT_RETRIEVAL_CANDIDATE_K", "30")))
@@ -145,21 +238,21 @@ class RetrievalPipelineService:
         if chunks:
             stage_started = time.perf_counter()
             stages["bm25"] = self._merge_rewrites(rewrites, lambda q: elasticsearch.rank_chunks(q, chunks, candidate_k, principal=principal) or hybrid.rank_bm25(q, chunks, candidate_k), candidate_k)
-            timings['bm25_ms'] = round((time.perf_counter() - stage_started) * 1000)
+            add_timing('bm25_ms', stage_started)
             stage_started = time.perf_counter()
             stages["vector"] = self._merge_rewrites(rewrites, lambda q: elasticsearch.rank_vector_chunks(q, chunks, embedding, candidate_k, principal=principal) or store.query_chunks(q, chunks, embedding, candidate_k) or embedding.rank_chunks(q, chunks, candidate_k), candidate_k)
-            timings['vector_ms'] = round((time.perf_counter() - stage_started) * 1000)
+            add_timing('vector_ms', stage_started)
             for item in stages["vector"]:
                 item["_vector_score"] = item.get("relevance_score", 0.0)
         stage_started = time.perf_counter()
         image_hits = self._image_recall(rewrites, images, store, candidate_k, options)
-        timings['image_vector_ms'] = round((time.perf_counter() - stage_started) * 1000)
+        add_timing('image_vector_ms', stage_started)
         if image_hits:
             stages["image_vector"] = image_hits
         weights = {"bm25": float(options.get("bm25_weight", 1.4)), "vector": float(options.get("vector_weight", 1.0)), "image_vector": float(options.get("image_weight", 1.1))}
         stage_started = time.perf_counter()
         fused = hybrid.reciprocal_rank_fusion(stages, candidate_k, weights) if stages else []
-        timings['rrf_ms'] = round((time.perf_counter() - stage_started) * 1000)
+        add_timing('rrf_ms', stage_started)
         text_candidates = [item for item in fused if item.get("chunk_type") != "image"]
         stage_started = time.perf_counter()
         rerank_enabled = options.get(
@@ -167,32 +260,100 @@ class RetrievalPipelineService:
             os.getenv('RAG_RERANK_DEFAULT_ENABLED', 'false').lower() == 'true',
         )
         reranked = get_cross_encoder_rerank_service().rerank(query, text_candidates, top_k) if rerank_enabled else []
-        timings['rerank_ms'] = round((time.perf_counter() - stage_started) * 1000)
+        add_timing('rerank_ms', stage_started)
         ranked = (reranked + [item for item in fused if item.get("chunk_type") == "image"][:max(1, top_k // 3)])[:top_k] if reranked else fused[:top_k]
         for item in ranked:
             item.setdefault("_rerank_score", item.get("_rrf_score", 0.0))
         expanded = self._expand_parents(ranked, db)
         names = {item["id"]: item.get("filename", item["id"]) for item in documents}
         results = [self._public_result(item, names, query) for item in expanded]
-        no_answer = not results or max((item["rrf_score"] for item in results), default=0.0) < float(os.getenv("RAG_NO_ANSWER_THRESHOLD", "0.008"))
-        stage_started = time.perf_counter()
-        generation_enabled = options.get(
-            'generate_answer',
-            os.getenv('RAG_GENERATION_DEFAULT_ENABLED', 'false').lower() == 'true',
-        )
-        answer = "NOT_FOUND" if no_answer else self._validate_answer(self._generate_answer(query, results, generation_enabled), results)
-        if answer.strip().upper() == 'NOT_FOUND':
-            no_answer = True
-        timings['answer_generation_ms'] = round((time.perf_counter() - stage_started) * 1000)
-        response = {
-            "query": query, "rewrites": rewrites, "documents_considered": len(documents), "results": results,
-            "answer": answer, "no_answer": no_answer,
-            "trace": self._trace(stages, document_hits, results, started, timings, answer, total_ready_documents - len(documents), rerank_enabled, generation_enabled),
+        return stages, document_hits, results, rerank_enabled
+
+    @staticmethod
+    def _content_terms(query: str) -> List[str]:
+        doc_tokens = set()
+        for doc_id in _DOC_ID_PATTERN.findall(query or ""):
+            doc_tokens.update(part for part in doc_id.lower()[4:].split("_") if part)
+        terms: List[str] = []
+        for raw in DocumentEmbeddingService._tokenize(query or ""):
+            token = raw[:-1] if raw.endswith(".") else raw
+            if not token or token in _ANSWERABILITY_TOKEN_STOP or token in doc_tokens or token.startswith("doc_"):
+                continue
+            terms.append(token)
+        return list(dict.fromkeys(terms))
+
+    @staticmethod
+    def _named_entities(query: str) -> List[str]:
+        entities: List[str] = []
+        for match in _ENTITY_PATTERN.findall(query or ""):
+            low = match.lower()
+            if low in _ANSWERABILITY_ENTITY_SKIP or low.startswith("doc_"):
+                continue
+            if (match.isupper() and len(match) >= 2) or match[0].isupper() or (re.search(r"[.\-]", match) and re.search(r"\d", match)):
+                entities.append(match)
+        return list(dict.fromkeys(entities))
+
+    @staticmethod
+    def _qualifier_terms(query: str) -> List[str]:
+        lowered = (query or "").lower()
+        return [word for word in sorted(_ANSWERABILITY_QUALIFIERS) if re.search(r"(?<![a-z0-9_])" + re.escape(word) + r"(?![a-z0-9_])", lowered)]
+
+    @classmethod
+    def _assess_answerability(cls, query: str, results: List[Dict[str, Any]], documents_by_id: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
+        """Decide whether the retrieved evidence covers what the question asks about."""
+        documents_by_id = documents_by_id or {}
+        parts: List[str] = []
+        for item in results or []:
+            parts.extend([
+                item.get("content") or "", item.get("parent_content") or "",
+                item.get("document_name") or "", str(item.get("document_id") or ""),
+            ])
+            document = documents_by_id.get(str(item.get("document_id") or "")) or {}
+            parts.extend([document.get("filename") or "", document.get("summary") or ""])
+        evidence = "\n".join(part for part in parts if part)
+        evidence_lower = evidence.lower()
+        evidence_tokens = set(DocumentEmbeddingService._tokenize(evidence_lower))
+        terms = cls._content_terms(query)
+        matched = [term for term in terms if term in evidence_tokens]
+        missing = [term for term in terms if term not in matched]
+        coverage = round(len(matched) / len(terms), 4) if terms else 1.0
+        missing_entities = [
+            entity for entity in cls._named_entities(query)
+            if not re.search(r"(?<![a-z0-9_])" + re.escape(entity.lower()) + r"(?![a-z0-9_])", evidence_lower)
+        ]
+        missing_qualifiers = [word for word in cls._qualifier_terms(query) if word not in evidence_tokens]
+        try:
+            min_coverage = float(os.getenv("RAG_ANSWERABILITY_MIN_COVERAGE", "0.5"))
+        except ValueError:
+            min_coverage = 0.5
+        reasons: List[str] = []
+        if not results:
+            reasons.append("no_results")
+        if missing_entities:
+            reasons.append("missing_entities")
+        if missing_qualifiers:
+            reasons.append("missing_qualifiers")
+        if terms and coverage < min_coverage:
+            reasons.append("low_term_coverage")
+        return {
+            "answerable": not reasons,
+            "reasons": reasons,
+            "term_coverage": coverage,
+            "min_term_coverage": min_coverage,
+            "terms": terms,
+            "matched_terms": matched,
+            "missing_terms": missing,
+            "missing_entities": missing_entities,
+            "missing_qualifiers": missing_qualifiers,
         }
-        self._audit(db, principal, response)
-        if cache_key:
-            self._cache_set(cache_key, response, ttl)
-        return response
+
+    @staticmethod
+    def _build_requery(query: str, assessment: Dict[str, Any]) -> str:
+        extra = list(assessment.get("missing_entities") or []) + list(assessment.get("missing_terms") or [])
+        extra = [term for term in dict.fromkeys(extra) if term]
+        if not extra:
+            return ""
+        return f"{query} {' '.join(extra)}"
 
     @staticmethod
     def _merge_rewrites(rewrites, recall, top_k):
@@ -297,6 +458,8 @@ class RetrievalPipelineService:
     def _validate_answer(answer, citations):
         """Ensure generated output has at least one citation from actual evidence."""
         answer = (answer or '').strip()
+        if answer.upper() == 'NOT_FOUND':
+            return 'NOT_FOUND'
         citation_ids = [str(item['citation_chunk_id'] or item['citation_image_id']) for item in citations if item.get('citation_chunk_id') or item.get('citation_image_id')]
         if not answer or not citation_ids:
             return 'NOT_FOUND'

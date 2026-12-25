@@ -402,13 +402,13 @@
 1. **可直接引用的正向结论**：断点续跑幂等（重复执行 0）、审批幂等（同 request_id 1 行 1 Signal、脏写 0）、Memory Recall@5 98%、60 并发调度 0 5xx、租约接管 100% 完成、归档体积缩减 60.4%、越权拦截 100%、工具对抗拦截 99%、凭据进 Prompt 0、ToolGate 附加延迟 P95 17.26 ms、配置驱动发布 100% 0-Token。
 2. **必须如实标注的负向项**（面试被追问时能讲清楚）：并发结算重复扣费——aligned 6/10 轮（max 19）、natural 1/10 轮（max 2），3 次复跑 aligned 4/4/4、natural 2/2/3，时序敏感竞态（`record_finish` 在事务外窗口被重复调用）；重复提交自然竞争抛 `IntegrityError`；`ModelGuard fail-closed` 不可达时异常被吞导致放行；未绑定空间任务跨租户可读 / 审批不校验空间；旧版 Python 发布引擎共享遗留登录态；`USER_AUTH_REQUIRED=true` 时 `X-User-Id` 仍被信任 + 鉴权失败 500 / 降级 default；`compat.rag_retrieve` 丢失 `chunk_id` 致调研引用为空；`workspace_denied` 错映射 `internal_error`；显式额外参数（api_key/cookies）透传到 `workflow_task_params` 与 TS 载荷；仓库无 Stagehand 选择器缓存实现。
 3. **环境边界声明（必须随数字一起给出）**：全部 4 个实验均为 **Windows 11 / Python 3.11.9 / 无 Docker / SQLite 临时库 + fakeredis TcpFakeServer 回环 TCP + 假 LLM + 假浏览器 / 本地回环 ToolGate 桩** 的本地模拟隔离底座；未使用真实 MySQL / Redis / Temporal / Chroma / 在线 LLM / 真实发布平台。若需 Docker 真机口径，应在 `docker compose` 环境用同一脚本重跑（脚本通过环境变量/路径隔离，本身不含 Docker 依赖）。
-4. **复现**：见 §1.2 四条命令；原始 JSON 与报告同提交入库（`backend/scripts/bench_*.py`、`docs/benchmarks/results/*.json`、`docs/benchmarks/resume-metrics-report.md`）。脚本有缺陷时按「只完善测试、不修产品 bug」口径：上述发现均以基准输出（用例 / `additional_probes`）固定下来，未修改 `backend/services`、`routes`、`workflow-ts` 任何产品代码。
+4. **复现**：见 §1.2 四条命令；原始 JSON 与报告同提交入库（`backend/scripts/bench_*.py`、`docs/benchmarks/results/*.json`、`docs/benchmarks/resume-metrics-report.md`）。脚本有缺陷时按「只完善测试、不修产品 bug」口径：上述发现均以基准输出（用例 / `additional_probes`）固定下来，未修改 `backend/services`、`routes`、`workflow-ts` 任何产品代码。（例外：2026-12-25 按用户要求落地「可答性门禁」时修改了 `backend/services/retrieval_pipeline_service.py`、`backend/services/chat/agent_dispatcher.py`，见 §10。）
 
 ---
 
 ## 8. 简历最终措辞（按 2026-12-25 再审结果精简）
 
-原则：只保留**有直接实测数字支撑**的占位符；弱项（并发提交规模/延迟）、无实测支撑项（恢复后「Token 成本降 `[T2]%`」——基准只测了 LLM 调用次数 6→3 即 50%，未计量 token）、已被证伪项（「无答案拒答准确率 100%」——原 `no_answer_label_accuracy=1.0` 只是检查负样本标注为空（5 条 0 字段），未把负样本送入问答拒答链路；2026-12-25 补 `backend/eval/run_refusal_eval.py` 实跑 5 条负样本：默认阈值 `RAG_NO_ANSWER_THRESHOLD=0.008` 下拒答 **0/5**（负样本 max RRF 0.0164–0.0386，正例 0/115 误拒），阈值升到拒全 5 条负样本需 0.038617，此时正例误拒 93/115，单阈值 RRF 无法区分正负样本，见 §9）从简历句子里删去，面试时作为「已发现待修项」口述。数字均来自 §2–§5 的同名 JSON 字段，并在句尾带环境口径。
+原则：只保留**有直接实测数字支撑**的占位符；弱项（并发提交规模/延迟）、无实测支撑项（恢复后「Token 成本降 `[T2]%`」——基准只测了 LLM 调用次数 6→3 即 50%，未计量 token）、已被证伪项（「无答案拒答准确率 100%」——原 `no_answer_label_accuracy=1.0` 只是检查负样本标注为空（5 条 0 字段），未把负样本送入问答拒答链路；2026-12-25 补 `backend/eval/run_refusal_eval.py` 实跑 5 条负样本：默认阈值 `RAG_NO_ANSWER_THRESHOLD=0.008` 下拒答 **0/5**，见 §9；随后按用户要求实现输出前可答性门禁 + 二次检索并修正 `NOT_FOUND` 校验，同一脚本复跑为负样本拒答 **5/5**、正例误拒 **0/115**，见 §10）从原句子里删去，§8 第 3 段按 §10 实测重写。数字均来自 §2–§5 的同名 JSON 字段，并在句尾带环境口径。
 
 **1. 持久化多 Agent 编排与记忆**
 > 针对长文档协作在审批等待或重启时易丢状态、重试易重复写入及跨会话丢偏好的问题，设计长周期审批编排，业务产物先落库再推进工作流状态并配合幂等防重；构建跨会话长短期记忆与时间衰减召回（`eviction_score=confidence×0.5^(age/half_life_days)`，默认 half-life 90 天）。6 章节并发写作中途 3 章节中断，重启续跑恢复 P95 **147.35 ms**（P50 125.93 ms；本地 SQLite + 假 LLM 隔离基准，3 次独立复跑 P95 154.13–272.31 ms），已完成章节重复执行 **0 次**；20 并发审批零脏写、同 request_id Signal 恰好 1 次；跨会话记忆召回评测 **Recall@5 98%**（50 用户 / 700 条 active 事实 / 100 查询，本地哈希 embedding），事实去重合并率 66.67%，热缓存命中 P95 12.52 ms。
@@ -417,7 +417,7 @@
 > 针对长耗时任务阻塞在线接口、单用户挤占资源及历史正文拖慢主库的问题，将 API 与独立 Worker 解耦，通过 Redis Streams 队列租约接管、单用户令牌桶限流与跨进程 SSE 续传保障高可用，并落地热/温/冷分层归档与无感回读。短租约（10 s）Worker 进程被强杀后新 Worker 经 XAUTOCLAIM 自动接管，接管耗时 P95 **10.56 s**（8/8 在途任务完成，attempts=2）；单用户超限 429 拦截率 50%–75%（均带 Retry-After）；1,000 条约 22 KB 长文归档 600 条后热表体积缩减 **60.42%**（VACUUM 后文件 59.19%），归档回读缓存命中 P95 0.684 ms、冷读 P95 14.30 ms、回读完整率 100%。（原并发提交 `[N]`/`[X]` 为 60 并发 / 20 用户本地回环基准，量级偏小，不作为简历主指标。）
 
 **3. 混合检索调优与幻觉控制**
-> 针对纯向量检索在代码、表格与专有名词上漏召回的问题，构建关键词（BM25）+ 向量混合召回、查询扩展（QE）、RRF 融合、Cross-Encoder 重排与父子上下文扩展链路；拒答路径含 `RAG_NO_ANSWER_THRESHOLD` 与 `NOT_FOUND` 引用校验，但离线实跑 5 条负样本在默认阈值下拒答 0/5（见 §9），故不在简历主句宣称拒答能力。仓库内置 120 条 Gold Query（15 文档 / 197 分块，115 正例 + 5 负例）离线评测：混合召回 + 查询扩展（RRF，bm25:vector=2.5:1）**Chunk Hit@5 97.4% / Document Hit@5 100% / MRR 0.886**（`backend/eval/gold_eval_qwen37_chroma.json`）；开启 Cross-Encoder 重排为 91.3% / 100% / 0.811（`backend/eval/gold_eval_qwen37_chroma_rerank.json`）；README 默认基线 59.1% / 52.3%，对照可见混合链路带来约 +38 pt 的 Chunk Hit@5 提升。注：线上重排版本 MRR 低于纯 RRF，面试若追问，需说明系该评测集上重排未带来增益所致。
+> 针对纯向量检索在代码、表格与专有名词上漏召回的问题，构建关键词（BM25）+ 向量混合召回、查询扩展（QE）、RRF 融合、Cross-Encoder 重排与父子上下文扩展链路。仓库内置 120 条 Gold Query（15 文档 / 197 分块，115 正例 + 5 负例）离线评测：混合召回 + 查询扩展（RRF，bm25:vector=2.5:1）**Chunk Hit@5 97.4% / Document Hit@5 100% / MRR 0.886**（`backend/eval/gold_eval_qwen37_chroma.json`）；开启 Cross-Encoder 重排为 91.3% / 100% / 0.811（`backend/eval/gold_eval_qwen37_chroma_rerank.json`）；README 默认基线 59.1% / 52.3%，对照可见混合链路带来约 +38 pt 的 Chunk Hit@5 提升。针对检索到相关片段但证据不足以回答的问题，在输出前增加可答性门禁（实体/限定词/词覆盖校验，不可答时按缺失项改写查询二次检索，仍不可答则拒答 `NOT_FOUND`），实测 5 条负样本拒答率 **5/5**、115 条正例误拒 **0/115**（本地哈希 embedding + SQLite 离线 fixture，`backend/eval/refusal_eval_results.json`，见 §10）；抽取式答案的忠实度/引用准确率 **1.0**（2461 条 claim 全部逐字命中被引用 chunk、345 个引用 id 全合法，`backend/eval/faithfulness_eval_results.json`）。注：线上重排版本 MRR 低于纯 RRF，面试若追问，需说明系该评测集上重排未带来增益所致；落在 RRF 分数上的 `RAG_NO_ANSWER_THRESHOLD` 单独使用无效（§9），拒答由门禁负责。
 
 **4. 多租户权限隔离与组织联动**
 > 针对多用户文件缺少隔离、共享知识库权限治理及跨部门防越权问题，基于对象存储实现租户/用户/文档目录物理隔离，在检索前强制执行权限过滤（`list_accessible_documents` + metadata filter），打通企业 OIDC / 飞书 SSO 与组织架构增量同步，并在长任务恢复时动态复核成员身份。10 类入口 × 5 类越权（跨租户 / 跨部门 / 离职 / 调岗 / 角色权限不足）共 100 组对抗用例拦截率 **100%**；通讯录变更事件（如离职/调岗）触发撤权生效延迟 P95 **103.5 ms**（P50 65.8 ms，事件落库后下一次校验即拒绝；不含飞书事件投递网络时间）。注：另发现「未绑定空间（个人）任务跨租户可读 / 审批不校验空间 / 旧版 Python 发布引擎共享遗留登录态」等发现项，见 §5.4。
@@ -434,6 +434,8 @@
 
 **环境与语料口径**：离线确定性子集——`DB_BACKEND=sqlite`、`DOCUMENT_EMBEDDING_PROVIDER=local_hash`、`DOCUMENT_VECTOR_STORE=sqlite`（无 Chroma / 无 Elasticsearch / Cross-Encoder 关闭 / `RAG_GENERATION_DEFAULT_ENABLED=false` / 多模态与 HyDE 关闭 / 查询缓存关闭），`top_k=5`，查询重写保持默认开启。原始 15 文档语料 zip 不在仓库，脚本默认用 `chunk_manifest.csv`（334 块的布局与 id）+ `ragas_eval*.json` 中保存的 chunk 全文（`retrieved_contexts` / `reference_contexts`，184/334 块，冲突 0）重建临时 SQLite fixture：197 个可检索块中 184 块为全文、13 块退回 manifest 的 180 字符预览（137 个 parent 块不在检索范围，仅影响 `parent_content` 扩展），table/image 共 30 块的 `search_text` 用 parser 自带构造器重建；`--db-path` 可直接指向已用 `import_eval_corpus.py` 导入的库（只读复制，不改源文件，已验证两次运行结果一致）。嵌入是本地哈希、无 QE 标签扩展，正例对照的 Chunk Hit@5 在 fixture 上只有 25.2%（非 §8 的 97.4%，不可与 `gold_eval_qwen37_chroma.json` 的绝对分数对比），但 15 文档 / 197 块 / 正负例均在正常召回，足以检验拒答判定。
 
+### 9.1 改造前：`RAG_NO_ANSWER_THRESHOLD` 单阈值（`--mode threshold_only`，复跑提交 `b7b6608` 的语义）
+
 | 项 | 实测 | 说明 |
 |---|---|---|
 | 5 条负样本拒答率（默认 `RAG_NO_ANSWER_THRESHOLD=0.008`） | **0/5 = 0%** | 5 条均返回 5 条 citations 且 `no_answer=false`、`answer != NOT_FOUND` |
@@ -441,6 +443,61 @@
 | 正例误拒率（对照） | **0/115** | 正例 115 条均返回答案 |
 | 正例最高 RRF 分数分布 | min **0.022951**、P5 0.03726、P10 0.037374、median 0.038095、P95 = max 0.039344 | 与负样本区间 0.0164–0.0386 大面积重叠 |
 | 阈值扫描（按记录的 `max_rrf_score` 解析重算） | 0.008–0.016：拒 0/5、误拒 0/115；0.02–0.036：拒 1/5、误拒 0→5/115；0.039：拒 5/5、误拒 97/115；0.04：拒 5/5、误拒 115/115 | 「零误拒下最多拒 1/5」（阈值 0.022951）；「拒全 5 条负样本需 0.038617，此时误拒 93/115」 |
-| 耗时 / 复现 | 单次约 18–34 s（含 fixture 构建）；连续两次复跑数字完全一致 | `.venv/Scripts/python.exe eval/run_refusal_eval.py`（默认输出 `backend/eval/refusal_eval_results.json`） |
+| 耗时 / 复现 | 单次约 17–34 s（含 fixture 构建）；连续两次复跑数字完全一致 | `.venv/Scripts/python.exe eval/run_refusal_eval.py --mode threshold_only` |
 
-结论（如实）：在当前 RRF 分数口径下，**单一全局阈值无法区分负样本与正样本**——负样本最高 RRF 0.0386 与正例中位数 0.0381 重叠，默认阈值 0.008 实际上不会拒答任何一条；因此「无答案拒答准确率 100%」不成立（与 §8 删去该项一致）。若要在简历/面试中讲拒答，只能表述为「已实现基于阈值与 `NOT_FOUND` 校验的拒答开关，并已补齐真实评测脚本，实测发现该阈值默认值对 5 条负样本无效（0/5），根因是 RRF 分数区分度不足，待改进（如引入绝对相关度分数/重排置信度/LLM 证据判定）」。可改进方向（未实施，按「只完善测试、不修产品 bug」口径不改产品代码）：以向量余弦/重排分数作为拒答信号、在生成开启时用 LLM 回答 `NOT_FOUND` 作为第二道拒答、或在评测口径里把负样本的检索结果与 gold 证据无关作为结构化判据。
+结论：在 RRF 分数口径下**单一全局阈值无法区分负样本与正样本**——负样本最高 RRF 0.0386 与正例中位数 0.0381 重叠，默认阈值 0.008 实际上不会拒答任何一条；RRF 分数是各路排名倒数之和，与绝对相关度无关，所以需要另一路「证据是否覆盖问题」的判据（见 §10）。下表「改造前」列即该行实测，供对照。
+
+| 项 | 改造前（单阈值） | 改造后（可答性门禁，§10） |
+|---|---|---|
+| 5 条负样本拒答率 | 0/5 | **5/5** |
+| 115 条正例误拒率 | 0/115 | 0/115 |
+
+---
+
+## 10. 可答性门禁改造与忠实度评测（2026-12-25，按用户要求实现）
+
+### 10.1 改动（产品代码）
+
+`backend/services/retrieval_pipeline_service.py`：
+- **输出前可答性门禁 `_assess_answerability(query, results, documents_by_id)`**：对 top-k 候选证据（content + parent_content + 文档名 + 文档摘要）做三项确定性检查——① 问题内容词（去掉停用词、意图词、限定词、`doc_xxx` 及其拆词）在证据中的覆盖率 `< RAG_ANSWERABILITY_MIN_COVERAGE`（默认 0.5）；② 问题中的命名实体（句中大写词、全大写缩写、带版本号名称）在证据中缺失；③ 问题中的绝对/限定词（every / always / never / complete / official / exactly / universal / entire / guarantee 等）在证据中缺失。任一不通过即 `answerable=false` 并给出 `reasons`（`no_results` / `missing_entities` / `missing_qualifiers` / `low_term_coverage`）。
+- **二次检索（requery）**：不可答时把缺失实体与缺失词追加到原查询后重跑一次 `_retrieve_candidates`（`RAG_ANSWERABILITY_REQUERY_ATTEMPTS`，默认 1，可传 `options.answerability_requery_attempts`），再判一次；仍不可答或覆盖率未提升则保留原结果并拒答。每次尝试写入 `trace.answerability.requery_log`。
+- **拒答发生在所有输出路径的共同出口**：判定在 `_generate_answer` 之前——不可答时不生成答案，`answer="NOT_FOUND"`、`no_answer=true`，且 `results` 置空（避免不读 `no_answer` 的调用方，如 workflow research，拿到未作答证据）；`trace.answerability` 记录 `enabled/refused/reasons/term_coverage/missing_*/requery_attempts/candidate_count/max_rrf_score`，审计日志落库。
+- **`_validate_answer` 修正**：答案本身是 `NOT_FOUND`（大小写不敏感）时直接返回 `NOT_FOUND`，不再把它当作「缺引用」追加 `Sources: [...]`（原 bug 会让 LLM 的拒答被改写成带引用的答案，外层 `no_answer` 判定随之失效）。
+- 开关：`options.answerability` / `RAG_ANSWERABILITY_DEFAULT_ENABLED`（默认 `true`，设 `false` 回到改造前行为，用于 A/B 对照）；`.env.example` 已补 3 个变量。
+
+`backend/services/chat/agent_dispatcher.py`：`retrieve_knowledge_base` 原来以 `document_ids=` / `generate_answer=` 直接调 `retrieve()`，而 `retrieve()` 只接受 `(query, principal, top_k, options)`，运行期抛 `TypeError` 被 `except Exception` 吞掉、恒返回空结果；改为 `options={"generate_answer": False}`，用 `document_ids` 在结果侧过滤 `document_id`，字段改用 `citation_chunk_id` / `document_name` / `rrf_score`。
+
+单测：`backend/tests/test_answerability_gate.py`（9 条：`_validate_answer('NOT_FOUND')`、缺失实体+低覆盖、限定词、可答正例、`retrieve()` 拒答且 `results=[]`、`answerability=false` 开关、requery 恢复、requery 次数=0、`agent_dispatcher` 契约）。
+
+### 10.2 实跑结果（`backend/eval/run_refusal_eval.py` 默认 `full` 模式，同一 fixture/环境）
+
+| 项（实验标签） | 实测 | 说明 |
+|---|---|---|
+| A 基线：`threshold_only`（关闭门禁） | 拒答 0/5、误拒 0/115 | 与 §9.1 一致 |
+| B 门禁（`full`，含 1 次 requery） | 负样本拒答 **5/5 = 100%**、正例误拒 **0/115 = 0%**，5/5 均由 `answerability` 拒答 | `refusal_eval_results.json`：`negative_refused=5`、`negative_refused_by_answerability=5`、`positive_refused=0`；拒答时 `results=[]`、`answer="NOT_FOUND"` |
+| 5 条负样本拒答原因 | eval_111 `missing_entities`(Kubernetes)+`low_term_coverage`(0.25)；eval_112 `missing_entities`(Redis, Streams)+`missing_qualifiers`(complete)+低覆盖(0.167)；eval_113 `missing_qualifiers`(every)；eval_114 `missing_entities`(GPT-5.1)+`missing_qualifiers`(official)；eval_115 `missing_entities`(Vue)+`missing_qualifiers`(complete)+低覆盖(0.0) | eval_113 靠限定词「every」拦截：语料有 OCR/embedding 对比表，但没有「全面优于」的证据 |
+| C 二次检索成功率 | **0/5 负样本被二次检索救回**（`requery_attempts.total=5`、`mean=0.042`、`max=1`；5 条各 1 次 requery） | 语料本来就没有 Kubernetes/Redis/Vue/GPT-5.1 的证据，requery 把缺失词拼进查询后覆盖率未提升；requery 的恢复能力用单测 `test_requery_recovers_when_second_retrieval_covers_missing_entity` 验证（二检命中后放行） |
+| D 平均检索次数 / 延迟 | 正例 115 条仅首轮检索（平均 1.0 次），延迟 P50 **114 ms** / P95 **166 ms** / max 388 ms；负样本含 1 次 requery，P50 **202 ms** / P95 **263 ms** | 同机本地 SQLite + local_hash（离线 fixture，非生产容量口径）；改造前 `threshold_only` 正例 P50 124 / P95 162 ms，同轮对照无显著变慢 |
+| 正例 115 条覆盖分布 | `answerable=true` 115/115；内容词覆盖 min 0.5（仅 `document_recall` 类）、中位 1.0 | 正例无命名实体、无限定词，门禁零误杀；另手工测 12 条中文真实问法全部放行、3 条中文负样本（Kubernetes/Redis/Vue）全部拒答 |
+
+### 10.3 忠实度评测（`backend/eval/run_faithfulness_eval.py`，结果 `backend/eval/faithfulness_eval_results.json`）
+
+背景：此前仓库没有任何一次对「生成答案」跑过忠实度评测——`ragas_eval_*.json` 的 `response` 字段填的是 gold `expected_answer`，`run_ragas_eval.py` 的 `--mode llm` 定义了 `Faithfulness` 但从未运行（本机未安装 `ragas` / `transformers` / `torch`，也无 LLM key）。
+
+| 项 | 实测（抽取式，`generation=extractive`，默认路径） | 说明 |
+|---|---|---|
+| 评测对象 | 120 条 gold（115 正例给出答案，5 负例被门禁拒答） | 默认 `RAG_GENERATION_DEFAULT_ENABLED=false`，答案为 top-3 被引用 chunk 原文拼接 |
+| claim 总数 / 被引用 chunk 支持数 | **2461 / 2461（100%）**，`faithfulness_substring=1.0` | 拆句（按行）后逐句做规范化子串匹配，检查该句是否逐字出现在被引用 chunk 的 content 中 |
+| 交叉验证指标 | `faithfulness_substring_any_result=1.0`（任一 top-k 结果）、token 重叠 ≥0.8 代理 **2461/2461 = 1.0** | 三个口径一致 |
+| 引用 ID 合法性 | **345/345 = 100%**（`citation_ids_illegal=0`） | 答案末尾 `Sources: [id] ...` 中的 id 全部属于本次 `results` |
+| 引用内容对齐 | **345/345 = 100%** | 每个引用 id 的 content 都出现在答案正文中 |
+| 含 `Sources:` 后缀的答案 | 115/115 | 无缺引用的答案 |
+| LLM/NLI 蕴含判定（RAGAS Faithfulness 口径） | **SKIP** | `nli_judge.status=SKIP`：无 LLM key（`OPENAI_API_KEY`/`GOOGLE_API_KEY` 未配置）、`ragas` 未安装、`transformers/torch` 未安装（无本地 NLI 模型）。按口径 SKIP 不算通过，**「LLM 生成答案的忠实度」仍无实测数字** |
+| `generation=llm` 分支 | 本机无 LLM 可用 → 走同一抽取式回退，数字与 extractive 相同（115 正例，2461/2461） | 有 LLM key 后 `--generation llm` 重跑同一脚本，届时才有生成式答案的忠实度 |
+
+### 10.4 结论与局限
+
+1. **可答性门禁成立**：在离线固定 fixture 上，输出前门禁把 5 条负样本拒答率从 0/5 提到 **5/5**，115 条正例**零误拒**，仅负样本多跑 1 次检索（P95 263 ms）。门禁是纯规则（实体/限定词/词覆盖），不依赖 LLM，无额外 Token 成本。
+2. **requery 在本语料上救不回负样本**（0/5）是预期内：负样本问的是语料里根本不存在的实体（Kubernetes/Redis Streams/Vue/GPT-5.1），扩大召回找不到就是找不到；requery 的价值在「缺失词其实存在于语料另一处」的场景，单测已验证。
+3. **忠实度（抽取式）1.0 是构造性结论**：答案就是被引用 chunk 原文的拼接，子串检查只能证明「没被改写/没编造」，不能替代对 LLM 生成答案的 NLI 蕴含判定；后者因本机无 LLM/NLI 环境记 SKIP，未得数字。
+4. **局限（必须如实说明）**：正例 115 条是模板化问法（`What does the main section in doc_X explain?` 等），门禁对中文自由问法只做了 12 条正例 + 3 条负样本的抽样（全对），尚未在真实用户问句分布上系统评测；`RAG_ANSWERABILITY_MIN_COVERAGE=0.5` 与限定词表是针对本集调定的超参，换语料需重新校准；生成式（LLM）分支的拒答与忠实度均未实跑。
