@@ -161,7 +161,16 @@ class DeepScraper:
             if not full_text:
                 return None
 
-            if self.extract_mode == "goal" and self._extractor:
+            # 显式 llm 模式优先；否则只要 Goal 提取器已启用（extract_mode=goal 或 GOAL_EXTRACTION_ENABLED=true）就走目标导向提取
+            if self.extract_mode == "llm":
+                extracted = self._extract_info(full_text, topic)
+                result = {
+                    "url": url,
+                    "title": item.get("title", ""),
+                    "full_text": full_text,
+                    "extracted_info": extracted,
+                }
+            elif self._extractor:
                 extraction = self._extractor.extract(full_text, effective_goal)
                 result = {
                     "url": url,
@@ -171,14 +180,6 @@ class DeepScraper:
                     "summary": extraction.summary,
                     "extraction_success": extraction.success,
                     "full_text_length": len(full_text),
-                }
-            elif self.extract_mode == "llm":
-                extracted = self._extract_info(full_text, topic)
-                result = {
-                    "url": url,
-                    "title": item.get("title", ""),
-                    "full_text": full_text,
-                    "extracted_info": extracted,
                 }
             else:
                 # 低 token 成本模式：只做 IO 抓取 + 本地截断，不对每个 URL 再调用 LLM。

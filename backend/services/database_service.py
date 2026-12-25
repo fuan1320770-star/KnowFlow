@@ -347,12 +347,14 @@ class DatabaseService:
                 'target_images_count': 'INTEGER',
                 'target_code_blocks_count': 'INTEGER',
                 'target_word_count': 'INTEGER',
-                'book_id': 'TEXT',
+                # book_id / source_id 会在下方建索引：MySQL 不允许 LONGTEXT 建索引（1170），
+                # 必须限定为 VARCHAR（SQLite 下 VARCHAR 与 TEXT 等价）。
+                'book_id': 'VARCHAR(255)',
                 'summary': 'TEXT',  # 博客摘要
                 'citations': 'TEXT',  # 引用来源（JSON）
                 # ========== 小红书支持迁移 ==========
                 'content_type': "TEXT DEFAULT 'blog'",      # 'blog' | 'xhs'
-                'source_id': 'TEXT',                        # 来源记录ID（小红书来源于哪个博客）
+                'source_id': 'VARCHAR(255)',                # 来源记录ID（小红书来源于哪个博客）
                 'derived_ids': 'TEXT',                      # 衍生记录ID（JSON数组）
                 'xhs_style': 'TEXT',                        # hand_drawn | claymation
                 'xhs_layout_type': 'TEXT',                  # 布局类型

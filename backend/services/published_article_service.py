@@ -18,7 +18,7 @@ from services.db.dialect import apply_ddl, ensure_index, get_dialect
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS published_articles (
     id TEXT PRIMARY KEY,
-    platform TEXT NOT NULL,
+    platform VARCHAR(128) NOT NULL,
     platform_name TEXT DEFAULT '',
     title TEXT NOT NULL,
     url TEXT DEFAULT '',
@@ -27,8 +27,8 @@ CREATE TABLE IF NOT EXISTS published_articles (
     success INTEGER DEFAULT 1,
     message TEXT DEFAULT '',
     metrics TEXT,
-    published_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    published_at VARCHAR(64) NOT NULL,
+    updated_at VARCHAR(64) NOT NULL
 );
 """
 

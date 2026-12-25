@@ -12,7 +12,7 @@ def test_revision_intent():
 def test_publish_requires_explicit_confirmation_intent():
     assert _parse_intent("发布")["action"] == "publish_request"
     confirmed = _parse_intent("确认发布到掘金")
-    assert confirmed == {"action": "confirm_publish", "platform": "juejin"}
+    assert confirmed == {"action": "confirm_publish", "platforms": ["juejin"]}
 
 
 def test_natural_language_generation_intent():

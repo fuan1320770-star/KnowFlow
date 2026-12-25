@@ -163,6 +163,10 @@ class MysqlDialect(SqlDialect):
         # 第一遍：收集被索引引用的列 —— MySQL 不允许在 LONGTEXT 上建普通索引，
         # 这些列在翻译 CREATE TABLE 时降级为 VARCHAR。
         indexed_columns: dict[str, set[str]] = {}
+        # 同时记录每个索引/唯一约束的列组，用于计算组合索引的字符宽度上限
+        # （utf8mb4 下 InnoDB 键长上限 3072 字节 = 768 字符）。
+        index_groups: dict[str, list[list[str]]] = {}
+        table_column_types: dict[str, dict[str, str]] = {}
         for statement in raw_statements:
             match = re.match(
                 r"CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?`?\w+`?\s+ON\s+`?(\w+)`?\s*\(([^)]*)\)",
@@ -172,18 +176,26 @@ class MysqlDialect(SqlDialect):
             if match:
                 table = match.group(1).lower()
                 cols = indexed_columns.setdefault(table, set())
+                group: list[str] = []
                 for part in match.group(2).split(","):
                     col = part.strip().split()[0].strip("`").lower() if part.strip() else ""
                     if col:
                         cols.add(col)
+                        group.append(col)
+                if group:
+                    index_groups.setdefault(table, []).append(group)
                 continue
-            # 表级 UNIQUE(...) 约束同样会建索引：MySQL 不允许 TEXT/LONGTEXT 参与
-            # 唯一索引（没有前缀长度），这些列必须在 CREATE TABLE 翻译时降级为 VARCHAR。
+            # 表级 UNIQUE(...) / PRIMARY KEY(...) 约束同样会建索引：MySQL 不允许
+            # TEXT/LONGTEXT 参与索引（没有前缀长度），这些列必须在 CREATE TABLE
+            # 翻译时降级为 VARCHAR。
             if statement.lstrip().upper().startswith("CREATE TABLE"):
                 table = _table_name_of(statement)
-                for unique_cols in _table_unique_columns(statement):
-                    cols = indexed_columns.setdefault(table, set())
-                    cols.update(unique_cols)
+                table_column_types[table] = _table_declared_columns(statement)
+                cols = indexed_columns.setdefault(table, set())
+                for group in _table_constraint_groups(statement):
+                    cols.update(group)
+                    index_groups.setdefault(table, []).append(group)
+        index_widths = _indexed_column_widths(index_groups, table_column_types)
         for statement in raw_statements:
             head = statement.lstrip().upper()
             if head.startswith("CREATE TABLE"):
@@ -191,7 +203,9 @@ class MysqlDialect(SqlDialect):
                 statements.append(
                     DdlStatement(
                         sql=_translate_create_table(
-                            statement, indexed_columns.get(table_name, set())
+                            statement,
+                            indexed_columns.get(table_name, set()),
+                            index_widths.get(table_name),
                         )
                     )
                 )
@@ -310,6 +324,11 @@ def _translate_view(statement: str) -> str:
 _COLUMN_START = re.compile(r"^\s*(`?[A-Za-z_][A-Za-z0-9_$]*`?)\s+(.*)$", re.S)
 _FK_CHILD = re.compile(r"FOREIGN\s+KEY\s*\(\s*`?(\w+)`?\s*\)", re.IGNORECASE)
 _DEFAULT_LITERAL = re.compile(r"DEFAULT\s+(['\"])(.*?)\1", re.IGNORECASE | re.S)
+# 约束行必须以完整关键字开头（例如列名 checksum 以 check 开头，不能被误判为 CHECK 约束）
+_CONSTRAINT_HEAD = re.compile(
+    r"^(?:FOREIGN\s+KEY\b|PRIMARY\s+KEY\s*\(|CONSTRAINT\b|CHECK\s*\(|UNIQUE\s*\()",
+    re.IGNORECASE,
+)
 
 
 def _split_top_level(body: str) -> List[str]:
@@ -360,29 +379,116 @@ def _table_name_of(statement: str) -> str:
     return match.group(1).lower() if match else ""
 
 
-def _table_unique_columns(statement: str) -> List[set]:
-    """收集 CREATE TABLE 的表级 `UNIQUE (a, b)` 列组（用于 MySQL 索引列降级判断）。"""
+def _table_constraint_groups(statement: str) -> List[List[str]]:
+    """收集 CREATE TABLE 的表级 `UNIQUE (a, b)` / `PRIMARY KEY (a, b)` 列组。"""
     open_paren = statement.find("(")
     close_paren = statement.rfind(")")
     if open_paren == -1 or close_paren == -1 or close_paren < open_paren:
         return []
-    groups: List[set] = []
+    groups: List[List[str]] = []
     for part in _split_top_level(statement[open_paren + 1:close_paren]):
         stripped = part.strip()
-        match = re.match(r"UNIQUE\s*\(([^)]*)\)", stripped, re.IGNORECASE)
+        match = re.match(r"(?:UNIQUE|PRIMARY\s+KEY)\s*\(([^)]*)\)", stripped, re.IGNORECASE)
         if not match:
             continue
-        cols = {
-            item.strip().strip("`").lower()
+        cols = [
+            item.strip().split()[0].strip("`").lower()
             for item in match.group(1).split(",")
             if item.strip()
-        }
+        ]
+        cols = [c for c in cols if c]
         if cols:
             groups.append(cols)
     return groups
 
 
-def _translate_create_table(statement: str, indexed_columns: Optional[set] = None) -> str:
+# InnoDB（utf8mb4）单索引键长度上限：3072 字节 = 768 字符
+MYSQL_INDEX_KEY_BYTES = 3072
+MYSQL_INDEX_KEY_CHARS = 768
+_VARCHAR_KEY_OVERHEAD_BYTES = 2  # VARCHAR 键长度前缀
+_MYSQL_TINYINT_BYTES = 1
+_MYSQL_INTEGER_BYTES = 8
+
+
+def _table_declared_columns(statement: str) -> dict[str, str]:
+    """收集 CREATE TABLE 中每列的声明类型（大写类型关键字，用于估算索引键长度）。"""
+    open_paren = statement.find("(")
+    close_paren = statement.rfind(")")
+    if open_paren == -1 or close_paren == -1 or close_paren < open_paren:
+        return {}
+    declared: dict[str, str] = {}
+    for part in _split_top_level(statement[open_paren + 1:close_paren]):
+        stripped = part.strip()
+        if not stripped or _CONSTRAINT_HEAD.match(stripped):
+            continue
+        match = _COLUMN_START.match(stripped)
+        if not match:
+            continue
+        name = match.group(1).strip("`").lower()
+        type_match = re.match(r"(\w+)", match.group(2).lstrip())
+        if type_match:
+            declared[name] = type_match.group(1).upper()
+    return declared
+
+
+def _mysql_type_bytes(type_sql: str) -> int:
+    """估算一个列类型在 InnoDB 索引键里的字节数（utf8mb4 下 VARCHAR(n) 占 4n）。"""
+    t = (type_sql or "").strip().upper()
+    varchar = re.match(r"VARCHAR\((\d+)\)", t)
+    if varchar:
+        return int(varchar.group(1)) * 4
+    if t in ("TINYINT", "TINYINT(1)", "BOOLEAN"):
+        return _MYSQL_TINYINT_BYTES
+    if t in ("INTEGER", "INT", "DOUBLE", "REAL", "DATETIME", "TIMESTAMP", "BIGINT"):
+        return _MYSQL_INTEGER_BYTES
+    if t == "TEXT":
+        return MYSQL_INDEX_KEY_CHARS * 4
+    return 0
+
+
+def _indexed_column_widths(
+    index_groups: dict[str, list[list[str]]],
+    declared_types: Optional[dict[str, dict[str, str]]] = None,
+) -> dict[str, dict[str, int]]:
+    """为会被索引引用的 TEXT 列计算可用的 VARCHAR 字符宽度。
+
+    MySQL 单索引键上限 3072 字节（utf8mb4 下 VARCHAR(n) 占 4n+2 字节，最多 768 字符）。
+    列单独被索引时常规是 VARCHAR(255)（1020 字节）；若某个组合索引的所有列都取
+    VARCHAR(255) 会超限（如 tool_calls(task_id, step, tool, args_hash)
+    4×1020 = 4080 > 3072），则把该索引涉及的 TEXT 列按「总字节预算 3072 均分」收窄
+    （至少 64 字符、至多 255 字符），保证组合索引能建出来；整型等非文本列按其
+    实际字节数从预算中扣减。
+    """
+    declared_types = declared_types or {}
+    widths: dict[str, dict[str, int]] = {}
+    for table, groups in index_groups.items():
+        table_widths: dict[str, int] = {}
+        table_types = declared_types.get(table, {})
+        for group in groups:
+            text_cols = [c for c in group if c not in table_widths]
+            if not text_cols:
+                continue
+            used_bytes = 0
+            for col in group:
+                if col in table_widths:
+                    used_bytes += table_widths[col] * 4 + _VARCHAR_KEY_OVERHEAD_BYTES
+                elif col not in text_cols:
+                    used_bytes += _mysql_type_bytes(table_types.get(col, ""))
+            per_col_bytes = (MYSQL_INDEX_KEY_BYTES - used_bytes) // max(1, len(text_cols))
+            budget_chars = (per_col_bytes - _VARCHAR_KEY_OVERHEAD_BYTES) // 4
+            width = max(64, min(255, budget_chars))
+            for col in text_cols:
+                table_widths[col] = width
+        if table_widths:
+            widths[table] = table_widths
+    return widths
+
+
+def _translate_create_table(
+    statement: str,
+    indexed_columns: Optional[set] = None,
+    indexed_widths: Optional[dict[str, int]] = None,
+) -> str:
     open_paren = statement.find("(")
     close_paren = statement.rfind(")")
     if open_paren == -1 or close_paren == -1 or close_paren < open_paren:
@@ -397,22 +503,29 @@ def _translate_create_table(statement: str, indexed_columns: Optional[set] = Non
         for match in _FK_CHILD.finditer(part):
             fk_children.add(match.group(1).lower())
     indexed = set(indexed_columns or set())
+    widths = dict(indexed_widths or {})
 
     translated: List[str] = []
     for part in parts:
         stripped = part.strip()
         if not stripped:
             continue
-        upper = stripped.upper()
-        if upper.startswith(("FOREIGN KEY", "PRIMARY KEY (", "CONSTRAINT", "CHECK", "UNIQUE (")):
+        # 约束行必须以完整关键字开头：列名 checksum 以 check 开头，只按前缀匹配会被
+        # 误当作 CHECK 约束原样保留成 TEXT。
+        if _CONSTRAINT_HEAD.match(stripped):
             translated.append("  " + stripped)
             continue
-        translated.append("  " + _translate_column(stripped, fk_children, indexed))
+        translated.append("  " + _translate_column(stripped, fk_children, indexed, widths))
 
     return f"{head}(\n" + ",\n".join(translated) + f"\n){tail}"
 
 
-def _translate_column(part: str, fk_children: set, indexed_columns: set = frozenset()) -> str:
+def _translate_column(
+    part: str,
+    fk_children: set,
+    indexed_columns: set = frozenset(),
+    indexed_widths: Optional[dict[str, int]] = None,
+) -> str:
     match = _COLUMN_START.match(part)
     if not match:
         return part
@@ -439,8 +552,10 @@ def _translate_column(part: str, fk_children: set, indexed_columns: set = frozen
         elif stripped_name.lower() in fk_children:
             new_type = "VARCHAR(64)"
         elif stripped_name.lower() in indexed_columns:
-            # MySQL 不允许在 LONGTEXT 上建普通索引：被索引的文本列降级为 VARCHAR
-            new_type = "VARCHAR(255)"
+            # MySQL 不允许在 LONGTEXT 上建普通索引：被索引的文本列降级为 VARCHAR，
+            # 组合索引超键长上限时按预算收窄列宽（默认 255）。
+            width = (indexed_widths or {}).get(stripped_name.lower(), 255)
+            new_type = f"VARCHAR({width})"
         elif _DEFAULT_LITERAL.search(tail):
             # MySQL 8 的 TEXT 只允许表达式默认值，统一退到 VARCHAR 保留字面默认
             new_type = "VARCHAR(255)"
@@ -535,6 +650,26 @@ def apply_ddl(conn, script: str, dialect: SqlDialect) -> None:
             if _mysql_index_exists(conn, statement.guard_index):
                 continue
         conn.execute(statement.sql)
+
+
+def translate_ddl_statement_for_mysql(statement_sql: str) -> str:
+    """把单条 CREATE TABLE / INDEX / VIEW 语句翻成 MySQL 可执行 SQL；非 DDL 原样返回。
+
+    供 `MysqlConnection.execute()` 兜底处理「直接 execute SQLite 风格建表语句」的调用方。
+    多语句脚本（含分号分隔）会拆成多条翻译后仍以分号连接，但通常只期望单语句。
+    """
+    head = statement_sql.lstrip()
+    while head.startswith("--") or head.startswith("#"):
+        newline = head.find("\n")
+        if newline == -1:
+            return statement_sql
+        head = head[newline + 1:].lstrip()
+    if not re.match(r"CREATE\s+(?:TABLE|(?:UNIQUE\s+)?INDEX|VIEW)\b", head, re.IGNORECASE):
+        return statement_sql
+    translated = MYSQL_DIALECT.translate_ddl(statement_sql)
+    if len(translated) == 1:
+        return translated[0].sql
+    return ";\n".join(stmt.sql for stmt in translated)
 
 
 def mysql_column_decl(sqlite_decl: str) -> str:

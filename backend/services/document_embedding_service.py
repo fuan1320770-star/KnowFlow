@@ -274,7 +274,8 @@ class DocumentEmbeddingService:
         title = chunk.get("title", "")
         search_text = chunk.get("search_text", "")
         content = chunk.get("content", "")
-        return f"{heading}\n{title}\n{search_text}\n{content}".strip()
+        parts = [part for part in (heading, title, search_text, content) if part]
+        return "\n".join(parts)
 
     @staticmethod
     def _document_text(document: Dict[str, Any]) -> str:

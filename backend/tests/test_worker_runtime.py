@@ -121,8 +121,10 @@ class TestClaimAndExecute:
         assert len(claimed) == 1
         # 再次处理：attempts 变 2，达到 max_attempts → 直接 failed + ACK
         await runtime._handle_claimed(claimed[0], asyncio.get_event_loop())
-        # 等执行完成（第一轮会先进线程池）
-        await asyncio.sleep(0.2)
+        # 等本次调度的执行任务真正结束（固定 sleep 在全量回归的高负载下会偶发不够）
+        pending = [t for t in list(runtime._tasks.values()) if not t.done()]
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
         loaded = await db.get_task(task.id)
         assert loaded.status == QueueStatus.FAILED
         assert loaded.attempts == 2

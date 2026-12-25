@@ -137,19 +137,37 @@ class TestDeepScraper:
         short_text = "hello world"
         assert scraper._truncate(short_text, max_chars=40000) == short_text
 
+    @patch.dict("os.environ", {"RESEARCHER_CACHE_ENABLED": "false"})
     @patch.object(DeepScraper, "_scrape_single", return_value="# Full article content")
     @patch.object(DeepScraper, "_extract_info", return_value="Extracted key info")
     def test_scrape_top_n(self, mock_extract, mock_scrape):
+        """llm 提取模式：返回 full_text 与 extracted_info"""
         results = [
             {"url": "https://example.com/a", "title": "A"},
             {"url": "https://example.com/b", "title": "B"},
         ]
-        scraper = DeepScraper()
+        scraper = DeepScraper(extract_mode="llm")
         enriched = scraper.scrape_top_n(results, topic="AI", n=2)
         assert len(enriched) == 2
         assert enriched[0]["extracted_info"] == "Extracted key info"
         assert enriched[0]["full_text"] == "# Full article content"
 
+    @patch.dict("os.environ", {"RESEARCHER_CACHE_ENABLED": "false"})
+    @patch.object(DeepScraper, "_scrape_single", return_value="# Full article content")
+    def test_scrape_top_n_default_mode_is_local_summary(self, mock_scrape):
+        """默认低 token 模式：不调用 _extract_info，返回本地相关片段摘要"""
+        results = [{"url": "https://example.com/a", "title": "A"}]
+        scraper = DeepScraper()
+        assert scraper.extract_mode == "none"
+        with patch.object(DeepScraper, "_extract_info") as mock_extract:
+            enriched = scraper.scrape_top_n(results, topic="AI", n=1)
+        mock_extract.assert_not_called()
+        assert len(enriched) == 1
+        assert enriched[0]["extract_mode"] == "none"
+        assert "Full article content" in enriched[0]["summary"]
+        assert "extracted_info" not in enriched[0]
+
+    @patch.dict("os.environ", {"RESEARCHER_CACHE_ENABLED": "false"})
     @patch.object(DeepScraper, "_scrape_single", return_value=None)
     def test_scrape_top_n_skip_failed(self, mock_scrape):
         results = [{"url": "https://example.com/a", "title": "A"}]

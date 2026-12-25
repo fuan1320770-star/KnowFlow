@@ -229,6 +229,10 @@ class TestProgressiveRetry:
 
 class TestDeepScraperIntegration:
 
+    @pytest.fixture(autouse=True)
+    def _disable_cache(self, monkeypatch):
+        monkeypatch.setenv("RESEARCHER_CACHE_ENABLED", "false")
+
     def test_scrape_top_n_with_goal_extraction_enabled(self, mock_llm):
         """When GOAL_EXTRACTION_ENABLED=true, results contain structured fields."""
         from services.blog_generator.services.deep_scraper import DeepScraper
@@ -244,7 +248,7 @@ class TestDeepScraperIntegration:
             assert enriched[0]["extraction_success"] is True
 
     def test_scrape_top_n_fallback_when_disabled(self, mock_llm):
-        """When GOAL_EXTRACTION_ENABLED=false, falls back to original _extract_info."""
+        """When GOAL_EXTRACTION_ENABLED=false, falls back to the low-token local summary mode."""
         from services.blog_generator.services.deep_scraper import DeepScraper
         with patch.dict(os.environ, {"GOAL_EXTRACTION_ENABLED": "false"}):
             scraper = DeepScraper(llm_service=mock_llm)
@@ -252,12 +256,15 @@ class TestDeepScraperIntegration:
             results = [{"url": "https://example.com", "title": "Test"}]
             enriched = scraper.scrape_top_n(results, "RAG")
             assert len(enriched) == 1
-            assert "extracted_info" in enriched[0]
+            assert enriched[0]["extract_mode"] == "none"
+            assert "summary" in enriched[0]
             # Should NOT have goal-extraction fields
             assert "rational" not in enriched[0]
+            assert "evidence" not in enriched[0]
+            mock_llm.chat.assert_not_called()
 
     def test_scrape_top_n_default_disabled(self, mock_llm):
-        """Default: GOAL_EXTRACTION_ENABLED not set -> disabled (false)."""
+        """Default: GOAL_EXTRACTION_ENABLED not set -> disabled (false), local summary mode."""
         from services.blog_generator.services.deep_scraper import DeepScraper
         env = {k: v for k, v in os.environ.items() if k != "GOAL_EXTRACTION_ENABLED"}
         with patch.dict(os.environ, env, clear=True):
@@ -266,7 +273,9 @@ class TestDeepScraperIntegration:
             results = [{"url": "https://example.com", "title": "T"}]
             enriched = scraper.scrape_top_n(results, "topic")
             assert len(enriched) == 1
-            assert "extracted_info" in enriched[0]
+            assert enriched[0]["extract_mode"] == "none"
+            assert enriched[0]["summary"] == "Content"
+            mock_llm.chat.assert_not_called()
 
     def test_scrape_top_n_goal_parameter_forwarded(self, mock_llm):
         """The goal parameter is forwarded to the extractor."""

@@ -111,8 +111,18 @@ class PublishPipeline:
         results = []
 
         for platform in platforms:
-            cookies = self._load_publish_cookies(platform)
-            storage_state_path = account_service.get_state_path(platform)
+            try:
+                cookies = self._load_publish_cookies(platform)
+                storage_state_path = account_service.get_state_path(platform)
+            except ValueError as exc:
+                # 不支持的平台：逐平台记为失败，不中断其它平台
+                results.append({
+                    "platform": platform,
+                    "success": False,
+                    "url": None,
+                    "message": str(exc),
+                })
+                continue
             if not cookies and not storage_state_path:
                 result_item = {
                     "platform": platform,

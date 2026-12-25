@@ -365,8 +365,24 @@ def scope_owner_filter(explicit_user_id: Optional[str] = None, column: str = "us
 
 def can_see_owner(owner_user_id: Optional[str], user: Optional[UserContext] = None,
                   allow_legacy: bool = True) -> bool:
-    """对象级归属检查（读单条后判断）：管理员全部可见；本人可见；allow_legacy 时 legacy/空归属可见。"""
-    ctx = user or request_scope_user() or current_user_context()
+    """对象级归属检查（读单条后判断）：管理员全部可见；本人可见；allow_legacy 时 legacy/空归属可见。
+
+    归属上下文来源（与 scope_owner_filter 口径一致）：
+    - 显式 user（测试/调用方直接传入）；
+    - request_scope_user()（Flask before_request / Worker set_scope_user_id 绑定）；
+    - 处于 Flask 请求上下文但未绑定 scope（如 app.test_request_context 不带 before_request）时，
+      按当前请求头/参数解析 current_user_context()；
+    - 完全非请求上下文（CLI / 后台线程 / 测试直接调用）→ 不做隐式过滤，返回 True（兼容旧调用）。
+    """
+    ctx = user or request_scope_user()
+    if ctx is None:
+        try:
+            from flask import has_request_context
+        except ImportError:  # pragma: no cover - 非 Flask 环境
+            has_request_context = lambda: False  # type: ignore[assignment]
+        if not has_request_context():
+            return True
+        ctx = current_user_context()
     if ctx.is_admin:
         return True
     owner = (owner_user_id or "").strip()

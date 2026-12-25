@@ -137,14 +137,14 @@ class TestTemplateIntegration:
     def test_artist_template_has_style_anchor_block(self):
         """SA6: artist.j2 包含 style_anchor 条件块"""
         template_path = Path(__file__).parent.parent / "infrastructure" / "prompts" / "blog" / "artist.j2"
-        content = template_path.read_text()
+        content = template_path.read_text(encoding="utf-8")
         assert "{% if style_anchor %}" in content
         assert "风格一致性要求" in content
 
     def test_artist_template_has_first_image_block(self):
         """SA7: artist.j2 包含 is_first_image 条件块"""
         template_path = Path(__file__).parent.parent / "infrastructure" / "prompts" / "blog" / "artist.j2"
-        content = template_path.read_text()
+        content = template_path.read_text(encoding="utf-8")
         assert "{% if is_first_image %}" in content
         assert "style_description" in content
 

@@ -226,9 +226,11 @@ class DocumentMultimodalEmbeddingService:
             },
             timeout=self.timeout,
         )
-        if not response.ok:
+        response_ok = getattr(response, "ok", None)
+        status_code = getattr(response, "status_code", None)
+        if response_ok is False or (isinstance(status_code, int) and status_code >= 400):
             raise requests.HTTPError(
-                f"{response.status_code} Client Error for url: {response.url}; body={response.text[:500]}",
+                f"{status_code or '?'} Client Error for url: {getattr(response, 'url', '')}; body={str(getattr(response, 'text', ''))[:500]}",
                 response=response,
             )
         response.raise_for_status()

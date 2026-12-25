@@ -36,6 +36,7 @@ from .dialect import (
     get_dialect,
     normalize_backend,
     rewrite_dml_for_mysql,
+    translate_ddl_statement_for_mysql,
 )
 
 logger = logging.getLogger(__name__)
@@ -364,6 +365,7 @@ class MysqlConnection(DbConnection):
 
     def execute(self, sql: str, params: Any = ()):
         has_args = bool(params)
+        sql = translate_ddl_statement_for_mysql(sql)
         sql = rewrite_dml_for_mysql(sql)
         converted = self.dialect.convert_sql(sql, has_args=has_args)
         cursor = self._raw.cursor()

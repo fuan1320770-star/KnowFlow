@@ -231,6 +231,25 @@ class TestDdlTranslation:
         assert mysql_column_decl("TIMESTAMP") == "DATETIME"
         assert mysql_column_decl("INTEGER") == "INTEGER"
 
+    def test_mysql_column_named_checksum_is_not_check_constraint(self):
+        # 列名 checksum 以 check 开头，不能被误判为 CHECK 约束而原样保留 TEXT
+        sql = "CREATE TABLE IF NOT EXISTS t (id TEXT PRIMARY KEY, checksum TEXT);"
+        out = translate_sqlite_ddl_to_mysql(sql)
+        assert "checksum LONGTEXT" in out
+        assert "checksum TEXT" not in out
+
+    def test_mysql_composite_index_respects_key_length_limit(self):
+        # uq_tool_calls_idem(task_id, step, tool, args_hash)：4×VARCHAR(255)=4080 > 3072 会 1071，
+        # 需要按 3072 字节预算收窄列宽
+        ddl = build_mysql_init_ddl()
+        tool_calls_ddl = ddl.split("CREATE UNIQUE INDEX uq_tool_calls_idem")[0].split("CREATE TABLE IF NOT EXISTS tool_calls")[1]
+        assert "task_id VARCHAR(191) NOT NULL" in tool_calls_ddl
+        assert "step VARCHAR(191)" in tool_calls_ddl
+        assert "tool VARCHAR(191)" in tool_calls_ddl
+        assert "args_hash VARCHAR(191)" in tool_calls_ddl
+        # 未参与索引的大文本列仍保持 LONGTEXT
+        assert "args_json LONGTEXT" in tool_calls_ddl
+
     def test_mysql_view_false_literal(self):
         out = translate_sqlite_ddl_to_mysql(self.SCRIPT)
         assert "= 0)" in out
@@ -393,6 +412,30 @@ class TestMysqlConnectionWrapper:
                 raise RuntimeError("boom")
         assert raw.rolled_back == 1
         assert raw.closed
+
+    def test_execute_translates_sqlite_ddl(self):
+        # 直接 conn.execute 的 SQLite 风格建表（测试夹具/零散建表）也要翻译成 MySQL 可执行 DDL，
+        # 否则 TEXT PRIMARY KEY / TEXT DEFAULT 会报 1170 / 1101
+        raw = _FakeRaw()
+        conn = MysqlConnection(raw)
+        conn.execute(
+            "CREATE TABLE items (id TEXT PRIMARY KEY, name TEXT, note TEXT DEFAULT 'x', "
+            "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, score REAL)"
+        )
+        sql, params = raw.log[0]
+        assert params is None
+        assert "id VARCHAR(64) PRIMARY KEY" in sql
+        assert "note VARCHAR(255) DEFAULT 'x'" in sql
+        assert "created_at DATETIME DEFAULT CURRENT_TIMESTAMP" in sql
+        assert "score DOUBLE" in sql
+        assert "name LONGTEXT" in sql
+
+    def test_execute_leaves_dml_untouched_by_ddl_translation(self):
+        raw = _FakeRaw()
+        conn = MysqlConnection(raw)
+        conn.execute("SELECT * FROM t WHERE id = ?", (1,))
+        sql, _ = raw.log[0]
+        assert sql == "SELECT * FROM t WHERE id = %s"
 
 
 class TestParamAndRowConversion:

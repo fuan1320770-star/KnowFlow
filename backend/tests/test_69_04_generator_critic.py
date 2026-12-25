@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 class TestTemplateRendering:
     def test_section_evaluator_template(self):
-        """GC1: section_evaluator.j2 渲染包含关键字段"""
+        """GC1: section_evaluator.j2 渲染包含关键字段（单章可读性/结构质量四维）"""
         from infrastructure.prompts import get_prompt_manager
         pm = get_prompt_manager()
         result = pm.render_section_evaluator(
@@ -39,12 +39,13 @@ class TestTemplateRendering:
             next_preview="核心组件",
         )
         assert "微服务架构概述" in result
+        assert "微服务架构是一种分布式系统设计方法" in result
         assert "信息密度" in result
-        assert "逻辑连贯" in result
-        assert "专业深度" in result
+        assert "结构连贯" in result
+        assert "论点支撑清晰度" in result
         assert "表达质量" in result
-        assert "引言" in result
-        assert "核心组件" in result
+        assert "blocking_issues" in result
+        assert "minor_notes" in result
 
     def test_writer_improve_template(self):
         """GC2: writer_improve.j2 渲染包含关键字段"""
@@ -71,16 +72,17 @@ class TestEvaluateSection:
         self.agent = QuestionerAgent(self.mock_llm)
 
     def test_evaluate_section_success(self):
-        """GC3: 正常评估返回结构化结果"""
+        """GC3: 正常评估返回结构化结果（单章四维 + blocking_issues）"""
         self.mock_llm.chat.return_value = json.dumps({
             "scores": {
                 "information_density": 6,
-                "logical_coherence": 7,
-                "professional_depth": 5,
+                "section_structure": 7,
+                "support_clarity": 5,
                 "expression_quality": 8,
             },
             "overall_quality": 6.5,
-            "specific_issues": ["缺少案例"],
+            "blocking_issues": ["缺少案例"],
+            "minor_notes": ["过渡略生硬"],
             "improvement_suggestions": ["补充实际项目案例"],
         })
 
@@ -91,7 +93,8 @@ class TestEvaluateSection:
 
         assert result["overall_quality"] == 6.5
         assert result["scores"]["information_density"] == 6
-        assert len(result["specific_issues"]) == 1
+        assert result["blocking_issues"] == ["缺少案例"]
+        assert result["minor_notes"] == ["过渡略生硬"]
         assert len(result["improvement_suggestions"]) == 1
 
     def test_evaluate_section_llm_failure(self):
@@ -104,7 +107,8 @@ class TestEvaluateSection:
         )
 
         assert result["overall_quality"] == 7.0
-        assert result["specific_issues"] == []
+        assert result["blocking_issues"] == []
+        assert result["minor_notes"] == []
 
     def test_evaluate_section_empty_response(self):
         """GC4b: 空响应返回默认分数"""
@@ -208,35 +212,40 @@ class TestShouldImproveSections:
         assert gen._should_improve_sections(state) == "continue"
 
     def test_convergence_detected(self):
-        """GC7c: 改进幅度太小时跳过"""
+        """GC7c: blocking issue 集合未变化时跳过（收敛检测）"""
         from services.blog_generator.generator import BlogGenerator
         gen = BlogGenerator.__new__(BlogGenerator)
         state = {
             "needs_section_improvement": True,
             "section_improve_count": 1,
-            "prev_section_avg_score": 6.5,
+            "previous_section_blocking_issue_ids": ["sec_aaa"],
             "section_evaluations": [
-                {"overall_quality": 6.6},
-                {"overall_quality": 6.7},
+                {
+                    "overall_quality": 6.6,
+                    "blocking_issues": [{"issue_id": "sec_aaa", "description": "缺少案例"}],
+                },
             ],
         }
         assert gen._should_improve_sections(state) == "continue"
 
     def test_improvement_needed(self):
-        """GC7d: 需要改进时返回 improve"""
+        """GC7d: 存在未处理过的 blocking issue 时返回 improve"""
         from services.blog_generator.generator import BlogGenerator
         gen = BlogGenerator.__new__(BlogGenerator)
         state = {
             "needs_section_improvement": True,
             "section_improve_count": 0,
-            "prev_section_avg_score": 0,
             "section_evaluations": [
-                {"overall_quality": 5.0},
-                {"overall_quality": 6.0},
+                {
+                    "overall_quality": 5.0,
+                    "blocking_issues": [{"issue_id": "sec_aaa", "description": "缺少案例"}],
+                },
+                {"overall_quality": 6.0, "blocking_issues": []},
             ],
         }
         result = gen._should_improve_sections(state)
         assert result == "improve"
+        assert state["previous_section_blocking_issue_ids"] == ["sec_aaa"]
 
 
 # ========== GC8: state.py 新增字段 ==========
