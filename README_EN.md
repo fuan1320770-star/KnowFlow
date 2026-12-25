@@ -159,6 +159,7 @@ GET /api/knowledge-base/indices/status
 ## Related documentation
 
 - [Knowledge-base object storage, browsing and PDF parsing (zh)](docs/knowledge-base-object-storage.md)
+- [Answerability gate, requery and faithfulness evaluation (zh)](docs/knowledge-base-answerability-gate.md)
 - [Workflow workbench (zh)](docs/workflow-workbench.md)
 - [V2 demo playbook](docs/v2-demo-playbook.md)
 - [Evaluation workflow](backend/eval/README.md)

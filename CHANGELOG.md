@@ -4,6 +4,21 @@ All notable changes to the KnowFlow project will be documented in this file.
 
 ---
 
+## 2026-12-25 (RAG answerability gate, requery and faithfulness evaluation)
+
+### Added
+- 🛡️ **Pre-output answerability gate** (`backend/services/retrieval_pipeline_service.py`): before generating an answer, `retrieve()` checks the top-k evidence for missing named entities, missing absolute qualifiers (`every`, `complete`, `official`, …) and content-term coverage (`RAG_ANSWERABILITY_MIN_COVERAGE`, default 0.5). Unanswerable queries trigger one requery that appends the missing entities/terms (`RAG_ANSWERABILITY_REQUERY_ATTEMPTS`, default 1) and are re-assessed on the original question; if still unanswerable the response is `answer="NOT_FOUND"`, `no_answer=true`, `results=[]`. Results are exposed in `answerability` and `trace.answerability`; `options.answerability` / `RAG_ANSWERABILITY_DEFAULT_ENABLED` switch the gate off for A/B comparison. See `docs/knowledge-base-answerability-gate.md`.
+- 📊 **Faithfulness evaluation** (`backend/eval/run_faithfulness_eval.py`, `backend/eval/faithfulness_eval_results.json`): per-claim substring support against cited chunks, citation-id legality, cited-content alignment; LLM/NLI entailment judge reports `SKIP` when no LLM/ragas/transformers is available.
+
+### Fixed
+- 🐛 `_validate_answer` no longer appends `Sources: [...]` to a `NOT_FOUND` answer (the rewrite broke the outer refusal check for LLM answers).
+- 🐛 `AgentDispatcher.retrieve_knowledge_base` called `retrieve()` with unsupported keyword arguments, so the `TypeError` was swallowed and it always returned empty results; it now uses `options={"generate_answer": False}` and filters by `document_ids` on the result side.
+
+### Tests
+- 🧪 `tests/test_answerability_gate.py` (9) and `tests/test_refusal_eval.py` (5); refusal eval on the offline fixture: 5/5 negatives refused (was 0/5 with `RAG_NO_ANSWER_THRESHOLD` alone), 0/115 positive false refusals.
+
+---
+
 ## 2026-12-24 (Workflow templates drive execution)
 
 ### Changed

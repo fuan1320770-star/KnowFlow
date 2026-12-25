@@ -236,6 +236,7 @@ GET /api/knowledge-base/indices/status
 
 - [高并发部署指南（MySQL + Redis + Worker）](./docs/high-concurrency-deploy.md)
 - [知识库对象存储、文档浏览与 PDF 解析说明](./docs/knowledge-base-object-storage.md)
+- [知识库可答性门禁、二次检索与忠实度评测说明](./docs/knowledge-base-answerability-gate.md)
 - [工作流编排台说明](./docs/workflow-workbench.md)
 - [飞书部署指南](./docs/feishu-deploy.md)
 - [TypeScript + Temporal 持久化工作流迁移方案](./docs/plans/2026-12-23-durable-workflow-stagehand-plan.md)
