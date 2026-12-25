@@ -343,6 +343,8 @@
 
 ## 6. 简历 5 个模块：指标对照表 + 可直接填入的真实数值
 
+> **最终简历措辞（删去弱项/无实测支撑项后）见 §8。** §6 保留全部实测数值供核对。
+
 > 写法约定：每个数值都能在 §2–§5 找到同名的原始 JSON 字段；**简历引用时请带上环境口径（本地模拟隔离底座：SQLite + fakeredis 回环 / 假 LLM / 假浏览器）**，不要写成「Docker 真机 MySQL/Redis/Temporal 实测」。括号内为推荐简历措辞。
 
 ### 模块 1｜持久化工作流：断点恢复与并发幂等
@@ -401,3 +403,24 @@
 2. **必须如实标注的负向项**（面试被追问时能讲清楚）：并发结算重复扣费——aligned 6/10 轮（max 19）、natural 1/10 轮（max 2），3 次复跑 aligned 4/4/4、natural 2/2/3，时序敏感竞态（`record_finish` 在事务外窗口被重复调用）；重复提交自然竞争抛 `IntegrityError`；`ModelGuard fail-closed` 不可达时异常被吞导致放行；未绑定空间任务跨租户可读 / 审批不校验空间；旧版 Python 发布引擎共享遗留登录态；`USER_AUTH_REQUIRED=true` 时 `X-User-Id` 仍被信任 + 鉴权失败 500 / 降级 default；`compat.rag_retrieve` 丢失 `chunk_id` 致调研引用为空；`workspace_denied` 错映射 `internal_error`；显式额外参数（api_key/cookies）透传到 `workflow_task_params` 与 TS 载荷；仓库无 Stagehand 选择器缓存实现。
 3. **环境边界声明（必须随数字一起给出）**：全部 4 个实验均为 **Windows 11 / Python 3.11.9 / 无 Docker / SQLite 临时库 + fakeredis TcpFakeServer 回环 TCP + 假 LLM + 假浏览器 / 本地回环 ToolGate 桩** 的本地模拟隔离底座；未使用真实 MySQL / Redis / Temporal / Chroma / 在线 LLM / 真实发布平台。若需 Docker 真机口径，应在 `docker compose` 环境用同一脚本重跑（脚本通过环境变量/路径隔离，本身不含 Docker 依赖）。
 4. **复现**：见 §1.2 四条命令；原始 JSON 与报告同提交入库（`backend/scripts/bench_*.py`、`docs/benchmarks/results/*.json`、`docs/benchmarks/resume-metrics-report.md`）。脚本有缺陷时按「只完善测试、不修产品 bug」口径：上述发现均以基准输出（用例 / `additional_probes`）固定下来，未修改 `backend/services`、`routes`、`workflow-ts` 任何产品代码。
+
+---
+
+## 8. 简历最终措辞（按 2026-12-25 再审结果精简）
+
+原则：只保留**有直接实测数字支撑**的占位符；弱项（并发提交规模/延迟）、无实测支撑项（恢复后「Token 成本降 `[T2]%`」——基准只测了 LLM 调用次数 6→3 即 50%，未计量 token）、已被证伪项（「无答案拒答准确率 100%」——`no_answer_label_accuracy=1.0` 只是检查负样本标注为空（5 条 0 字段），未把负样本送入问答拒答链路）从简历句子里删去，面试时作为「已发现待修项」口述。数字均来自 §2–§5 的同名 JSON 字段，并在句尾带环境口径。
+
+**1. 持久化多 Agent 编排与记忆**
+> 针对长文档协作在审批等待或重启时易丢状态、重试易重复写入及跨会话丢偏好的问题，设计长周期审批编排，业务产物先落库再推进工作流状态并配合幂等防重；构建跨会话长短期记忆与时间衰减召回（`eviction_score=confidence×0.5^(age/half_life_days)`，默认 half-life 90 天）。6 章节并发写作中途 3 章节中断，重启续跑恢复 P95 **147.35 ms**（P50 125.93 ms；本地 SQLite + 假 LLM 隔离基准，3 次独立复跑 P95 154.13–272.31 ms），已完成章节重复执行 **0 次**；20 并发审批零脏写、同 request_id Signal 恰好 1 次；跨会话记忆召回评测 **Recall@5 98%**（50 用户 / 700 条 active 事实 / 100 查询，本地哈希 embedding），事实去重合并率 66.67%，热缓存命中 P95 12.52 ms。
+
+**2. 高并发调度与冷热归档**
+> 针对长耗时任务阻塞在线接口、单用户挤占资源及历史正文拖慢主库的问题，将 API 与独立 Worker 解耦，通过 Redis Streams 队列租约接管、单用户令牌桶限流与跨进程 SSE 续传保障高可用，并落地热/温/冷分层归档与无感回读。短租约（10 s）Worker 进程被强杀后新 Worker 经 XAUTOCLAIM 自动接管，接管耗时 P95 **10.56 s**（8/8 在途任务完成，attempts=2）；单用户超限 429 拦截率 50%–75%（均带 Retry-After）；1,000 条约 22 KB 长文归档 600 条后热表体积缩减 **60.42%**（VACUUM 后文件 59.19%），归档回读缓存命中 P95 0.684 ms、冷读 P95 14.30 ms、回读完整率 100%。（原并发提交 `[N]`/`[X]` 为 60 并发 / 20 用户本地回环基准，量级偏小，不作为简历主指标。）
+
+**3. 混合检索调优与幻觉控制**
+> 针对纯向量检索在代码、表格与专有名词上漏召回的问题，构建关键词（BM25）+ 向量混合召回、查询扩展（QE）、RRF 融合、Cross-Encoder 重排与父子上下文扩展链路，证据不足时强制拒答（`RAG_NO_ANSWER_THRESHOLD` + `NOT_FOUND` 校验）。仓库内置 120 条 Gold Query（15 文档 / 197 分块，115 正例 + 5 负例）离线评测：混合召回 + 查询扩展（RRF，bm25:vector=2.5:1）**Chunk Hit@5 97.4% / Document Hit@5 100% / MRR 0.886**（`backend/eval/gold_eval_qwen37_chroma.json`）；开启 Cross-Encoder 重排为 91.3% / 100% / 0.811（`backend/eval/gold_eval_qwen37_chroma_rerank.json`）；README 默认基线 59.1% / 52.3%，对照可见混合链路带来约 +38 pt 的 Chunk Hit@5 提升。注：线上重排版本 MRR 低于纯 RRF，面试若追问，需说明系该评测集上重排未带来增益所致。
+
+**4. 多租户权限隔离与组织联动**
+> 针对多用户文件缺少隔离、共享知识库权限治理及跨部门防越权问题，基于对象存储实现租户/用户/文档目录物理隔离，在检索前强制执行权限过滤（`list_accessible_documents` + metadata filter），打通企业 OIDC / 飞书 SSO 与组织架构增量同步，并在长任务恢复时动态复核成员身份。10 类入口 × 5 类越权（跨租户 / 跨部门 / 离职 / 调岗 / 角色权限不足）共 100 组对抗用例拦截率 **100%**；通讯录变更事件（如离职/调岗）触发撤权生效延迟 P95 **103.5 ms**（P50 65.8 ms，事件落库后下一次校验即拒绝；不含飞书事件投递网络时间）。注：另发现「未绑定空间（个人）任务跨租户可读 / 审批不校验空间 / 旧版 Python 发布引擎共享遗留登录态」等发现项，见 §5.4。
+
+**5. Agent 工具治理与网关防护（ToolGate）**
+> 针对 Agent 调用外部工具存在参数越权、凭据泄露及高危副作用失控的风险，建立统一工具契约与副作用分级审批，实现敏感身份与登录态的服务端静默隔离注入（`SilentInputResolver`），接入 ToolGate 工具网关按隔离 Session 执行策略阻断与全链路审计，并结合配置驱动的发布执行器实现低成本发布。100 组工具对抗用例拦截率 **99%**（未确认发布触发 25/25、enforce 模式高危调用阻断 25/25、跨用户登录态 25/25、伪造身份参数 24/25）；带 canary 凭据的请求经真实 TS 内容链路后**凭据进入 LLM Prompt 0 次**（7 条 Prompt 扫描）；ToolGate enforce 校验附加延迟 P95 **17.26 ms**（P50 3.53 ms，本地回环桩）；配置驱动发布 80/80 次全部成功且 **0 次 LLM 调用 = 100% 0-Token 发布**。注：仓库未实现 Stagehand/LLM 选择器缓存（`PUBLISH_STAGEHAND_ENABLED` 仅预留开关），故「选择器缓存沉淀/常态发布 0 Token」按配置驱动发布替代口径表述。
