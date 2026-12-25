@@ -193,11 +193,11 @@ describe('BlogHistoryList.vue', () => {
         props: defaultProps,
       })
 
-      const buttons = wrapper.findAll('button')
-      if (buttons.length > 1) {
-        await buttons[1].trigger('click')
-        expect(wrapper.emitted('switchTab')).toBeTruthy()
-      }
+      const tabButtons = wrapper.findAll('.tab-btn')
+      expect(tabButtons.length).toBe(2)
+      await tabButtons[1].trigger('click')
+      expect(wrapper.emitted('switchTab')).toBeTruthy()
+      expect(wrapper.emitted('switchTab')?.[0]).toEqual(['books'])
     })
   })
 
